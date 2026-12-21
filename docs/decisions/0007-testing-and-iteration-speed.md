@@ -1,6 +1,6 @@
 # 0007: Testing Layers, Time Budgets, and Layered Hooks
 
-- Status: Accepted
+- Status: Accepted. Amended by ADR 0008: macOS runs nightly and on demand, not in PR CI.
 - Date: 2026-12-21
 - Decided by: the user, in [proposal 0001](../proposals/0001-foundations.md), decision 7
 
@@ -22,6 +22,8 @@ The user requires everything to be testable, UI behavior included, without slowi
 | Nightly | no budget | benchmarks, long randomized UI tests, visual snapshots |
 
 A stage that exceeds its budget is a bug to fix, not a reason to skip the stage.
+
+Amended by ADR 0008: PR CI runs on Windows and Linux; macOS runs nightly and on demand.
 
 ### Where Checks Run
 

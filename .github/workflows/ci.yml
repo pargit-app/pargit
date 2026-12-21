@@ -1,6 +1,8 @@
 name: CI
 
-# Budget: under 10 minutes with a warm cache.
+# Runs on every PR push, in the merge queue, and on main. `CI OK` is the
+# required check. Budget: under 10 minutes with a warm cache.
+# macOS is not here: it runs nightly and on demand (macos.yml, ADR 0008).
 # See docs/decisions/0007-testing-and-iteration-speed.md.
 
 on:
@@ -23,8 +25,9 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
@@ -40,10 +43,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
@@ -54,11 +58,27 @@ jobs:
       - run: cargo test --workspace --locked --doc
 
   # Single required status check for branch protection and the merge queue.
+  # It asks the API for every job's conclusion instead of trusting the
+  # aggregated `needs` result, which let a cancelled matrix job pass once.
   ci-ok:
     name: CI OK
     if: always()
     needs: [lint, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
-      - run: exit 1
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+      - name: Require every job to succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "CI OK") | select(.conclusion != "success") | "\(.name): \(.conclusion // .status)"')
+          if [ -n "$failed" ]; then
+            echo "Jobs that did not succeed:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "All jobs succeeded."
