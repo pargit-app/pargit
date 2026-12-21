@@ -19,4 +19,5 @@ Each file here records one accepted decision: the context, the choice, what it c
 | [0004](0004-changelog-and-release.md) | Changelog and releases: release-plz + git-cliff | Accepted |
 | [0005](0005-license.md) | License: MIT OR Apache-2.0 | Accepted |
 | [0006](0006-hosting.md) | Hosting: public repo in the `pargit-app` GitHub organization | Accepted |
-| [0007](0007-testing-and-iteration-speed.md) | Testing layers, time budgets, layered hooks with lefthook | Accepted |
+| [0007](0007-testing-and-iteration-speed.md) | Testing layers, time budgets, layered hooks with lefthook | Accepted, amended by 0008 |
+| [0008](0008-macos-ci-nightly.md) | macOS CI runs nightly and on demand, outside the PR gate | Accepted |

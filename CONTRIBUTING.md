@@ -68,10 +68,15 @@ Put logic in `pargit-core` whenever possible; it is the cheapest place to test.
 |---|---|---|
 | Pre-commit hook | under 5 s | rustfmt check, typos on staged files |
 | Pre-push hook | under 1 min, warm cache | clippy, tests |
-| PR CI | under 10 min, warm cache | fmt, typos, clippy, tests on Windows, macOS, Linux |
+| PR CI | under 10 min, warm cache | fmt, typos, clippy, tests on Windows and Linux |
+| macOS | nightly, or on demand | clippy and tests on macOS (see below) |
 | Release pipeline | under 30 min | parallel platform builds |
 
 If a stage goes over budget, open an issue. Do not bypass hooks with `--no-verify`.
+
+### macOS CI
+
+GitHub's macOS runners can queue for a long time, so macOS is not part of the PR gate (ADR 0008). It runs nightly on `main`, and a failure opens an issue labelled `nightly-failure`. To test a change on macOS before merging, such as a fix for that issue, ask a maintainer to add the `ci:macos` label to your PR. You can also run the macOS workflow manually from the Actions tab, on a branch here or in your fork.
 
 ## License
 
