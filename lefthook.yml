@@ -1,0 +1,21 @@
+# Local git hooks. Install once with `lefthook install`.
+# Budgets (docs/decisions/0007-testing-and-iteration-speed.md):
+#   pre-commit under 5 s, no compilation
+#   pre-push under 1 min with a warm build cache
+
+pre-commit:
+  parallel: true
+  commands:
+    fmt:
+      glob: "*.rs"
+      run: rustfmt --check {staged_files}
+    typos:
+      run: typos {staged_files}
+
+pre-push:
+  parallel: false
+  commands:
+    clippy:
+      run: cargo clippy --workspace --all-targets --locked -- -D warnings
+    test:
+      run: cargo nextest run --workspace --locked --no-tests=warn

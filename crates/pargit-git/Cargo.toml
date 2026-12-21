@@ -1,0 +1,14 @@
+[package]
+name = "pargit-git"
+description = "Git access for Pargit: gix for reads, the git CLI for writes and network."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
