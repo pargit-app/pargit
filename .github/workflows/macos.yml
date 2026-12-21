@@ -1,0 +1,71 @@
+name: macOS
+
+# macOS runs outside the PR gate because GitHub's macOS runners can queue for a
+# long time (ADR 0008). It runs:
+# - nightly on main; a failure opens or updates a `nightly-failure` issue
+# - on a PR when a maintainer adds the `ci:macos` label, and on every push to
+#   that PR while the label stays
+# - manually from the Actions tab on any branch, including in forks
+# It is not a required check.
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, opened, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test (macos-latest)
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo nextest run --workspace --locked --no-tests=warn
+      - run: cargo test --workspace --locked --doc
+
+  report:
+    name: Report nightly failure
+    needs: test
+    if: always() && github.event_name == 'schedule' && needs.test.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly-failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          title="Nightly macOS CI is failing"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="The nightly macOS run on \`$GITHUB_SHA\` ended with \`$RESULT\`: $run_url
+
+          To test a fix, add the \`ci:macos\` label to its PR, or run the macOS workflow manually on the branch."
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label nightly-failure \
+            --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --label nightly-failure --body "$body"
+          fi
