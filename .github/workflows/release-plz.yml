@@ -4,10 +4,11 @@ name: Release
 # bump plus CHANGELOG.md). Merging that PR tags vX.Y.Z and creates the GitHub
 # release. See docs/decisions/0004-changelog-and-release.md.
 #
-# Setup needed before this works (tracked in ROADMAP.md):
-# - A GitHub App (or fine-grained token) stored as RELEASE_PLZ_TOKEN. PRs opened
-#   with the default GITHUB_TOKEN do not trigger CI, so the release PR could
-#   never pass the merge queue.
+# Setup still needed (tracked in ROADMAP.md): a GitHub App or fine-grained
+# token stored as RELEASE_PLZ_TOKEN. Until it exists, the jobs fall back to the
+# default GITHUB_TOKEN. That keeps the release PR up to date, but PRs opened
+# with GITHUB_TOKEN do not trigger CI, so the release PR cannot pass the merge
+# queue until the secret is set.
 
 on:
   push:
@@ -26,14 +27,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          token: ${{ secrets.RELEASE_PLZ_TOKEN || github.token }}
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: release-plz/action@v0.5
         with:
           command: release
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || github.token }}
 
   release-pr:
     name: Release PR
@@ -46,11 +47,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          token: ${{ secrets.RELEASE_PLZ_TOKEN || github.token }}
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - uses: release-plz/action@v0.5
         with:
           command: release-pr
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN || github.token }}
