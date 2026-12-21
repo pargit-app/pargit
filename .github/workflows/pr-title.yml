@@ -5,7 +5,7 @@ name: PR title
 # See docs/decisions/0003-branching-and-merge.md and 0004-changelog-and-release.md.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
   # Required checks must also report in the merge queue; the title was
   # already checked on the PR, so this run passes trivially.
@@ -19,7 +19,7 @@ jobs:
     name: Conventional PR title
     runs-on: ubuntu-latest
     steps:
-      - if: github.event_name == 'pull_request_target'
+      - if: github.event_name == 'pull_request'
         uses: amannn/action-semantic-pull-request@v5
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
