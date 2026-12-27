@@ -10,6 +10,7 @@ use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::*;
+use jiff::tz::TimeZone;
 use pargit_core::format::{commit_date, short_hash};
 use pargit_core::graph::{CommitGraph, Segment, lay_out_history};
 use pargit_git::Repository;
@@ -61,6 +62,8 @@ pub struct GraphView {
     /// How far lanes and subjects are scrolled to the left.
     scroll_x: Pixels,
     list: UniformListScrollHandle,
+    /// Looked up once: the system time zone for commit dates.
+    time_zone: TimeZone,
 }
 
 impl GraphView {
@@ -71,6 +74,7 @@ impl GraphView {
             status: Status::Loaded,
             scroll_x: Pixels::ZERO,
             list: UniformListScrollHandle::new(),
+            time_zone: TimeZone::system(),
         }
     }
 
@@ -205,7 +209,10 @@ impl GraphView {
                             .test_support(),
                     )
                     .child(fixed_cell(COMMIT_WIDTH, short_hash(commit.id)).font_family("Consolas"))
-                    .child(fixed_cell(DATE_WIDTH, commit_date(commit.author_time)))
+                    .child(fixed_cell(
+                        DATE_WIDTH,
+                        commit_date(commit.author_time, &self.time_zone),
+                    ))
                     .into_any_element(),
             );
             index += 1;

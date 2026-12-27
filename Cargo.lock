@@ -5311,6 +5311,7 @@ dependencies = [
  "futures",
  "gpui",
  "gpui-kit",
+ "jiff",
  "pargit-core",
  "pargit-git",
 ]
