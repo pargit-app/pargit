@@ -85,7 +85,7 @@ filtered_tree() {
 # Stores directory $1 in this repository's object database and prints its tree id.
 store_tree() {
     local index=$work/index-$RANDOM
-    GIT_INDEX_FILE=$index git --git-dir="$git_dir" --work-tree="$1" -C "$1" add -A .
+    GIT_INDEX_FILE=$index git --git-dir="$git_dir" --work-tree="$1" -C "$1" -c core.autocrlf=false add -A .
     GIT_INDEX_FILE=$index git --git-dir="$git_dir" write-tree
 }
 
