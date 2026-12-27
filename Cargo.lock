@@ -5308,8 +5308,11 @@ dependencies = [
 name = "pargit-ui"
 version = "0.0.0"
 dependencies = [
+ "futures",
  "gpui",
  "gpui-kit",
+ "pargit-core",
+ "pargit-git",
 ]
 
 [[package]]
