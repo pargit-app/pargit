@@ -41,6 +41,11 @@ Facts as of 2026-12-21:
    Pargit records its own frame times, which gives a repeatable number for tracking regressions.
    PresentMon records when each frame reaches the screen for both Pargit and Fork, which gives the comparison with Fork.
    The proposed pass bar is a p99 frame time under 16.7 ms at 60 Hz, and no worse than Fork.
+   The graph and the comparison use rust-lang/rust, about 300k commits with a dense merge history (decided by the user on 2026-12-27).
+   The graph shows every local branch, remote branch and tag in date order, as Fork does by default,
+   and rows stream in while gix walks the history, so the first screen does not wait for the whole walk.
+   The history walk (`pargit-git`) and the lane layout (`pargit-core`) are built as production code with tests;
+   only the view in `pargit-ui` is a bare spike, with real visuals left to a later proposal.
 
 ## Consequences
 

@@ -60,11 +60,16 @@ Findings from the first CI runs, 2026-12-21:
 Decided on 2026-12-27 (ADR 0001):
 five crates of GPUI Kit are vendored under `vendor/gpui-kit` and synced by `scripts/sync-gpui-kit.sh`,
 and scroll smoothness is measured by Pargit's own frame timing and by PresentMon against Fork, during the same scripted scroll.
+The commit graph comes next, on rust-lang/rust: all refs, date order, rows streamed as gix walks the history,
+with the walk and the lane layout built as production code and only the view kept bare.
 
 - [x] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
 - [x] Duplicate-crate check (`cargo tree -d`) in CI, limited to GPUI crates
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
-- [ ] Render a 100k-commit graph (virtualized list with graph lanes) from a real repository through gix
+- [ ] Render a 100k-commit graph (virtualized list with graph lanes) from a real repository through gix, in three PRs:
+  - [ ] `pargit-git`: stream commits from all refs in date order
+  - [ ] `pargit-core`: lay out graph lanes as commits arrive
+  - [ ] `pargit-ui`: show the graph in a virtualized list
 - [ ] Render a large syntax-highlighted diff
 - [ ] Measure against Fork on the same repository: cold startup, idle memory, scroll smoothness (proposed bar: p99 frame time under 16.7 ms at 60 Hz, no worse than Fork)
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
