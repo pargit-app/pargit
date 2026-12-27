@@ -1,0 +1,7 @@
+# Follows the minor version GPUI pins upstream, on its latest patch release
+# (see docs/decisions/0001-ui-stack-gpui.md).
+# rustup installs it automatically on first use inside this directory.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
