@@ -34,6 +34,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
+          # Same version as CONTRIBUTING.md; bump them together.
           tool: typos@1.53.0
       - run: cargo fmt --all --check
       - run: typos
@@ -54,6 +55,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
+          # Same version as macos.yml and CONTRIBUTING.md; bump them together.
           tool: cargo-nextest@0.9.152
       - run: cargo nextest run --workspace --locked --no-tests=warn
       - run: cargo test --workspace --locked --doc

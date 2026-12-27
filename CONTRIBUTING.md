@@ -21,7 +21,8 @@ Decisions behind these rules are in `docs/decisions/`.
 
   Install lefthook with your package manager, for example `winget install evilmartians.lefthook` or `brew install lefthook`.
   Install the others with your package manager,
-  or with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall): `cargo binstall typos-cli cargo-nextest git-cliff`.
+  or with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall): `cargo binstall typos-cli@1.53.0 cargo-nextest@0.9.152 git-cliff`.
+  CI pins those typos and cargo-nextest versions, so the same versions give the same results locally.
 
 After cloning:
 

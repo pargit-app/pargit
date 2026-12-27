@@ -44,6 +44,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
+          # Same version as ci.yml and CONTRIBUTING.md; bump them together.
           tool: cargo-nextest@0.9.152
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo nextest run --workspace --locked --no-tests=warn

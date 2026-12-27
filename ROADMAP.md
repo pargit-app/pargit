@@ -15,7 +15,8 @@ Next is milestone 1, the GPUI spike.
 Findings from the first CI runs, 2026-12-21:
 
 - GitHub now restricts `pull_request_target` on public repositories by default, so the PR title check runs on `pull_request` (PR #2).
-- macOS arm64 runners are capacity-constrained; one job queued 15 minutes and was cancelled by GitHub. macOS moved out of the PR gate (ADR 0008).
+- macOS arm64 runners are capacity-constrained; one job queued 15 minutes and was cancelled by GitHub.
+  macOS moved out of the PR gate (ADR 0008).
 - release-plz runs green but has opened no release PR yet, because `main` has only `chore` and `ci` commits.
   Its configuration gets its real test with the first `feat` or `fix`.
 

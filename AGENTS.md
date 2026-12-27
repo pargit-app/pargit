@@ -67,4 +67,5 @@ lefthook install                          # once per clone
 
 ## Contributing to Upstream Projects
 
-When contributing to gix or GPUI, follow their contribution rules. gitoxide requires a discussion before features over about 500 lines, and AI agents must identify themselves and must not claim that a person reviewed or tested the work (see ADR 0002).
+When contributing to gix or GPUI, follow their contribution rules.
+gitoxide requires a discussion before features over about 500 lines, and AI agents must identify themselves and must not claim that a person reviewed or tested the work (see ADR 0002).
