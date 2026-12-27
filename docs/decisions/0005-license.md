@@ -13,7 +13,7 @@ The license had to be fixed before the first outside contribution, because relic
 1. Pargit is dual-licensed under MIT or Apache-2.0, at the licensee's option (`LICENSE-MIT`, `LICENSE-APACHE`).
    This is the Rust ecosystem norm.
 2. Contributions are accepted under the same terms:
-   unless a contributor states otherwise, a contribution is licensed under MIT or Apache-2.0, as `CONTRIBUTING.md` says.
+   by contributing, a contributor agrees that the contribution is licensed under MIT or Apache-2.0, as `CONTRIBUTING.md` says.
    There is no CLA.
 3. Dependencies must use licenses compatible with distributing Pargit under these terms. A `cargo-deny` license check is planned in CI (see `ROADMAP.md`).
 
