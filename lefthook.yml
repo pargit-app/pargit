@@ -10,7 +10,8 @@ pre-commit:
       glob: "*.rs"
       run: rustfmt --check {staged_files}
     typos:
-      run: typos {staged_files}
+      # Without --force-exclude, typos checks files passed by name even when _typos.toml excludes them.
+      run: typos --force-exclude {staged_files}
 
 pre-push:
   parallel: false
