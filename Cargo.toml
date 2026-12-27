@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/pargit-app/pargit"
+publish = false
+
+# Crate layering: pargit -> pargit-ui -> pargit-core -> pargit-git.
+# Path dependencies are added under [workspace.dependencies] as each crate
+# starts using the next one (cargo warns about unused ones).
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+
+# Dependencies are compiled once and then cached, so optimizing them costs little
+# and keeps debug builds of the app responsive. Our own crates stay unoptimized
+# for fast incremental rebuilds. See docs/decisions/0007-testing-and-iteration-speed.md.
+[profile.dev.package."*"]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
