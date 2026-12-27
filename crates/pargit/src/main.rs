@@ -1,5 +1,5 @@
-//! Pargit application entry point. Kept thin so that edits elsewhere do not
-//! relink more than necessary; all logic lives in the library crates.
+//! Pargit application entry point.
+//! All logic lives in the library crates, so recompiling this crate after a change there is cheap.
 
 fn main() {
     println!("Pargit {}", env!("CARGO_PKG_VERSION"));

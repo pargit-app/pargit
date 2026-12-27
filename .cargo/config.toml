@@ -1,6 +1,6 @@
-# rust-lld links much faster than MSVC link.exe. It still uses the MSVC and
-# Windows SDK libraries, so Visual Studio Build Tools remain a prerequisite.
-[target.x86_64-pc-windows-msvc]
+# rust-lld links much faster than MSVC link.exe.
+# It still uses the MSVC and Windows SDK libraries, so Visual Studio Build Tools remain a prerequisite.
+[target.'cfg(all(windows, target_env = "msvc"))']
 linker = "rust-lld.exe"
 
 [alias]
