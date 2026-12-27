@@ -62,11 +62,11 @@ These rules come from the user and apply to every session.
 ## Commands
 
 ```sh
-cargo r                                   # run the app
+cargo r                                                   # run the app
 cargo nextest run --workspace --locked --no-tests=warn    # tests
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo fmt --all
-lefthook install                          # once per clone
+cargo fmt                                                 # not --all, which reaches into vendor/
+lefthook install                                          # once per clone
 ```
 
 ## Contributing to Upstream Projects

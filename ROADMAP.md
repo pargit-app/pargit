@@ -61,8 +61,8 @@ Decided on 2026-12-27 (ADR 0001):
 five crates of GPUI Kit are vendored under `vendor/gpui-kit` and synced by `scripts/sync-gpui-kit.sh`,
 and scroll smoothness is measured by Pargit's own frame timing and by PresentMon against Fork, during the same scripted scroll.
 
-- [ ] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
-- [ ] Duplicate-crate check (`cargo tree -d`) in CI
+- [x] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
+- [x] Duplicate-crate check (`cargo tree -d`) in CI, limited to GPUI crates
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
 - [ ] Render a 100k-commit graph (virtualized list with graph lanes) from a real repository through gix
 - [ ] Render a large syntax-highlighted diff
