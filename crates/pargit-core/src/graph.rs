@@ -12,9 +12,11 @@
 //! (284 lanes at the widest on rust-lang/rust instead of 371),
 //! but it left rust-lang/rust's main line in lane 0 for only 13% of its commits.
 
-use std::ops::Range;
+use std::ops::{ControlFlow, Range};
+use std::time::{Duration, Instant};
 
-use pargit_git::{Commit, CommitId};
+use anyhow::Result;
+use pargit_git::{Commit, CommitId, Repository};
 
 /// One line drawn in a row, in the row's own coordinates:
 /// the top edge, the commit's dot in the middle, and the bottom edge.
@@ -69,6 +71,26 @@ impl Row<'_> {
             .copied()
             .filter(|segment| matches!(segment, Segment::Out { .. }));
         into.chain(through).chain(out)
+    }
+
+    /// How many lanes from the left the row draws in, which is where its subject starts.
+    pub fn lanes_used(&self) -> u32 {
+        let waiting = self
+            .lanes_above
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |lane| lane as u32 + 1);
+        let at_dot = self
+            .dot_segments
+            .iter()
+            .map(|segment| match *segment {
+                Segment::Through { lane, .. }
+                | Segment::Into { lane, .. }
+                | Segment::Out { lane, .. } => lane + 1,
+            })
+            .max()
+            .unwrap_or(0);
+        waiting.max(at_dot).max(self.lane + 1)
     }
 }
 
@@ -271,6 +293,50 @@ impl Rows<'_> {
             dot_segments: self.graph.dot_segments(index),
         })
     }
+}
+
+/// Rows after which [`lay_out_history`] delivers its first part early: more than a window shows.
+pub const FIRST_PART_ROWS: usize = 100;
+/// How long [`lay_out_history`] gathers rows before it delivers them: one frame at 60 Hz.
+pub const PART_INTERVAL: Duration = Duration::from_millis(16);
+
+/// Lays out the history of `repo` and delivers it to `deliver` in consecutive parts,
+/// for a view to [`CommitGraph::append`] while the walk goes on.
+/// A part goes out every [`PART_INTERVAL`], the first one sooner once it has [`FIRST_PART_ROWS`] rows,
+/// and the last one at the end, even when the walk fails.
+/// Rows wait for the next commit to arrive, so a walk that stalls on one commit holds them back.
+///
+/// It first writes a commit-graph file when the repository has none (ADR 0001, decision 6),
+/// since the walk can only stream in date order with one.
+/// When the write fails, as on a read-only share, the walk goes on without the file:
+/// it still gives every commit, only after reading the whole history.
+pub fn lay_out_history(
+    repo: &Repository,
+    mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
+) -> Result<()> {
+    let _ = repo.ensure_commit_graph();
+    let mut builder = GraphBuilder::new();
+    let mut first_part_sent = false;
+    let mut last_part = Instant::now();
+    let mut stopped = false;
+    let walked = repo.walk_history(|commit| {
+        builder.push(commit);
+        let due = last_part.elapsed() >= PART_INTERVAL
+            || (!first_part_sent && builder.rows_pushed >= FIRST_PART_ROWS);
+        if !due {
+            return ControlFlow::Continue(());
+        }
+        first_part_sent = true;
+        last_part = Instant::now();
+        let flow = deliver(builder.take());
+        stopped = flow.is_break();
+        flow
+    });
+    let rest = builder.take();
+    if !stopped && !rest.is_empty() {
+        let _ = deliver(rest);
+    }
+    walked
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -632,6 +698,24 @@ mod tests {
             );
             assert_eq!(describe_rows(&streamed, start..1000), expected[start..]);
         }
+    }
+
+    #[test]
+    fn lanes_used_reach_the_rightmost_line_of_the_row() {
+        // Counting from 0, row 1 has lane 1 passing, row 3 merges lane 1 in, and row 4 is a lone tip.
+        let graph = build(&[
+            commit(4, &[2, 3]),
+            commit(2, &[1]),
+            commit(3, &[1]),
+            commit(1, &[]),
+            commit(9, &[]),
+        ]);
+        let mut rows = graph.rows(0..graph.len());
+        let mut used = Vec::new();
+        while let Some(row) = rows.next_row() {
+            used.push(row.lanes_used());
+        }
+        assert_eq!(used, [2, 2, 2, 2, 1]);
     }
 
     #[test]

@@ -1,0 +1,140 @@
+//! `lay_out_history` on a repository written with `git fast-import`,
+//! which makes hundreds of commits in one process, where `git commit` would take seconds.
+
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::ops::ControlFlow;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use pargit_core::graph::{CommitGraph, FIRST_PART_ROWS, GraphBuilder, lay_out_history};
+use pargit_git::Repository;
+
+const COMMITS: usize = 250;
+
+fn git(dir: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.current_dir(dir).env("GIT_CONFIG_NOSYSTEM", "1");
+    command.env(
+        "GIT_CONFIG_GLOBAL",
+        if cfg!(windows) { "NUL" } else { "/dev/null" },
+    );
+    command
+}
+
+/// A main line of `COMMITS` commits, one a second, with a side branch merged in near the top.
+fn repository() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(
+        git(dir.path())
+            .args(["init", "-q", "-b", "main"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    // The repository's own setting wins over a developer's global `core.commitGraph = false`,
+    // which gix and the git that `ensure_commit_graph` runs would otherwise read.
+    assert!(
+        git(dir.path())
+            .args(["config", "core.commitGraph", "true"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let mut stream = String::new();
+    let commit = |stream: &mut String, mark: usize, branch: &str, parents: &[usize]| {
+        let message = format!("commit {mark}");
+        let time = 1_700_000_000 + mark;
+        writeln!(stream, "commit refs/heads/{branch}\nmark :{mark}").unwrap();
+        writeln!(stream, "committer Ada <ada@example.com> {time} +0000").unwrap();
+        writeln!(stream, "data {}\n{message}", message.len()).unwrap();
+        for (position, parent) in parents.iter().enumerate() {
+            writeln!(
+                stream,
+                "{} :{parent}",
+                if position == 0 { "from" } else { "merge" }
+            )
+            .unwrap();
+        }
+        writeln!(stream).unwrap();
+    };
+    for mark in 1..=COMMITS {
+        let parents: Vec<usize> = (mark > 1).then_some(mark - 1).into_iter().collect();
+        commit(&mut stream, mark, "main", &parents);
+    }
+    commit(&mut stream, COMMITS + 1, "side", &[COMMITS - 20]);
+    commit(&mut stream, COMMITS + 2, "main", &[COMMITS, COMMITS + 1]);
+    let mut import = git(dir.path())
+        .args(["fast-import", "--quiet"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    import
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stream.as_bytes())
+        .unwrap();
+    assert!(import.wait().unwrap().success());
+    dir
+}
+
+fn describe(graph: &CommitGraph) -> Vec<String> {
+    let mut rows = graph.rows(0..graph.len());
+    let mut described = Vec::new();
+    while let Some(row) = rows.next_row() {
+        described.push(format!(
+            "{} {:?}",
+            row.lane,
+            row.segments().collect::<Vec<_>>()
+        ));
+    }
+    described
+}
+
+#[test]
+fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
+    let dir = repository();
+    let repo = Repository::open(dir.path()).unwrap();
+    assert!(!repo.has_commit_graph());
+
+    let mut parts = Vec::new();
+    lay_out_history(&repo, |part| {
+        parts.push(part);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+
+    assert!(
+        repo.has_commit_graph(),
+        "the commit-graph file is written first"
+    );
+    assert!((1..=FIRST_PART_ROWS).contains(&parts[0].len()));
+    assert!(parts.iter().all(|part| !part.is_empty()));
+    let mut streamed = CommitGraph::default();
+    for part in parts {
+        streamed.append(part);
+    }
+    assert_eq!(streamed.len(), COMMITS + 2);
+
+    let mut builder = GraphBuilder::new();
+    repo.walk_history(|commit| {
+        builder.push(commit);
+        ControlFlow::Continue(())
+    })
+    .unwrap();
+    assert_eq!(describe(&streamed), describe(&builder.take()));
+}
+
+#[test]
+fn nothing_more_arrives_once_the_receiver_stops() {
+    let dir = repository();
+    let repo = Repository::open(dir.path()).unwrap();
+    let mut parts = 0;
+    lay_out_history(&repo, |_| {
+        parts += 1;
+        ControlFlow::Break(())
+    })
+    .unwrap();
+    assert_eq!(parts, 1);
+}
