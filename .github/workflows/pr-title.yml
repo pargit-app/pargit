@@ -1,14 +1,14 @@
 name: PR title
 
-# The PR title becomes the squash commit subject on main, which feeds the
-# changelog, so it must be a Conventional Commit.
+# The PR title becomes the squash commit subject on main, which feeds the changelog,
+# so it must be a Conventional Commit.
 # See docs/decisions/0003-branching-and-merge.md and 0004-changelog-and-release.md.
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-  # Required checks must also report in the merge queue; the title was
-  # already checked on the PR, so this run passes trivially.
+  # Required checks must also report in the merge queue;
+  # the title was already checked on the PR, so this run passes trivially.
   merge_group:
 
 permissions:

@@ -1,6 +1,8 @@
 # Pargit Roadmap
 
-This file holds plans and current status. Update it whenever work starts, finishes, or a plan changes. Milestones after 1 are a draft; their order and scope will be confirmed with the user.
+This file holds plans and current status.
+Update it whenever work starts, finishes, or a plan changes.
+Milestones after 1 are a draft; their order and scope will be confirmed with the user.
 
 ## Current Status
 
@@ -13,16 +15,19 @@ Next is milestone 1, the GPUI spike.
 Findings from the first CI runs, 2026-12-21:
 
 - GitHub now restricts `pull_request_target` on public repositories by default, so the PR title check runs on `pull_request` (PR #2).
-- macOS arm64 runners are capacity-constrained; one job queued 15 minutes and was cancelled by GitHub. macOS moved out of the PR gate (ADR 0008).
-- release-plz runs green but has opened no release PR yet, because `main` has only `chore` and `ci` commits. Its configuration gets its real test with the first `feat` or `fix`.
+- macOS arm64 runners are capacity-constrained; one job queued 15 minutes and was cancelled by GitHub.
+  macOS moved out of the PR gate (ADR 0008).
+- release-plz runs green but has opened no release PR yet, because `main` has only `chore` and `ci` commits.
+  Its configuration gets its real test with the first `feat` or `fix`.
 
 ## Pending User Actions
 
 - [x] Create the `pargit-app` GitHub organization (ADR 0006) and the public `pargit` repository.
-- [x] Repository merge settings (ADR 0003): squash merge only, PR title as the commit subject, auto-delete head branches.
+- [x] Repository merge settings (ADR 0003): squash merge only, PR title and description as the default commit message, auto-delete head branches.
 - [x] Ruleset on `main` (ADR 0003): require a PR (squash only, zero approvals while there is one maintainer), the `CI OK` and `Conventional PR title` checks, and the merge queue; block force pushes and deletion.
 - [ ] Raise the ruleset's approval count when a second maintainer joins.
-- [ ] Create a GitHub App or fine-grained token for release-plz and store it as the `RELEASE_PLZ_TOKEN` secret (ADR 0004). Until then the workflow falls back to `GITHUB_TOKEN`, and the release PR will not trigger CI.
+- [ ] Create a GitHub App or fine-grained token for release-plz and store it as the `RELEASE_PLZ_TOKEN` secret (ADR 0004).
+  Until then the workflow falls back to `GITHUB_TOKEN`, and the release PR will not trigger CI.
   Opening that PR with `GITHUB_TOKEN` also needs "Allow GitHub Actions to create and approve pull requests" turned on in the repository's Actions settings (off as of 2026-12-27).
 - [x] Install dev tools locally: lefthook, typos, cargo-nextest, git-cliff, actionlint (`CONTRIBUTING.md`).
 
@@ -59,15 +64,19 @@ Ask the user first: where the GPUI Kit fork lives (vendored or `pargit-app/gpui-
 
 ## Later Milestones (Draft)
 
-These need user confirmation of order and scope. UI design work (layout, theme, navigation) comes to the user as proposals with mockups.
+These need user confirmation of order and scope.
+UI design work (layout, theme, navigation) comes to the user as proposals with mockups.
 
 - **Read-only repository browser:** open repositories, tabs, commit graph, commit details, diffs, blame, file history.
 - **Working copy:** status, staging hunks and lines, commit, amend, discard, stash.
 - **Branches and remotes:** checkout, create, merge, fetch, pull, push, tags.
 - **History rewriting:** interactive rebase, cherry-pick, revert, conflict resolution.
-- **Packaging and distribution:** its own ADR (installer, code signing, auto-update, bundled git). Release pipeline builds binaries for all platforms.
+- **Packaging and distribution:** its own ADR (installer, code signing, auto-update, bundled git).
+  Release pipeline builds binaries for all platforms.
 - **Full Fork parity:** work through `docs/parity/fork.md`.
 
 ## Long-Term Tracks
 
-- **A complete git in Rust.** The user's goal, after the pressing work: a git reimplementation that is 100% compatible, passes git's own test suite, works as a drop-in replacement, and improves performance and memory everywhere. Needs its own proposal first (see ADR 0002, "Long-Term Goal"). Not scheduled.
+- **A complete git in Rust.** The user's goal, after the pressing work: a git reimplementation that is 100% compatible, passes git's own test suite, works as a drop-in replacement, and improves performance and memory everywhere.
+  Needs its own proposal first (see ADR 0002, "Long-Term Goal").
+  Not scheduled.

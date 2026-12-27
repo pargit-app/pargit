@@ -1,17 +1,26 @@
 # Agent Instructions for Pargit
 
-Pargit is a Windows-first, cross-platform git GUI written in Rust with GPUI. Its goal is to replace Fork: full feature parity, lighter, faster. The name plays on the Hebrew פרגית (pargit, a chicken), with "git" built in.
+Pargit is a Windows-first, cross-platform git GUI written in Rust with GPUI.
+Its goal is to replace Fork: full feature parity, lighter, faster.
+The name plays on the Hebrew פרגית (pargit, a chicken), with "git" built in.
 
-This file is for AI agents and human contributors alike. Read it, then `ROADMAP.md` for current status, before starting work.
+This file is for AI agents and human contributors alike.
+Read it, then `ROADMAP.md` for current status, before starting work.
 
 ## Working With the User
 
 These rules come from the user and apply to every session.
 
-1. **Consult on design.** Anything design or architecture related (UI layout, visuals, interaction, crate structure, public interfaces, tooling choices) goes to the user before it is built. Offer options with a recommendation, pros and cons. The user's guideline is 2-4 options; it is a guideline, not a limit.
-2. **Push back.** Challenge the user's choices and explanations when they do not hold up, or when something better exists. Give the reason and the evidence.
-3. **Ask with the question tool.** Put questions to the user through the agent's structured question tool (for example `AskUserQuestion` in Claude Code), not as plain text at the end of a reply. Make each question self-contained, since the user may see only the question dialog. If the tool caps the number of options, name any extra options in the question text so the user can pick them with "Other".
-4. **No agent memory.** Do not store project facts, decisions, or status in an agent's private memory. Everything durable goes in markdown in this repository:
+1. **Consult on design.** Anything design or architecture related (UI layout, visuals, interaction, crate structure, public interfaces, tooling choices) goes to the user before it is built.
+   Offer options with a recommendation, pros and cons.
+   The user's guideline is 2-4 options; it is a guideline, not a limit.
+2. **Push back.** Challenge the user's choices and explanations when they do not hold up, or when something better exists.
+   Give the reason and the evidence.
+3. **Ask with the question tool.** Put questions to the user through the agent's structured question tool (for example `AskUserQuestion` in Claude Code), not as plain text at the end of a reply.
+   Make each question self-contained, since the user may see only the question dialog.
+   If the tool caps the number of options, name any extra options in the question text so the user can pick them with "Other".
+4. **No agent memory.** Do not store project facts, decisions, or status in an agent's private memory.
+   Everything durable goes in markdown in this repository:
    - decisions: `docs/decisions/` (ADRs), from proposals in `docs/proposals/`
    - plans and status: `ROADMAP.md`
    - conventions and setup: `CONTRIBUTING.md` and this file
@@ -35,10 +44,15 @@ These rules come from the user and apply to every session.
 ## Conventions
 
 - **Branching:** trunk-based, short-lived branches `<type>/<short-description>`, squash merge, merge queue (ADR 0003).
-- **PR titles:** Conventional Commits; they become the changelog (ADR 0004). Write them for users. Never edit `CHANGELOG.md` by hand.
-- **Tests:** every change comes with tests at the right layer (ADR 0007). Put behavior in `pargit-core` where it is cheap to test.
-- **Speed budgets:** pre-commit under 5 s, pre-push under 1 min, PR CI under 10 min (ADR 0007). Exceeding a budget is a bug.
-- **Commits:** only when the user asks. Never skip hooks.
+- **PR titles:** Conventional Commits; they become the changelog (ADR 0004).
+  Write them for users.
+  Never edit `CHANGELOG.md` by hand.
+- **Tests:** every change comes with tests at the right layer (ADR 0007).
+  Put behavior in `pargit-core` where it is cheap to test.
+- **Speed budgets:** pre-commit under 5 s, pre-push under 1 min, PR CI under 10 min (ADR 0007).
+  Exceeding a budget is a bug.
+- **Commits:** only when the user asks.
+  Never skip hooks.
 - **Writing:** docs use title case headings, plain concrete wording, and no em dashes as sentence punctuation.
 
 ## Commands
@@ -53,4 +67,5 @@ lefthook install                          # once per clone
 
 ## Contributing to Upstream Projects
 
-When contributing to gix or GPUI, follow their contribution rules. gitoxide requires a discussion before features over about 500 lines, and AI agents must identify themselves and must not claim that a person reviewed or tested the work (see ADR 0002).
+When contributing to gix or GPUI, follow their contribution rules.
+gitoxide requires a discussion before features over about 500 lines, and AI agents must identify themselves and must not claim that a person reviewed or tested the work (see ADR 0002).

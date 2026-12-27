@@ -1,10 +1,10 @@
 name: macOS
 
-# macOS runs outside the PR gate because GitHub's macOS runners can queue for a
-# long time (ADR 0008). It runs:
+# macOS runs outside the PR gate because GitHub's macOS runners can queue for a long time (ADR 0008).
+# It runs:
 # - nightly on main; a failure opens or updates a `nightly-failure` issue
-# - on a PR when a maintainer adds the `ci:macos` label, and on every push to
-#   that PR while the label stays
+# - on a PR when a maintainer adds the `ci:macos` label,
+#   and on every push to that PR while the label stays
 # - manually from the Actions tab on any branch, including in forks
 # It is not a required check.
 
@@ -44,7 +44,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest
+          # Same version as ci.yml and CONTRIBUTING.md; bump them together.
+          tool: cargo-nextest@0.9.152
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo nextest run --workspace --locked --no-tests=warn
       - run: cargo test --workspace --locked --doc

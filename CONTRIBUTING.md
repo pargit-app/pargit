@@ -1,14 +1,18 @@
 # Contributing to Pargit
 
-Thanks for helping. This guide covers setup, how changes flow into `main`, and the speed budgets we hold ourselves to. Decisions behind these rules are in `docs/decisions/`.
+Thanks for helping.
+This guide covers setup, how changes flow into `main`, and the speed budgets we hold ourselves to.
+Decisions behind these rules are in `docs/decisions/`.
 
 ## Setup
 
 ### Prerequisites
 
 - **Rust via [rustup](https://rustup.rs/).** The toolchain version is pinned in `rust-toolchain.toml`; rustup installs it on first use.
-- **Windows:** Visual Studio Build Tools with the "Desktop development with C++" workload, which includes the MSVC libraries and the Windows SDK. GPUI needs the SDK's `fxc.exe` to compile shaders.
-- **git** 2.40 or newer on `PATH`. Pargit calls it for writes and network operations.
+- **Windows:** Visual Studio Build Tools with the "Desktop development with C++" workload, which includes the MSVC libraries and the Windows SDK.
+  GPUI needs the SDK's `fxc.exe` to compile shaders.
+- **git** 2.40 or newer on `PATH`.
+  Pargit calls it for writes and network operations.
 - **Dev tools:**
   - [lefthook](https://github.com/evilmartians/lefthook) for git hooks
   - [typos](https://github.com/crate-ci/typos) for spell checking
@@ -17,7 +21,8 @@ Thanks for helping. This guide covers setup, how changes flow into `main`, and t
 
   Install lefthook with your package manager, for example `winget install evilmartians.lefthook` or `brew install lefthook`.
   Install the others with your package manager,
-  or with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall): `cargo binstall typos-cli cargo-nextest git-cliff`.
+  or with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall): `cargo binstall typos-cli@1.53.0 cargo-nextest@0.9.152 git-cliff`.
+  CI pins those typos and cargo-nextest versions, so the same versions give the same results locally.
 
 After cloning:
 
@@ -28,7 +33,9 @@ cargo r
 
 ### Faster Builds on Windows
 
-Real-time antivirus scanning slows Rust builds a lot. Either put the repository on a [Dev Drive](https://learn.microsoft.com/windows/dev-drive/), or add Microsoft Defender exclusions for the repository folder and `%USERPROFILE%\.cargo`. The linker is already set to `rust-lld` in `.cargo/config.toml`.
+Real-time antivirus scanning slows Rust builds a lot.
+Either put the repository on a [Dev Drive](https://learn.microsoft.com/windows/dev-drive/), or add Microsoft Defender exclusions for the repository folder and `%USERPROFILE%\.cargo`.
+The linker is already set to `rust-lld` in `.cargo/config.toml`.
 
 ## How Changes Land
 
@@ -39,7 +46,9 @@ Real-time antivirus scanning slows Rust builds a lot. Either put the repository 
    - `fix: crash when a stash has no message`
    - `perf(status): reuse the index between refreshes`
    - Add `!` for a breaking change: `feat!: ...`
-4. CI must pass. A maintainer approves and adds the PR to the merge queue, which tests it against the latest `main` and squash-merges it. The PR title becomes the commit subject on `main`.
+4. CI must pass.
+   A maintainer approves and adds the PR to the merge queue, which tests it against the latest `main` and squash-merges it.
+   The PR title becomes the commit subject on `main`.
 
 Keep PRs small and single-purpose: each one becomes one changelog entry.
 
@@ -53,7 +62,9 @@ Preview the unreleased section with `git cliff --unreleased`.
 
 ### Design Changes
 
-UI design, architecture, public interfaces and tooling changes start as a proposal in `docs/proposals/` with options for the maintainers to choose from. The accepted choice becomes an ADR in `docs/decisions/`. Do not change an accepted ADR's decision; supersede it with a new one.
+UI design, architecture, public interfaces and tooling changes start as a proposal in `docs/proposals/` with options for the maintainers to choose from.
+The accepted choice becomes an ADR in `docs/decisions/`.
+Do not change an accepted ADR's decision; supersede it with a new one.
 
 ## Testing
 
@@ -78,11 +89,15 @@ Put logic in `pargit-core` whenever possible; it is the cheapest place to test.
 | macOS | nightly, or on demand | clippy and tests on macOS (see below) |
 | Release pipeline | under 30 min | parallel platform builds |
 
-If a stage goes over budget, open an issue. Do not bypass hooks with `--no-verify`.
+If a stage goes over budget, open an issue.
+Do not bypass hooks with `--no-verify`.
 
 ### macOS CI
 
-GitHub's macOS runners can queue for a long time, so macOS is not part of the PR gate (ADR 0008). It runs nightly on `main`, and a failure opens an issue labelled `nightly-failure`. To test a change on macOS before merging, such as a fix for that issue, ask a maintainer to add the `ci:macos` label to your PR. You can also run the macOS workflow manually from the Actions tab, on a branch here or in your fork.
+GitHub's macOS runners can queue for a long time, so macOS is not part of the PR gate (ADR 0008).
+It runs nightly on `main`, and a failure opens an issue labelled `nightly-failure`.
+To test a change on macOS before merging, such as a fix for that issue, ask a maintainer to add the `ci:macos` label to your PR.
+You can also run the macOS workflow manually from the Actions tab, on a branch here or in your fork.
 
 ## License
 

@@ -1,14 +1,15 @@
 name: Release
 
-# On every push to main, release-plz keeps a release PR up to date (version
-# bump plus CHANGELOG.md). Merging that PR tags vX.Y.Z and creates the GitHub
-# release. See docs/decisions/0004-changelog-and-release.md.
+# On every push to main, release-plz keeps a release PR up to date (version bump plus CHANGELOG.md).
+# Merging that PR tags vX.Y.Z and creates the GitHub release.
+# See docs/decisions/0004-changelog-and-release.md.
 #
-# Setup still needed (tracked in ROADMAP.md): a GitHub App or fine-grained
-# token stored as RELEASE_PLZ_TOKEN. Until it exists, the jobs fall back to the
-# default GITHUB_TOKEN. That keeps the release PR up to date, but PRs opened
-# with GITHUB_TOKEN do not trigger CI, so the release PR cannot pass the merge
-# queue until the secret is set.
+# Setup still needed (tracked in ROADMAP.md):
+# a GitHub App or fine-grained token stored as RELEASE_PLZ_TOKEN.
+# Until it exists, the jobs fall back to the default GITHUB_TOKEN.
+# That keeps the release PR up to date,
+# but PRs opened with GITHUB_TOKEN do not trigger CI,
+# so the release PR cannot pass the merge queue until the secret is set.
 
 on:
   push:
