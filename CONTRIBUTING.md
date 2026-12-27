@@ -79,6 +79,31 @@ Every change needs tests at the right layer:
 
 Put logic in `pargit-core` whenever possible; it is the cheapest place to test.
 
+### Measuring Against Fork
+
+`crates/pargit-bench` runs Pargit and Fork the same way on one repository and measures them (ADR 0001, decision 6).
+It runs on Windows only, and it needs:
+
+- PresentMon 2.6.1, the console build, from [its release](https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe).
+  Its SHA-256 is `809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a`.
+  Keep it outside the repository, for example in `%LOCALAPPDATA%\pargit-bench\presentmon-2.6.1\`.
+- The benchmark account in the "Performance Log Users" group (`ROADMAP.md`), which takes effect at the next sign-in.
+- Fork up to date, with nothing pending.
+  Fork updates itself in the background, then asks to update its bundled git at the next start, and opens no repository until that is done.
+  Close Fork before a run; the driver refuses to start while it is running.
+- Both apps on the same GPU, set in Windows' graphics settings.
+
+Build it in release mode, then run it with the paths:
+
+```powershell
+cargo build --release -p pargit-bench -p pargit
+target\release\pargit-bench --repo <repository> --pargit target\release\pargit.exe --fork "$env:LOCALAPPDATA\Fork\current\Fork.exe" --presentmon <PresentMon-2.6.1-x64.exe>
+```
+
+It writes a summary to the terminal and to `bench-results/summary.md`,
+with each app's PresentMon trace and a capture of the moment its rows counted as shown.
+Look at the captures: they should show commit rows, not a dialog or an empty list.
+
 ## Speed Budgets
 
 | Stage | Budget | Runs |

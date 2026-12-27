@@ -59,6 +59,9 @@ Facts as of 2026-12-21:
    A Windows-only workspace binary, `crates/pargit-bench`, drives both apps the same way:
    it launches each on the benchmark repository, waits for its window, sends the scripted input,
    runs PresentMon, and writes a summary.
+   It tells when the first rows show by the window's pixels, the same way for both apps (decided by the user on 2026-12-27):
+   it captures the window every 10 ms, and the rows count as shown once 3% of the commit list's area differs from its background color.
+   Fork offers no hook for its own rows, and a pixel rule needs no change to either app.
    On other platforms it builds to a stub, so that the workspace still builds and tests there.
    PresentMon reads ETW events, which needs administrator rights or the Performance Log Users group;
    the benchmark account joins the group, so that runs need no UAC prompt.
