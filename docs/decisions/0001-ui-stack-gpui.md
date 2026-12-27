@@ -52,12 +52,19 @@ Facts as of 2026-12-21:
    so when a repository has none, Pargit first writes one with `git commit-graph write --reachable` (ADR 0002 routes writes through the git CLI).
    It is the file `git gc` writes, and git and Fork read it too, so the benchmark clone gets it before either app is measured.
    The history walk (`pargit-git`) and the lane layout (`pargit-core`) are built as production code with tests.
-   The view in `pargit-ui` is a bare spike: it draws lanes, commit subjects, authors and dates,
+   The view in `pargit-ui` is a bare spike: it draws lanes, commit subjects, authors, short commit hashes and dates,
    and leaves out ref labels, avatars, selection, a details pane and theming, which come later through a proposal.
-   In date order, rust-lang/rust needs up to 284 lanes, and about 147 across a typical screen.
-   No layout that draws every line can be narrower, since each lane holds a parent that a commit above still waits for.
-   The graph column therefore scrolls sideways on its own (decided by the user on 2026-12-27).
-   Capping and clipping the column, and shortening long lines to stubs as gitk does, were the other options.
+   The user chose its design from mockups on 2026-12-27 (`docs/proposals/graph-view.md`):
+   - A commit's first parent always stays in the commit's lane, and lanes waiting for the same commit meet at its dot.
+     The main line of rust-lang/rust then stays in lane 0, where letting the first parent join a waiting lane left it in lane 0 for 13% of its commits.
+     The cost is width: 371 lanes at the widest instead of 284, and 147 to 184 across a typical screen.
+     No layout that draws every line can be much narrower, since each lane holds a parent that a commit above still waits for.
+   - Each row's subject starts right after that row's own lanes, and the graph and subjects scroll sideways together.
+     Author, commit hash and date are fixed columns on the right that do not scroll.
+   - Lanes are 12 px wide in every repository, so on rust-lang/rust the subjects are reached by scrolling sideways.
+     Narrowing lanes down to 5 px on wide histories was mocked up and turned down for consistency.
+   - Lines are straight, and every commit dot is filled.
+   Capping and clipping the graph column, scrolling the graph column on its own, and shortening long lines to stubs as gitk does were the other options.
 
 ## Consequences
 

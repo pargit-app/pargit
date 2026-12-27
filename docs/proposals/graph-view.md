@@ -1,11 +1,10 @@
 # Proposal: Commit Graph View
 
-- Status: Open
-- Mockups: [graph-view-mockups.html](graph-view-mockups.html), drawn from a synthetic history shaped like rust-lang/rust and laid out with the same rules as `pargit-core`.
+- Status: Accepted on 2026-12-27; the decisions are recorded in ADR 0001, decision 6.
+- Mockups: [graph-view-mockups.html](graph-view-mockups.html) and [graph-view-scroll-mockups.html](graph-view-scroll-mockups.html), drawn from a synthetic history shaped like rust-lang/rust and laid out with the same rules as `pargit-core`.
 
 The bare graph view of milestone 1 (ADR 0001, decision 6) draws lanes, subjects, authors and dates,
-and its graph column scrolls sideways on its own.
-Two questions are open.
+and was first planned with a graph column that scrolls sideways on its own.
 
 ## 1. Where the Main Line Goes
 
@@ -31,3 +30,11 @@ so Converge is the recommendation.
 - **C. Compact rails:** denser rows, thin lines that turn once at the dot, the date first, no headers, and a scrollbar shown only while the pointer is over the graph.
 
 Details can be mixed across options, for example A's layout with C's rails.
+
+## Outcome
+
+The user chose Converge, and B with changes:
+the whole row scrolls sideways, each subject starts right after its row's lanes,
+and Author, Commit and Date are fixed columns pinned to the right.
+The second mockup page drew that layout with constant 12 px lanes and with lanes narrowed to 5 px on wide histories.
+The user chose constant 12 px lanes.
