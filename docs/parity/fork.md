@@ -1,6 +1,13 @@
 # Fork Feature Parity Checklist
 
-This checklist lists the features of the Fork git client (https://git-fork.com, by Dan and Tanya Pristupov) that Pargit must match to replace it. The research covered Fork for Windows 2.24 (released 6 Nov 2026, the version installed on the development machine, bundling git 2.50.1) and Fork for Mac 2.73 (released 18 Dec 2026), and was done on 2026-12-21. Every row in the main tables was confirmed in a linked primary source: the Fork home page, the Windows and Mac release notes, the Fork blog, or the Fork issue trackers on GitHub. Fork has no separate documentation or knowledge base, so the release notes and tracker are the reference. The Status column is updated as Pargit implements each feature.
+This checklist lists the features of the Fork git client (https://git-fork.com, by Dan and Tanya Pristupov) that Pargit must match to replace it.
+The research covered Fork for Windows 2.24 (released 6 Nov 2026, the version installed on the development machine, bundling git 2.50.1)
+and Fork for Mac 2.73 (released 18 Dec 2026), and was done on 2026-12-21.
+Every row in the main tables was confirmed in a linked primary source:
+the Fork home page, the Windows and Mac release notes, the Fork blog, or the Fork issue trackers on GitHub.
+The home page and the blog posts tagged for both platforms count as sources for both.
+Fork has no separate documentation or knowledge base, so the release notes and tracker are the reference.
+The Status column is updated as Pargit implements each feature.
 
 ## Legend
 
@@ -9,7 +16,7 @@ This checklist lists the features of the Fork git client (https://git-fork.com, 
 | Platforms | `both`: confirmed on Windows and Mac. `Win` or `Mac`: confirmed on that platform only, the other was not checked or not found. `Win only` or `Mac only`: a source shows the other platform lacks it. |
 | Status | `todo`: not started. `in progress`: being built. `done`: shipped in Pargit. `wontfix (reason)`: Pargit will not match this feature, with the reason in the cell. `idea`: candidate beyond Fork (last section only). |
 | Pargit milestone | `tbd` until the roadmap assigns a milestone. |
-| Source | Link to where the feature was confirmed. Release note links name the Fork version that introduced the feature. |
+| Source | Link to where the feature was confirmed. Release note links name the Fork version that introduced the feature, where the research found one. |
 
 ## Repository Manager and Tabs
 
@@ -227,7 +234,8 @@ This checklist lists the features of the Fork git client (https://git-fork.com, 
 | --- | --- | --- | --- | --- |
 | Create, apply, and delete stashes | both | todo | tbd | [Home](https://git-fork.com/) |
 | Stashes shown in the commit list, with option to hide | both | todo | tbd | [Home](https://git-fork.com/), [Win 1.51](https://git-fork.com/releasenoteswin) |
-| Recent stashes toolbar dropdown (stashes sidebar section on Win) | both | todo | tbd | [Win 1.19, 1.77](https://git-fork.com/releasenoteswin), [Mac release notes](https://git-fork.com/releasenotes) |
+| Recent stashes toolbar dropdown | Mac | todo | tbd | [Mac release notes](https://git-fork.com/releasenotes) |
+| Stashes sidebar section | Win | todo | tbd | [Win 1.19, 1.77](https://git-fork.com/releasenoteswin) |
 | Partial stash of selected files | both | todo | tbd | [Blog: Fork for Windows 1.48](https://fork.dev/blog/posts/forkwin-1.48/), [Mac release notes](https://git-fork.com/releasenotes) |
 | Snapshot to stash (keep working copy) | both | todo | tbd | [Win 1.55](https://git-fork.com/releasenoteswin), [Mac release notes](https://git-fork.com/releasenotes) |
 | Rename stashes | both | todo | tbd | [Win 1.59](https://git-fork.com/releasenoteswin), [Mac 2.3](https://git-fork.com/releasenotes) |
@@ -395,7 +403,7 @@ This checklist lists the features of the Fork git client (https://git-fork.com, 
 | UI zoom (Ctrl+= and Ctrl+-) | Win only | todo | tbd | [Win 1.38](https://git-fork.com/releasenoteswin), [Tracker #1178](https://github.com/fork-dev/Tracker/issues/1178) |
 | Documented keyboard shortcuts (fixed, not rebindable) | both | todo | tbd | [TrackerWin #333](https://github.com/fork-dev/TrackerWin/issues/333), [Tracker #309](https://github.com/fork-dev/Tracker/issues/309) |
 | Tab and Shift+Tab focus between sidebar, commit list, and details | both | todo | tbd | [Win 2.20](https://git-fork.com/releasenoteswin), [Mac release notes](https://git-fork.com/releasenotes) |
-| Commit (Ctrl+Enter) and commit and push shortcuts | both | todo | tbd | [Win 1.36](https://git-fork.com/releasenoteswin), [TrackerWin #333](https://github.com/fork-dev/TrackerWin/issues/333) |
+| Commit (Ctrl+Enter) and commit and push shortcuts | Win | todo | tbd | [Win 1.36](https://git-fork.com/releasenoteswin), [TrackerWin #333](https://github.com/fork-dev/TrackerWin/issues/333) |
 
 ## Repository Statistics
 
@@ -454,7 +462,8 @@ This checklist lists the features of the Fork git client (https://git-fork.com, 
 
 ## Unconfirmed
 
-These features are likely present but no source confirmed them, or a source confirmed only part. Move a row into the main tables once confirmed.
+These features are likely present but no source confirmed them, or a source confirmed only part.
+Move a row into the main tables once confirmed.
 
 | Feature | Platforms | What Was Checked |
 | --- | --- | --- |
@@ -475,13 +484,14 @@ These features are likely present but no source confirmed them, or a source conf
 
 ## Ideas Beyond Fork
 
-Frequent open requests on the Fork trackers that Fork has not shipped. Vote counts are GitHub reactions on 2026-12-21.
+Frequent open requests on the Fork trackers that Fork has not shipped.
+The one count given is GitHub reactions on 2026-12-21.
 
 | Idea | Request | Status | Pargit milestone |
 | --- | --- | --- | --- |
 | Linux build | [Tracker #153](https://github.com/fork-dev/Tracker/issues/153) (594 reactions) | idea | tbd |
 | Rebindable keyboard shortcuts | [TrackerWin #900](https://github.com/fork-dev/TrackerWin/issues/900), [Tracker #62](https://github.com/fork-dev/Tracker/issues/62) | idea | tbd |
-| Choose UI and code font family, with ligatures | [TrackerWin #480](https://github.com/fork-dev/TrackerWin/issues/480), [Tracker #1955](https://github.com/fork-dev/Tracker/issues/1955) | idea | tbd |
+| Choose the UI font family, the code font family on Windows (Mac has it, see above), and ligatures | [TrackerWin #480](https://github.com/fork-dev/TrackerWin/issues/480), [Tracker #1955](https://github.com/fork-dev/Tracker/issues/1955) | idea | tbd |
 | Show signature verification status for signed commits and tags | [TrackerWin #1577](https://github.com/fork-dev/TrackerWin/issues/1577), [Tracker #18](https://github.com/fork-dev/Tracker/issues/18) | idea | tbd |
 | SSH key commit signing and signing setup UI on all platforms | [Tracker #1512](https://github.com/fork-dev/Tracker/issues/1512), [TrackerWin #7](https://github.com/fork-dev/TrackerWin/issues/7) | idea | tbd |
 | Undo discard (move discarded files to the recycle bin) | [TrackerWin #657](https://github.com/fork-dev/TrackerWin/issues/657) | idea | tbd |
