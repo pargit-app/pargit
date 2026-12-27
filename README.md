@@ -1,10 +1,13 @@
 # Pargit
 
-A fast, lightweight git GUI for Windows, macOS and Linux, written in Rust with [GPUI](https://github.com/zed-industries/gpui). The goal is to match everything [Fork](https://git-fork.com) does, while starting faster and using less memory.
+A fast, lightweight git GUI for Windows, macOS and Linux, written in Rust with [GPUI](https://github.com/zed-industries/gpui).
+The goal is to match everything [Fork](https://git-fork.com) does, while starting faster and using less memory.
 
 The name comes from the Hebrew פרגית (pargit, a chicken), with "git" built in.
 
-**Status:** early development. Nothing to install yet. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development.
+Nothing to install yet.
+See [ROADMAP.md](ROADMAP.md).
 
 ## Building
 
