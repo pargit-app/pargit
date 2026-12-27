@@ -1,0 +1,192 @@
+//! Runs Pargit and Fork the same way on one repository and measures them (ADR 0001, decision 6):
+//! warm startup to the window and to the first rows, memory after the history loads,
+//! and a scripted scroll timed by PresentMon.
+//!
+//! `cargo run --release -p pargit-bench -- --repo <path> --pargit <pargit.exe> --fork <Fork.exe> --presentmon <PresentMon.exe>`
+
+// Off Windows only the tests use these modules.
+#![cfg_attr(not(windows), allow(dead_code))]
+
+mod presentmon;
+mod rows;
+mod stats;
+
+#[cfg(windows)]
+mod run;
+#[cfg(windows)]
+mod win;
+
+#[cfg(windows)]
+fn main() -> anyhow::Result<()> {
+    windows_main::main()
+}
+
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("pargit-bench measures Windows apps and runs only on Windows.");
+    std::process::exit(1);
+}
+
+#[cfg(windows)]
+mod windows_main {
+    use std::ffi::OsString;
+    use std::fmt::Write as _;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use anyhow::{Context as _, Result, bail};
+
+    use crate::rows::Region;
+    use crate::run::{App, Options, Report, measure};
+    use crate::stats::missed_refresh_threshold;
+    use crate::win;
+
+    const USAGE: &str = "usage: pargit-bench --repo <path> --pargit <exe> --fork <exe> --presentmon <exe> \
+                         [--only pargit|fork] [--launches 5] [--settle-seconds 10] [--scroll-seconds 5] \
+                         [--wheel-delta 40] [--out bench-results]";
+
+    pub fn main() -> Result<()> {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.len() % 2 == 1 {
+            bail!("every option takes a value\n{USAGE}");
+        }
+        let (mut repo, mut pargit, mut fork, mut presentmon, mut only) =
+            (None, None, None, None, None);
+        let mut options = Options {
+            launches: 5,
+            settle: Duration::from_secs(10),
+            scroll: Duration::from_secs(5),
+            wheel_delta: 40,
+            presentmon: PathBuf::new(),
+            out: PathBuf::from("bench-results"),
+        };
+        for pair in args.chunks(2) {
+            let (flag, given) = (pair[0].as_str(), pair[1].as_str());
+            let seconds = |given: &str| -> Result<Duration> {
+                Ok(Duration::from_secs(given.parse().context(flag.to_owned())?))
+            };
+            match flag {
+                "--repo" => repo = Some(PathBuf::from(given)),
+                "--pargit" => pargit = Some(PathBuf::from(given)),
+                "--fork" => fork = Some(PathBuf::from(given)),
+                "--presentmon" => presentmon = Some(PathBuf::from(given)),
+                "--only" if ["pargit", "fork"].contains(&given) => only = Some(given.to_owned()),
+                "--only" => bail!("--only takes pargit or fork\n{USAGE}"),
+                "--launches" => options.launches = given.parse().context("--launches")?,
+                "--settle-seconds" => options.settle = seconds(given)?,
+                "--scroll-seconds" => options.scroll = seconds(given)?,
+                "--wheel-delta" => options.wheel_delta = given.parse().context("--wheel-delta")?,
+                "--out" => options.out = PathBuf::from(given),
+                other => bail!("unknown option {other}\n{USAGE}"),
+            }
+        }
+        if options.launches == 0 {
+            bail!("--launches must be at least 1, since the first launch is discarded");
+        }
+        let repo = repo.with_context(|| format!("--repo is required\n{USAGE}"))?;
+        options.presentmon =
+            presentmon.with_context(|| format!("--presentmon is required\n{USAGE}"))?;
+        std::fs::create_dir_all(&options.out)
+            .with_context(|| format!("creating {}", options.out.display()))?;
+
+        let mut apps = Vec::new();
+        if only.as_deref() != Some("fork") {
+            apps.push(App {
+                name: "pargit",
+                exe: pargit.with_context(|| format!("--pargit is required\n{USAGE}"))?,
+                args: vec![OsString::from(&repo)],
+                // Lanes and subjects, below the header.
+                rows: Region {
+                    left: 0.01,
+                    top: 0.08,
+                    right: 0.45,
+                    bottom: 0.9,
+                },
+                pointer: (0.3, 0.5),
+            });
+        }
+        if only.as_deref() != Some("pargit") {
+            apps.push(App {
+                name: "fork",
+                exe: fork.with_context(|| format!("--fork is required\n{USAGE}"))?,
+                args: vec![OsString::from(&repo)],
+                // The commit list, right of the sidebar and above the details pane.
+                rows: Region {
+                    left: 0.2,
+                    top: 0.12,
+                    right: 0.75,
+                    bottom: 0.5,
+                },
+                pointer: (0.5, 0.3),
+            });
+        }
+
+        win::become_dpi_aware()?;
+        let mut reports = Vec::new();
+        for app in &apps {
+            match measure(app, &options) {
+                Ok(report) => reports.push((app.name, report)),
+                Err(error) => {
+                    // Keep the apps measured so far.
+                    if !reports.is_empty() {
+                        write_summary(&reports, &options)?;
+                    }
+                    return Err(error.context(format!("measuring {}", app.name)));
+                }
+            }
+        }
+        write_summary(&reports, &options)
+    }
+
+    fn write_summary(reports: &[(&str, Report)], options: &Options) -> Result<()> {
+        let text = summary(reports, options);
+        print!("{text}");
+        let path = options.out.join("summary.md");
+        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
+    }
+
+    fn summary(reports: &[(&str, Report)], options: &Options) -> String {
+        let mut text = String::new();
+        let _ = writeln!(
+            text,
+            "A frame misses a refresh when it comes more than {} refresh intervals after the one before.",
+            missed_refresh_threshold(1.)
+        );
+        let _ = writeln!(
+            text,
+            "Median of {} warm launches; a wheel step of {} every refresh for {} s.\n",
+            options.launches,
+            options.wheel_delta,
+            options.scroll.as_secs()
+        );
+        let _ = writeln!(
+            text,
+            "| App | Window | First rows | Private bytes | Working set | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+        );
+        let _ = writeln!(text, "|---|---|---|---|---|---|---|---|---|---|---|---|");
+        for (name, report) in reports {
+            let scroll = &report.scroll;
+            let _ = writeln!(
+                text,
+                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {:.2} ms | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
+                report.window_ms,
+                report.rows_ms,
+                report.private_bytes as f64 / 1e6,
+                report.working_set as f64 / 1e6,
+                report.refresh_ms,
+                scroll.displayed,
+                scroll.missed,
+                scroll.missed_share() * 100.,
+                scroll.dropped,
+                scroll.p50_ms,
+                scroll.p99_ms,
+                if scroll.p99_on_time(report.refresh_ms) {
+                    "yes"
+                } else {
+                    "no"
+                },
+            );
+        }
+        text
+    }
+}

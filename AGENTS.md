@@ -38,6 +38,7 @@ These rules come from the user and apply to every session.
 | `crates/pargit-core` | UI-free app state and view models. Depends on `pargit-git`, never on GPUI. |
 | `crates/pargit-ui` | GPUI views. Render `pargit-core` state, forward input to it. |
 | `crates/pargit` | Thin binary entry point. |
+| `crates/pargit-bench` | Windows-only benchmark driver: runs Pargit and Fork the same way and measures them (ADR 0001). |
 | `docs/proposals/` | Open questions for the user, with options. |
 | `docs/decisions/` | Accepted ADRs. Index in `docs/decisions/README.md`. |
 | `docs/parity/fork.md` | Fork feature checklist with status. |

@@ -34,7 +34,7 @@ Findings from the first CI runs, 2026-12-21:
   Until then the workflow falls back to `GITHUB_TOKEN`, and the release PR will not trigger CI.
   Opening that PR with `GITHUB_TOKEN` also needs "Allow GitHub Actions to create and approve pull requests" turned on in the repository's Actions settings (off as of 2026-12-27).
 - [x] Install dev tools locally: lefthook, typos, cargo-nextest, git-cliff, actionlint (`CONTRIBUTING.md`).
-- [ ] Add the benchmark account to the Windows "Performance Log Users" group, so that PresentMon can run without elevation (ADR 0001, decision 6).
+- [x] Add the benchmark account to the Windows "Performance Log Users" group, so that PresentMon can run without elevation (ADR 0001, decision 6).
   Run `whoami` in a normal PowerShell to get the account's name.
   Then, in an administrator PowerShell, run `Add-LocalGroupMember -SID S-1-5-32-559 -Member "<that name>"`, and sign out and back in.
   The SID names the group on any Windows language, and an elevated shell may run as a different account than the benchmark one.

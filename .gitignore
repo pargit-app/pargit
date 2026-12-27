@@ -6,3 +6,6 @@
 # Personal tool settings
 .claude/settings.local.json
 .vscode/settings.json
+
+# Output of crates/pargit-bench
+/bench-results/
