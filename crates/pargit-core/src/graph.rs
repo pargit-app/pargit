@@ -3,6 +3,12 @@
 //! A lane is a column that waits for one commit, the parent of a commit already placed above it.
 //! Commits arrive children first, so each commit finds the lanes waiting for it,
 //! takes the leftmost one, and hands its own parents to lanes for the rows below.
+//! A commit's first parent always continues in the commit's own lane,
+//! even when another lane already waits for it, and the lanes meet at the parent's dot.
+//! The first-parent chain from the leftmost tip, usually the main line, thus stays in one lane.
+//! Letting the first parent join the waiting lane would save width
+//! (284 lanes at the widest on rust-lang/rust instead of 371),
+//! but it left rust-lang/rust's main line in lane 0 for only 13% of its commits.
 
 use std::ops::Range;
 
@@ -82,10 +88,10 @@ struct LaneSnapshot {
 }
 
 /// Rows between lane snapshots.
-/// rust-lang/rust averages 125 waiting lanes per row,
-/// so a `Through` segment per waiting lane per row came to 45 million segments and 540 MB.
-/// Its 1401 snapshots of at most 284 lanes take at most 3.2 MB,
-/// and a screen of rows from the middle replays in about 20 µs.
+/// rust-lang/rust averages over 125 waiting lanes per row,
+/// so a `Through` segment per waiting lane per row came to more than 45 million segments and 540 MB.
+/// Its 1401 snapshots of at most 371 lanes take at most 4.2 MB,
+/// and a screen of rows from the middle replays in about 30 µs.
 const SNAPSHOT_INTERVAL: usize = 256;
 
 /// Commits and their rows, in the order the history walk gave them.
@@ -316,24 +322,24 @@ impl GraphBuilder {
             if commit.parents[..position].contains(parent) {
                 continue;
             }
-            let waiting = self
-                .lanes
-                .iter()
-                .position(|slot| slot.is_some_and(|waiting| waiting.waiting_for == *parent));
+            let waiting = if position == 0 {
+                None
+            } else {
+                self.lanes
+                    .iter()
+                    .position(|slot| slot.is_some_and(|waiting| waiting.waiting_for == *parent))
+            };
             let (parent_lane, parent_color) = match waiting {
-                // Another child already leads to this parent; join its lane.
+                // A merged branch whose parent another child already leads to joins that lane.
                 Some(index) => (
                     index,
                     self.lanes[index].map_or(color, |waiting| waiting.color),
                 ),
                 None => {
-                    // The first parent continues straight down in the commit's own lane and color.
-                    // A later parent goes straight down too when the first parent joined another lane.
-                    let own_lane_free = self.lanes.get(lane).is_none_or(Option::is_none);
-                    let (index, color) = match (position, own_lane_free) {
-                        (0, _) => (lane, color),
-                        (_, true) => (lane, self.new_color()),
-                        (_, false) => (self.free_lane(), self.new_color()),
+                    let (index, color) = if position == 0 {
+                        (lane, color)
+                    } else {
+                        (self.free_lane(), self.new_color())
                     };
                     self.set_lane(
                         index,
@@ -486,8 +492,8 @@ mod tests {
             [
                 "0/0: <0/0 <1/1",
                 "0/0: >0/0 |1/1 <0/0",
-                "1/1: >1/1 |0/0 <0/0",
-                "0/0: >0/0",
+                "1/1: >1/1 |0/0 <1/1",
+                "0/0: >0/0 >1/1",
             ]
         );
         assert_eq!(graph.lane_count(), 2);
@@ -515,12 +521,44 @@ mod tests {
     }
 
     #[test]
-    fn a_second_child_joins_the_lane_already_waiting_for_its_parent() {
+    fn children_keep_their_lanes_until_they_meet_at_the_parent() {
         let graph = build(&[commit(10, &[1]), commit(20, &[1]), commit(1, &[])]);
         assert_eq!(
             describe(&graph),
-            ["0/0: <0/0", "1/1: |0/0 <0/0", "0/0: >0/0"]
+            ["0/0: <0/0", "1/1: |0/0 <1/1", "0/0: >0/0 >1/1"]
         );
+    }
+
+    #[test]
+    fn the_main_line_stays_in_its_lane_when_a_branch_reaches_the_base_first() {
+        // 30 merges branch 25 into 20; 25 is dated after 20, so it reaches their base 10 first.
+        let graph = build(&[
+            commit(30, &[20, 25]),
+            commit(25, &[10]),
+            commit(20, &[10]),
+            commit(10, &[]),
+        ]);
+        assert_eq!(
+            describe(&graph),
+            [
+                "0/0: <0/0 <1/1",
+                "1/1: >1/1 |0/0 <1/1",
+                "0/0: >0/0 |1/1 <0/0",
+                "0/0: >0/0 >1/1",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_merged_branch_joins_the_lane_already_waiting_for_it() {
+        // 20 merges 1, which 10 already leads to in lane 0.
+        let graph = build(&[
+            commit(10, &[1]),
+            commit(20, &[2, 1]),
+            commit(2, &[]),
+            commit(1, &[]),
+        ]);
+        assert_eq!(describe(&graph)[1], "1/1: |0/0 <1/1 <0/0");
     }
 
     #[test]
@@ -539,31 +577,6 @@ mod tests {
     fn a_parent_listed_twice_gets_one_line() {
         let graph = build(&[commit(9, &[1, 1]), commit(1, &[])]);
         assert_eq!(describe(&graph), ["0/0: <0/0", "0/0: >0/0"]);
-    }
-
-    #[test]
-    fn a_second_parent_reuses_the_commit_lane_when_the_first_joined_another() {
-        // 20's first parent 1 is already waited for in lane 0, so its second parent 2 goes straight down in lane 1.
-        let graph = build(&[
-            commit(10, &[1]),
-            commit(20, &[1, 2]),
-            commit(2, &[]),
-            commit(1, &[]),
-        ]);
-        assert_eq!(describe(&graph)[1], "1/1: |0/0 <0/0 <1/2");
-    }
-
-    #[test]
-    fn a_second_parent_takes_the_commit_lane_before_a_free_lane_to_its_left() {
-        // Lane 0 frees up when 1 arrives; 3's first parent 2 joins lane 1, so its second parent 9 stays in lane 2.
-        let graph = build(&[
-            commit(10, &[1]),
-            commit(20, &[2]),
-            commit(30, &[3]),
-            commit(1, &[]),
-            commit(3, &[2, 9]),
-        ]);
-        assert_eq!(describe(&graph)[4], "2/2: >2/2 |1/1 <1/1 <2/3");
     }
 
     #[test]
