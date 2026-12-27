@@ -14,6 +14,7 @@ These rules come from the user and apply to every session.
 1. **Consult on design.** Anything design or architecture related (UI layout, visuals, interaction, crate structure, public interfaces, tooling choices) goes to the user before it is built.
    Offer options with a recommendation, pros and cons.
    The user's guideline is 2-4 options; it is a guideline, not a limit.
+   Views are never designed by the agent alone: render mockups of the options for the user to see and choose from before building one (the user, 2026-12-27).
 2. **Push back.** Challenge the user's choices and explanations when they do not hold up, or when something better exists.
    Give the reason and the evidence.
 3. **Ask with the question tool.** Put questions to the user through the agent's structured question tool (for example `AskUserQuestion` in Claude Code), not as plain text at the end of a reply.
