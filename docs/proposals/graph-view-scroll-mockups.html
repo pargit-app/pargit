@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Commit Graph View, Whole-View Scrolling</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  .option { margin: 0 0 28px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; }
+  .app {
+    background: #1c1e23; color: #d5d8de; border-radius: 8px; padding: 0 0 8px;
+    font: 12.5px "Segoe UI", system-ui, sans-serif; overflow: hidden;
+    border: 1px solid #2c3038;
+  }
+  .head, .row { display: flex; align-items: center; white-space: nowrap; }
+  .head { color: #8b919c; font-size: 11.5px; border-bottom: 1px solid #2c3038; height: 26px; }
+  .row .subject { overflow: hidden; text-overflow: ellipsis; }
+  .cell { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .grow { flex: 1 1 auto; min-width: 0; }
+  .muted { color: #8b919c; }
+  .graph { position: relative; flex: none; overflow: hidden; }
+  .graph svg { display: block; }
+  .fade { position: absolute; top: 0; right: 0; bottom: 0; width: 18px;
+          background: linear-gradient(to right, rgba(28,30,35,0), #1c1e23); }
+  .hbar { height: 6px; margin: 4px 8px 0; background: #2a2e36; border-radius: 3px; position: relative; }
+  .hbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #4b5260; }
+  .chip { font-size: 10.5px; color: #c9ccd3; background: #2e333c; border-radius: 8px; padding: 1px 6px; margin-left: 6px; }
+</style>
+<style>
+  .scroller { overflow-x: auto; position: relative; }
+  .pinned { position: sticky; right: 0; background: #1c1e23; display: flex; box-shadow: -10px 0 10px -6px rgba(0,0,0,.6); }
+  .note { font: 12.5px var(--font-sans, system-ui, sans-serif); opacity: .8; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+// A synthetic history shaped like rust-lang/rust: a main line of merge commits,
+// each bringing in a short pull request branch whose commits are dated well before the merge,
+// so many branches wait side by side in date order.
+function history(spread) {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const people = ["A. Lindqvist", "M. Okafor", "J. Tanaka", "R. Duarte", "S. Novak", "L. Haddad", "K. Brennan", "E. Moreau"];
+  const topics = ["Fix ICE when normalizing opaque types", "Stabilize let chains in match guards", "Speed up incremental hashing of spans",
+    "Document unsafe preconditions of ptr::copy", "Add regression test for #128013", "Avoid cloning predicates in fulfillment",
+    "Improve diagnostics for missing lifetimes", "Update cargo submodule", "Remove dead code in the borrow checker",
+    "Use a SmallVec for generic args", "Bump stdarch", "Make Vec::extend_from_within faster"];
+  const commits = [];
+  const main = [];
+  for (let i = 0; i < 300; i++) main.push({ id: "m" + i, time: 10000 - i * 10, parents: [] });
+  for (let i = 0; i < 299; i++) main[i].parents.push(main[i + 1].id);
+  let pr = 0;
+  for (let i = 0; i < 90; i++) {
+    if (i % 4 === 3) continue;
+    const length = 1 + Math.floor(random() * 3);
+    let time = main[i].time - 15 - Math.floor(random() * spread);
+    let previous = null;
+    const branch = [];
+    for (let k = 0; k < length; k++) {
+      const commit = { id: `p${pr}_${k}`, time, parents: [], author: people[Math.floor(random() * people.length)],
+                       subject: topics[Math.floor(random() * topics.length)] };
+      if (previous) previous.parents.push(commit.id); else main[i].parents.push(commit.id);
+      previous = commit;
+      branch.push(commit);
+      time -= 5 + Math.floor(random() * 30);
+    }
+    const base = main.find(m => m.time < time);
+    previous.parents.push(base.id);
+    main[i].subject = `Auto merge of #${131200 + pr * 7} - ${branch[0].author.split(" ")[1].toLowerCase()}:${branch[0].subject.split(" ")[0].toLowerCase()}, r=reviewer`;
+    commits.push(...branch);
+    pr++;
+  }
+  for (const m of main) { m.author = "bors"; m.subject ??= `Rollup of ${3 + (m.time % 5)} pull requests`; }
+  commits.push(...main);
+  commits.sort((a, b) => b.time - a.time);
+  return commits;
+}
+
+// The lane layout of pargit-core's GraphBuilder.
+// With `converge`, a first parent always stays in its commit's lane, even when another lane already waits for it,
+// and the lanes meet at the parent; without it, the first parent joins the lane already waiting (the layout as merged in #22).
+function layOut(commits, converge) {
+  const lanes = [];
+  let nextColor = 0;
+  const free = () => { const i = lanes.findIndex(l => !l); return i < 0 ? lanes.length : i; };
+  return commits.map(commit => {
+    const above = lanes.map(l => l && l.color);
+    let lane = -1, color = 0;
+    const into = [];
+    lanes.forEach((l, i) => { if (l && l.waitingFor === commit.id) { if (lane < 0) { lane = i; color = l.color; } into.push({ lane: i, color: l.color }); lanes[i] = null; } });
+    if (lane < 0) { lane = free(); color = nextColor++; }
+    const through = [];
+    lanes.forEach((l, i) => { if (l) through.push({ lane: i, color: l.color }); });
+    const out = [];
+    commit.parents.forEach((parent, position) => {
+      let i = converge && position === 0 ? -1 : lanes.findIndex(l => l && l.waitingFor === parent);
+      let c;
+      if (i >= 0) c = lanes[i].color;
+      else {
+        const ownFree = !lanes[lane];
+        if (position === 0) { i = lane; c = color; } else if (ownFree) { i = lane; c = nextColor++; } else { i = free(); c = nextColor++; }
+        lanes[i] = { waitingFor: parent, color: c };
+      }
+      out.push({ lane: i, color: c });
+    });
+    while (lanes.length && !lanes[lanes.length - 1]) lanes.pop();
+    return { commit, lane, color, into, through, out };
+  });
+}
+
+const palette = ["#5aa9e6", "#e6a23c", "#67c23a", "#e05d8a", "#a58bf2", "#3cc8c0", "#d9d46a", "#f07c5a"];
+const colorOf = c => palette[c % palette.length];
+
+// Draws one row's lanes. `style` picks the line shape: "curve", "straight" or "rail".
+function rowSvg(row, o) {
+  const w = o.visibleLanes * o.laneWidth, h = o.rowHeight, mid = h / 2;
+  const x = lane => o.laneWidth / 2 + lane * o.laneWidth;
+  const line = (x1, y1, x2, y2, c) => {
+    let d;
+    if (x1 === x2 || o.style === "straight") d = `M${x1} ${y1}L${x2} ${y2}`;
+    else if (o.style === "curve") { const ym = (y1 + y2) / 2; d = `M${x1} ${y1}C${x1} ${ym} ${x2} ${ym} ${x2} ${y2}`; }
+    else {
+      // A rail turns once, at the dot's height, with a small rounded corner.
+      const r = Math.min(4, Math.abs(x2 - x1) / 2), dir = Math.sign(x2 - x1);
+      d = y1 < y2
+        ? (y1 === mid ? `M${x1} ${y1}L${x2 - dir * r} ${mid}Q${x2} ${mid} ${x2} ${mid + r}L${x2} ${y2}`
+                      : `M${x1} ${y1}L${x1} ${mid - r}Q${x1} ${mid} ${x1 + dir * r} ${mid}L${x2} ${y2}`)
+        : "";
+    }
+    return `<path d="${d}" stroke="${colorOf(c)}" stroke-width="${o.stroke}" fill="none" stroke-linecap="round"/>`;
+  };
+  let s = "";
+  for (const t of row.through) s += line(x(t.lane), 0, x(t.lane), h, t.color);
+  for (const i of row.into) s += line(x(i.lane), 0, x(row.lane), mid, i.color);
+  for (const p of row.out) s += line(x(row.lane), mid, x(p.lane), h, p.color);
+  const merge = row.commit.parents.length > 1;
+  const r = o.dot;
+  s += merge && o.hollowMerges
+    ? `<circle cx="${x(row.lane)}" cy="${mid}" r="${r}" fill="#1c1e23" stroke="${colorOf(row.color)}" stroke-width="2"/>`
+    : `<circle cx="${x(row.lane)}" cy="${mid}" r="${r}" fill="${colorOf(row.color)}"/>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${s}</svg>`;
+}
+
+// Pull requests stay open longer than in the first mockups, so the graph is wider than the frame,
+// as rust-lang/rust is wider than any window (147 to 184 lanes across a typical screen).
+const date = commit => {
+  const minutes = 14 * 60 + 3 - (10000 - commit.time) * 7;
+  const day = 27 + Math.floor(minutes / 1440);
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${day} Dec 2026 ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+const commits = history(900);
+const rows = layOut(commits, true).slice(110, 128);
+const extent = r => Math.max(r.lane, ...r.through.map(t => t.lane), ...r.out.map(t => t.lane), ...r.into.map(t => t.lane)) + 1;
+const o = { style: "straight", laneWidth: 12, rowHeight: 24, stroke: 1.75, dot: 3.5, hollowMerges: false };
+const graphCell = r => `<div class="graph" style="width:${extent(r) * o.laneWidth}px">${rowSvg(r, { ...o, visibleLanes: extent(r) })}</div>`;
+
+function pinnedRight() {
+  let h = `<div class="head"><div class="cell grow">Subject</div><div class="pinned" style="height:100%;align-items:center"><div class="cell" style="width:100px">Author</div><div class="cell" style="width:120px">Date</div></div></div>`;
+  for (const r of rows) h += `<div class="row" style="height:${o.rowHeight}px;width:max-content;min-width:100%">${graphCell(r)}` +
+    `<div class="cell grow subject" style="padding-left:6px;overflow:visible">${r.commit.subject}</div>` +
+    `<div class="pinned" style="height:100%;align-items:center"><div class="cell muted" style="width:100px">${r.commit.author}</div><div class="cell muted" style="width:120px">${date(r.commit)}</div></div></div>`;
+  return h;
+}
+
+function trailing() {
+  let h = `<div class="head"><div class="cell">Subject · Author · Date</div></div>`;
+  for (const r of rows) h += `<div class="row" style="height:${o.rowHeight}px;width:max-content">${graphCell(r)}` +
+    `<div class="cell subject" style="padding-left:6px;overflow:visible">${r.commit.subject}</div>` +
+    `<div class="cell muted" style="padding-left:12px">${r.commit.author}</div><div class="cell muted">${date(r.commit)}</div></div>`;
+  return h;
+}
+
+const widest = Math.max(...rows.map(extent));
+const sections = [
+  ["B1. Author and Date Pinned Right",
+   "The whole view scrolls sideways, and each subject starts right after its row's lanes. Author and Date stay at the right edge of the window while the rest scrolls under them.",
+   pinnedRight()],
+  ["B2. Author and Date Follow the Subject",
+   "The whole view scrolls sideways, and each row reads lanes, subject, author, date, left to right. Nothing is pinned; author and date move with each subject.",
+   trailing()],
+];
+document.getElementById("options").innerHTML = sections.map(([title, text, body]) =>
+  `<section class="option"><h2>${title}</h2><p>${text}</p><div class="app scroller">${body}</div>` +
+  `<p class="note">Scroll the frame sideways. These rows span up to ${widest} lanes, ${widest * o.laneWidth} px; on rust-lang/rust a typical screen spans 147 to 184 lanes, 1,760 to 2,210 px at 12 px per lane.</p></section>`).join("");
+</script>
+</body>
+</html>
