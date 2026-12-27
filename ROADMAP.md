@@ -67,9 +67,10 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 - [x] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
 - [x] Duplicate-crate check (`cargo tree -d`) in CI, limited to GPUI crates
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
-- [ ] Render the commit graph of rust-lang/rust (358k commits; 100k is the floor) through gix, in three PRs:
+- [ ] Render the commit graph of rust-lang/rust (358k commits; 100k is the floor) through gix, in four PRs:
   - [x] `pargit-git`: write a commit-graph file if missing, then stream commits from all refs and stashes in date order (#21)
   - [x] `pargit-core`: lay out graph lanes as commits arrive (#22)
+  - [ ] `pargit-core`: keep each first parent in its commit's lane, so the main line stays in lane 0 (ADR 0001, decision 6)
   - [ ] `pargit-ui`: show the graph in a virtualized list
 - [ ] Render a large syntax-highlighted diff
 - [ ] Measure against Fork on the same repository: cold startup, time to the first screen of graph rows and to the whole history, idle memory, scroll smoothness (proposed bar: p99 frame time under 16.7 ms at 60 Hz, no worse than Fork)

@@ -73,7 +73,8 @@ function history() {
   return commits;
 }
 
-// The lane layout of pargit-core's GraphBuilder.
+// The lane layout of pargit-core's GraphBuilder as merged in #22, plus the Converge rule proposed here.
+// graph-view-scroll-mockups.html carries a copy of this code; change both together.
 // With `converge`, a first parent always stays in its commit's lane, even when another lane already waits for it,
 // and the lanes meet at the parent; without it, the first parent joins the lane already waiting (the layout as merged in #22).
 function layOut(commits, converge) {
@@ -81,7 +82,6 @@ function layOut(commits, converge) {
   let nextColor = 0;
   const free = () => { const i = lanes.findIndex(l => !l); return i < 0 ? lanes.length : i; };
   return commits.map(commit => {
-    const above = lanes.map(l => l && l.color);
     let lane = -1, color = 0;
     const into = [];
     lanes.forEach((l, i) => { if (l && l.waitingFor === commit.id) { if (lane < 0) { lane = i; color = l.color; } into.push({ lane: i, color: l.color }); lanes[i] = null; } });
@@ -90,6 +90,7 @@ function layOut(commits, converge) {
     lanes.forEach((l, i) => { if (l) through.push({ lane: i, color: l.color }); });
     const out = [];
     commit.parents.forEach((parent, position) => {
+      if (commit.parents.indexOf(parent) < position) return;
       let i = converge && position === 0 ? -1 : lanes.findIndex(l => l && l.waitingFor === parent);
       let c;
       if (i >= 0) c = lanes[i].color;

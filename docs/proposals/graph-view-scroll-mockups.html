@@ -80,7 +80,8 @@ function history(spread) {
   return commits;
 }
 
-// The lane layout of pargit-core's GraphBuilder.
+// The lane layout of pargit-core's GraphBuilder as merged in #22, plus the Converge rule proposed here.
+// graph-view-mockups.html carries a copy of this code; change both together.
 // With `converge`, a first parent always stays in its commit's lane, even when another lane already waits for it,
 // and the lanes meet at the parent; without it, the first parent joins the lane already waiting (the layout as merged in #22).
 function layOut(commits, converge) {
@@ -88,7 +89,6 @@ function layOut(commits, converge) {
   let nextColor = 0;
   const free = () => { const i = lanes.findIndex(l => !l); return i < 0 ? lanes.length : i; };
   return commits.map(commit => {
-    const above = lanes.map(l => l && l.color);
     let lane = -1, color = 0;
     const into = [];
     lanes.forEach((l, i) => { if (l && l.waitingFor === commit.id) { if (lane < 0) { lane = i; color = l.color; } into.push({ lane: i, color: l.color }); lanes[i] = null; } });
@@ -97,6 +97,7 @@ function layOut(commits, converge) {
     lanes.forEach((l, i) => { if (l) through.push({ lane: i, color: l.color }); });
     const out = [];
     commit.parents.forEach((parent, position) => {
+      if (commit.parents.indexOf(parent) < position) return;
       let i = converge && position === 0 ? -1 : lanes.findIndex(l => l && l.waitingFor === parent);
       let c;
       if (i >= 0) c = lanes[i].color;
@@ -158,6 +159,8 @@ const laid = layOut(commits, true);
 const rows = laid.slice(600, 618);
 const extent = r => Math.max(r.lane, ...r.through.map(t => t.lane), ...r.out.map(t => t.lane), ...r.into.map(t => t.lane)) + 1;
 const widest = Math.max(...laid.map(extent));
+const narrowLane = Math.max(5, Math.min(12, 900 / widest));
+const figure = n => Math.round(n).toLocaleString("en-US");
 const hash = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0).toString(16).padStart(8, "0"); };
 
 function view(o) {
@@ -176,11 +179,11 @@ function view(o) {
 const base = { style: "straight", rowHeight: 24, hollowMerges: false };
 const sections = [
   ["Constant Lanes (12 px)",
-   `Every lane is 12 px wide in every repository. These rows span ${Math.max(...rows.map(extent))} lanes, so their subjects start ${Math.max(...rows.map(extent)) * 12} px from the left edge, past the left pane of a 1,920 px window.`,
+   `Every lane is 12 px wide in every repository. These rows span ${Math.max(...rows.map(extent))} lanes, so their subjects start ${figure(Math.max(...rows.map(extent)) * 12)} px from the left edge, past the right edge of a 1,920 px window.`,
    view({ ...base, laneWidth: 12, stroke: 1.75, dot: 3.5 })],
-  ["Narrowed Lanes (5 px)",
-   `Lanes are 12 px until the widest row in the whole history would pass 900 px; then they narrow to fit, down to 5 px. This history is ${widest} lanes at its widest, so its lanes are 5 px, as rust-lang/rust's (371 lanes) would be. Subjects here start at ${Math.max(...rows.map(extent)) * 5} px, inside the left pane of a 1,920 px window. A repository under 75 lanes looks the same as with constant lanes.`,
-   view({ ...base, laneWidth: 5, stroke: 1.25, dot: 2.5 })],
+  ["Narrowed Lanes (Down to 5 px)",
+   `Lanes are 12 px until the widest row in the whole history would pass 900 px; then they narrow to fit, down to 5 px. This history is ${widest} lanes at its widest, so its lanes are ${narrowLane.toFixed(1)} px; rust-lang/rust (371 lanes) would get 5 px. Subjects here start at ${figure(Math.max(...rows.map(extent)) * narrowLane)} px, inside the left pane of a 1,920 px window. A repository under 75 lanes looks the same as with constant lanes.`,
+   view({ ...base, laneWidth: narrowLane, stroke: 1.25, dot: 2.5 })],
 ];
 document.getElementById("options").innerHTML = sections.map(([title, text, body]) =>
   `<section class="option"><h2>${title}</h2><p>${text}</p>${body}` +

@@ -2,7 +2,8 @@
 
 - Status: Accepted, gated by the milestone 1 spike
 - Date: 2026-12-21
-- Decided by: the user, in [proposal 0001](../proposals/0001-foundations.md), decision 1 and its follow-up
+- Decided by: the user, in [proposal 0001](../proposals/0001-foundations.md), decision 1 and its follow-up;
+  the graph view in decision 6 from [the graph view proposal](../proposals/graph-view.md) (2026-12-27)
 
 ## Context
 
