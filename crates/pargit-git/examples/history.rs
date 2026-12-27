@@ -1,6 +1,7 @@
 //! Times the history walk on a repository:
 //! `cargo run --release -p pargit-git --example history -- <path> [--write-commit-graph]`.
 
+use std::ops::ControlFlow;
 use std::time::Instant;
 
 use anyhow::{Context as _, Result};
@@ -13,22 +14,22 @@ fn main() -> Result<()> {
         .context("usage: history <path> [--write-commit-graph]")?;
     let write_commit_graph = args.next().as_deref() == Some("--write-commit-graph");
 
-    let start = Instant::now();
     let repo = Repository::open(&path)?;
+    let write_start = Instant::now();
     if write_commit_graph && repo.ensure_commit_graph()? {
-        println!("wrote a commit-graph in {:.2?}", start.elapsed());
+        println!("wrote a commit-graph in {:.2?}", write_start.elapsed());
     }
     println!("commit-graph present: {}", repo.has_commit_graph());
 
     let walk_start = Instant::now();
     let mut count = 0usize;
-    for commit in repo.history()? {
-        commit?;
+    repo.walk_history(|_| {
         count += 1;
         if count == 100 {
             println!("first 100 commits after {:.2?}", walk_start.elapsed());
         }
-    }
+        ControlFlow::Continue(())
+    })?;
     println!("{count} commits after {:.2?}", walk_start.elapsed());
     Ok(())
 }

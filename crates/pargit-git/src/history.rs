@@ -1,12 +1,12 @@
 //! The commit history walk behind the commit graph.
 
 use std::fmt;
+use std::ops::ControlFlow;
 
 use anyhow::{Context as _, Result};
-use gix::traverse::commit::topo::{Builder, Sorting};
-use gix::traverse::commit::{Parents, Topo};
+use gix::revision::walk::Sorting;
 
-/// The id of a commit.
+/// A commit's object id. Displays as full hexadecimal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CommitId(gix::ObjectId);
 
@@ -42,90 +42,73 @@ impl fmt::Debug for CommitId {
 pub struct Commit {
     pub id: CommitId,
     /// First parent first, as git stores them.
+    /// Empty for a root commit, and for the oldest commits of a shallow clone.
     pub parents: Vec<CommitId>,
-    /// The first line of the message.
+    /// The first paragraph of the message joined into one line, as `git log --format=%s` shows it.
     pub subject: String,
     pub author_name: String,
-    /// Seconds since the Unix epoch.
-    pub author_time: i64,
+    /// Seconds since the Unix epoch, or `None` when the author line has no valid date.
+    pub author_time: Option<i64>,
 }
 
-type Walk = Topo<gix::OdbHandle, fn(&gix::oid) -> bool>;
-
-/// Commits in date order, read one at a time.
-/// Created by [`crate::Repository::history`].
-pub struct History {
-    repo: gix::Repository,
-    walk: Walk,
-}
-
-impl History {
-    pub(crate) fn new(repo: gix::Repository) -> Result<Self> {
-        let tips = tips(&repo)?;
-        let walk = Builder::new(repo.objects.clone())
-            .with_tips(tips)
-            .sorting(Sorting::DateOrder)
-            .parents(Parents::All)
-            .with_commit_graph(
-                repo.commit_graph_if_enabled()
-                    .context("reading the commit-graph")?,
-            )
-            .build()
-            .context("starting the history walk")?;
-        Ok(Self { repo, walk })
-    }
-
-    fn read(
-        &self,
-        id: gix::ObjectId,
-        parents: impl IntoIterator<Item = gix::ObjectId>,
-    ) -> Result<Commit> {
-        let commit = self
-            .repo
-            .find_commit(id)
-            .with_context(|| format!("reading commit {id}"))?;
+/// Calls `visit` with each commit reachable from any `HEAD`, ref or stash, in date order,
+/// until the history ends or `visit` breaks.
+pub(crate) fn walk(
+    repo: &gix::Repository,
+    mut visit: impl FnMut(Commit) -> ControlFlow<()>,
+) -> Result<()> {
+    // No object cache, although gix suggests one for looking up each commit after yielding it:
+    // a 4 MiB cache made the walk of rust-lang/rust 55% slower (3.82 s against 2.46 s).
+    let walk = repo
+        .rev_walk(tips(repo)?)
+        .sorting(Sorting::DateOrder)
+        .all()
+        .context("starting the history walk")?;
+    for info in walk {
+        let info = info.context("walking the history")?;
+        let parents = info.parent_ids().map(|id| CommitId(id.detach())).collect();
+        let commit = info
+            .object()
+            .with_context(|| format!("reading commit {}", info.id))?;
         let author = commit
             .author()
-            .with_context(|| format!("reading the author of {id}"))?;
+            .with_context(|| format!("reading the author of {}", info.id))?;
         let message = commit
             .message()
-            .with_context(|| format!("reading the message of {id}"))?;
-        Ok(Commit {
-            id: CommitId(id),
-            parents: parents.into_iter().map(CommitId).collect(),
+            .with_context(|| format!("reading the message of {}", info.id))?;
+        let commit = Commit {
+            id: CommitId(info.id),
+            parents,
             subject: message.summary().to_string(),
             author_name: author.name.to_string(),
-            author_time: author.time().map(|time| time.seconds).unwrap_or_default(),
-        })
-    }
-}
-
-impl Iterator for History {
-    type Item = Result<Commit>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        let info = match self.walk.next()? {
-            Ok(info) => info,
-            Err(error) => {
-                return Some(Err(
-                    anyhow::Error::from(error).context("walking the history")
-                ));
-            }
+            author_time: author.time().ok().map(|time| time.seconds),
         };
-        Some(self.read(info.id, info.parent_ids))
+        if visit(commit).is_break() {
+            break;
+        }
     }
+    Ok(())
 }
 
 /// The commits that `git log --all` starts from, plus every stash, not only the latest.
+/// References that cannot be read are skipped, as git skips them with "ignoring broken ref".
 fn tips(repo: &gix::Repository) -> Result<Vec<gix::ObjectId>> {
     let mut tips = Vec::new();
-    if let Ok(head) = repo.head_id() {
-        tips.push(head.detach());
+
+    // The HEAD of every worktree, which is how `git log --all` reaches commits on no branch.
+    let main = repo.main_repo().context("opening the main worktree")?;
+    tips.extend(main.head_id().ok().map(|id| id.detach()));
+    for worktree in main.worktrees().context("listing worktrees")? {
+        if let Ok(worktree) = worktree.into_repo_with_possibly_inaccessible_worktree() {
+            tips.extend(worktree.head_id().ok().map(|id| id.detach()));
+        }
     }
+
     let references = repo.references().context("listing references")?;
     for reference in references.all().context("listing references")? {
-        let mut reference =
-            reference.map_err(|error| anyhow::anyhow!("reading a reference: {error}"))?;
+        let Ok(mut reference) = reference else {
+            continue;
+        };
         let Ok(id) = reference.peel_to_id() else {
             continue;
         };
@@ -137,15 +120,11 @@ fn tips(repo: &gix::Repository) -> Result<Vec<gix::ObjectId>> {
             tips.push(id.detach());
         }
     }
-    if let Some(stash) = repo
-        .try_find_reference("refs/stash")
-        .context("reading refs/stash")?
-    {
+
+    if let Ok(Some(stash)) = repo.try_find_reference("refs/stash") {
         let mut log = stash.log_iter();
-        if let Some(entries) = log.all().context("reading the stash reflog")? {
-            for entry in entries {
-                tips.push(entry.context("reading the stash reflog")?.new_oid());
-            }
+        if let Ok(Some(entries)) = log.all() {
+            tips.extend(entries.filter_map(Result::ok).map(|entry| entry.new_oid()));
         }
     }
     Ok(tips)

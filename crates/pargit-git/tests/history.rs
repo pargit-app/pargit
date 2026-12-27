@@ -1,5 +1,6 @@
 //! The history walk, checked against `git rev-list --date-order` on repositories built by the tests.
 
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
 
@@ -16,11 +17,15 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let fixture = Self {
-            dir: TempDir::new().unwrap(),
-        };
+        let fixture = Self::empty_dir();
         fixture.git(&["init", "-q", "-b", "main"]);
         fixture
+    }
+
+    fn empty_dir() -> Self {
+        Self {
+            dir: TempDir::new().unwrap(),
+        }
     }
 
     fn path(&self) -> &Path {
@@ -75,12 +80,15 @@ impl Fixture {
 }
 
 fn walk(path: &Path) -> Vec<pargit_git::Commit> {
+    let mut commits = Vec::new();
     Repository::open(path)
         .unwrap()
-        .history()
-        .unwrap()
-        .collect::<anyhow::Result<_>>()
-        .unwrap()
+        .walk_history(|commit| {
+            commits.push(commit);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+    commits
 }
 
 fn ids(commits: &[pargit_git::Commit]) -> Vec<String> {
@@ -186,7 +194,7 @@ fn reads_subject_author_time_and_parents() {
     let merge = &commits[0];
     assert_eq!(merge.subject, "merge feature");
     assert_eq!(merge.author_name, "Ada");
-    assert_eq!(merge.author_time, BASE_TIME + 400);
+    assert_eq!(merge.author_time, Some(BASE_TIME + 400));
     let parents: Vec<String> = merge.parents.iter().map(ToString::to_string).collect();
     assert_eq!(parents, [main, feature]);
     assert_eq!(
@@ -212,6 +220,108 @@ fn walks_commits_made_after_the_commit_graph_was_written() {
     repo.commit(1000, "d", "after the graph");
     repo.git(&["switch", "-q", "feature"]);
     repo.commit(1100, "b", "feature after the graph");
+    assert_eq!(
+        ids(&walk(repo.path())),
+        repo.git_date_order(&[&first_stash])
+    );
+}
+
+#[test]
+fn stops_when_visit_breaks() {
+    let (repo, _) = branchy_repo();
+    let mut visited = 0;
+    Repository::open(repo.path())
+        .unwrap()
+        .walk_history(|_| {
+            visited += 1;
+            if visited == 3 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .unwrap();
+    assert_eq!(visited, 3);
+}
+
+#[test]
+fn ends_a_shallow_clone_at_its_boundary() {
+    let (origin, _) = branchy_repo();
+    let clone = Fixture::empty_dir();
+    let url = format!("file://{}", origin.path().display()).replace('\\', "/");
+    clone.git(&[
+        "clone",
+        "-q",
+        "--depth",
+        "2",
+        "--no-single-branch",
+        &url,
+        ".",
+    ]);
+    assert_eq!(ids(&walk(clone.path())), clone.git_date_order(&[]));
+
+    let opened = Repository::open(clone.path()).unwrap();
+    assert!(
+        !opened.ensure_commit_graph().unwrap(),
+        "git writes no commit-graph for a shallow clone"
+    );
+    assert!(!opened.has_commit_graph());
+}
+
+#[test]
+fn includes_commits_reachable_only_from_another_worktree() {
+    let (repo, first_stash) = branchy_repo();
+    let worktree = Fixture::empty_dir();
+    let worktree_path = worktree.path().join("wt");
+    repo.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "--detach",
+        worktree_path.to_str().unwrap(),
+    ]);
+    std::fs::write(worktree_path.join("e"), "detached\n").unwrap();
+    let in_worktree = |args: &[&str]| {
+        let mut full = vec!["-C", worktree_path.to_str().unwrap()];
+        full.extend_from_slice(args);
+        repo.git_at(1200, &full);
+    };
+    in_worktree(&["add", "e"]);
+    in_worktree(&["commit", "-q", "-m", "on no branch"]);
+
+    let commits = walk(repo.path());
+    assert!(
+        commits
+            .iter()
+            .any(|commit| commit.subject == "on no branch")
+    );
+    assert_eq!(ids(&commits), repo.git_date_order(&[&first_stash]));
+}
+
+#[test]
+fn skips_a_broken_ref() {
+    let (repo, first_stash) = branchy_repo();
+    let expected = repo.git_date_order(&[&first_stash]);
+    // An empty ref file, as a crash can leave behind. `git rev-list --all` stops at it with "bad object".
+    std::fs::write(repo.path().join(".git/refs/heads/broken"), "").unwrap();
+    assert_eq!(ids(&walk(repo.path())), expected);
+}
+
+#[test]
+fn falls_back_to_objects_when_the_commit_graph_is_damaged() {
+    let (repo, first_stash) = branchy_repo();
+    Repository::open(repo.path())
+        .unwrap()
+        .ensure_commit_graph()
+        .unwrap();
+    let graph = repo.path().join(".git/objects/info/commit-graph");
+    let bytes = std::fs::read(&graph).unwrap();
+    // git writes the file read-only.
+    let mut permissions = std::fs::metadata(&graph).unwrap().permissions();
+    #[allow(clippy::permissions_set_readonly_false)]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(&graph, permissions).unwrap();
+    std::fs::write(&graph, &bytes[..bytes.len() / 2]).unwrap();
     assert_eq!(
         ids(&walk(repo.path())),
         repo.git_date_order(&[&first_stash])
