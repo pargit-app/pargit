@@ -1,6 +1,6 @@
 # NNNN: Title
 
-- Status: Proposed | Accepted | Superseded by NNNN
+- Status: Accepted | Superseded by NNNN (a qualifier may follow, as in ADR 0001)
 - Date: YYYY-MM-DD
 - Decided by: who chose, and where (proposal or discussion link)
 

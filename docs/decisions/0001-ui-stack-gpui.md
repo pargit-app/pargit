@@ -20,7 +20,7 @@ Facts as of 2026-12-21:
 ## Decision
 
 1. Build the UI with Rust and GPUI.
-2. Depend on GPUI `main`, pinned to one git rev, not on crates.io releases. The user prefers staying current over waiting for releases. All GPUI crates (`gpui`, `gpui_platform`, platform crates, `gpui_sum_tree`, and any other split crates) point at the same rev through a single `[patch.crates-io]` block, together with the patches GPUI's own README lists, so that only one copy of each GPUI type exists. CI checks for duplicates with `cargo tree -d`.
+2. Depend on GPUI `main`, pinned to one git rev, not on crates.io releases. The user prefers staying current over waiting for releases. All GPUI crates (`gpui`, `gpui_platform`, platform crates, `gpui_sum_tree`, and any other split crates) point at the same rev through a single `[patch.crates-io]` block, together with the patches GPUI's own README lists, so that only one copy of each GPUI type exists. CI fails when `cargo tree -d` lists a duplicated GPUI crate.
 3. Use GPUI Kit through a fork that Pargit maintains, kept compiling against our GPUI rev.
 4. A scheduled workflow bumps the GPUI rev weekly. It builds and tests on Windows, fixes or flags breakage, and opens a PR that includes GPUI's release-note fragments for the range.
 5. The Rust toolchain follows GPUI's pin (currently 1.100.x, in `rust-toolchain.toml`).
