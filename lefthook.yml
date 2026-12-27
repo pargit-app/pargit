@@ -6,10 +6,13 @@
 pre-commit:
   parallel: true
   commands:
+    # vendor/ follows upstream GPUI Kit, so neither check applies to it.
     fmt:
       glob: "*.rs"
+      exclude: ["vendor/**"]
       run: rustfmt --check {staged_files}
     typos:
+      exclude: ["vendor/**"]
       run: typos {staged_files}
 
 pre-push:
