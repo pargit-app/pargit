@@ -13,9 +13,11 @@
 //! but it left rust-lang/rust's main line in lane 0 for only 13% of its commits.
 
 use std::ops::{ControlFlow, Range};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use futures::channel::mpsc::{self, UnboundedReceiver};
 use pargit_git::{Commit, CommitId, Repository};
 
 /// One line drawn in a row, in the row's own coordinates:
@@ -337,6 +339,38 @@ pub fn lay_out_history(
         let _ = deliver(rest);
     }
     walked
+}
+
+/// What [`load_history`] sends while it lays out a history on its own thread.
+#[derive(Debug)]
+pub enum HistoryMessage {
+    /// Rows that continue the ones sent before, for [`CommitGraph::append`].
+    Part(CommitGraph),
+    /// The last message: whether the whole history was read, or why not.
+    Finished(Result<(), String>),
+}
+
+/// Lays out the history of the repository that `path` is in on a thread of its own,
+/// with [`lay_out_history`], and sends the parts and then the outcome to the returned receiver.
+/// Dropping the receiver stops the thread at its next part.
+pub fn load_history(path: PathBuf) -> std::io::Result<UnboundedReceiver<HistoryMessage>> {
+    let (sender, receiver) = mpsc::unbounded();
+    std::thread::Builder::new()
+        .name("history".into())
+        .spawn(move || {
+            let result = Repository::discover(&path).and_then(|repo| {
+                lay_out_history(&repo, |part| {
+                    match sender.unbounded_send(HistoryMessage::Part(part)) {
+                        Ok(()) => ControlFlow::Continue(()),
+                        Err(_) => ControlFlow::Break(()),
+                    }
+                })
+            });
+            let _ = sender.unbounded_send(HistoryMessage::Finished(
+                result.map_err(|error| format!("{error:#}")),
+            ));
+        })?;
+    Ok(receiver)
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -211,6 +211,28 @@ fn walks_nothing_in_an_empty_repository() {
 }
 
 #[test]
+fn discovers_the_repository_from_a_subdirectory() {
+    let repo = Fixture::new();
+    repo.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+    let subdirectory = repo.path().join("src").join("deep");
+    std::fs::create_dir_all(&subdirectory).unwrap();
+
+    assert!(
+        Repository::open(&subdirectory).is_err(),
+        "open takes the repository's own directory"
+    );
+    let mut subjects = Vec::new();
+    Repository::discover(&subdirectory)
+        .unwrap()
+        .walk_history(|commit| {
+            subjects.push(commit.subject);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+    assert_eq!(subjects, ["first"]);
+}
+
+#[test]
 fn walks_commits_made_after_the_commit_graph_was_written() {
     let (repo, first_stash) = branchy_repo();
     Repository::open(repo.path())

@@ -7,7 +7,9 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use pargit_core::graph::{CommitGraph, FIRST_PART_ROWS, GraphBuilder, lay_out_history};
+use pargit_core::graph::{
+    CommitGraph, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history, load_history,
+};
 use pargit_git::Repository;
 
 const COMMITS: usize = 250;
@@ -137,4 +139,37 @@ fn nothing_more_arrives_once_the_receiver_stops() {
     })
     .unwrap();
     assert_eq!(parts, 1);
+}
+
+#[test]
+fn a_background_load_sends_the_parts_and_then_the_outcome() {
+    let dir = repository();
+    let subdirectory = dir.path().join("src");
+    std::fs::create_dir(&subdirectory).unwrap();
+    let messages: Vec<HistoryMessage> =
+        futures::executor::block_on_stream(load_history(subdirectory).unwrap()).collect();
+
+    let (last, parts) = messages.split_last().unwrap();
+    assert!(matches!(last, HistoryMessage::Finished(Ok(()))));
+    let rows: usize = parts
+        .iter()
+        .map(|message| match message {
+            HistoryMessage::Part(part) => part.len(),
+            HistoryMessage::Finished(_) => panic!("a second outcome"),
+        })
+        .sum();
+    assert_eq!(rows, COMMITS + 2);
+}
+
+#[test]
+fn a_background_load_outside_a_repository_reports_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let messages: Vec<HistoryMessage> =
+        futures::executor::block_on_stream(load_history(dir.path().to_owned()).unwrap()).collect();
+    match messages.as_slice() {
+        [HistoryMessage::Finished(Err(error))] => {
+            assert!(error.contains("finding a repository"), "{error}")
+        }
+        other => panic!("expected one failure, got {other:?}"),
+    }
 }

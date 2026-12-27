@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 fn main() {
-    // The spike opens the repository given on the command line, or the current directory.
+    // The spike opens the repository that the path on the command line is in, or the current directory.
     let path = std::env::args_os()
         .nth(1)
         .map_or_else(|| PathBuf::from("."), PathBuf::from);
