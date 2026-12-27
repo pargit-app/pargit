@@ -24,6 +24,7 @@ gpui-kit = { path = "vendor/gpui-kit/crates/kit" }
 # and expands to GPUI 0.3.0 test APIs that GPUI `main` has changed.
 gpui = "=0.3.0"
 anyhow = "1"
+jiff = "1"
 tempfile = "3"
 # Reads only; writes and network go through the git CLI (ADR 0002).
 gix = { version = "0.91", default-features = false, features = ["sha1", "max-performance"] }

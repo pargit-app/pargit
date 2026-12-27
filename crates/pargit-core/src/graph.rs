@@ -12,9 +12,11 @@
 //! (284 lanes at the widest on rust-lang/rust instead of 371),
 //! but it left rust-lang/rust's main line in lane 0 for only 13% of its commits.
 
-use std::ops::Range;
+use std::ops::{ControlFlow, Range};
+use std::time::{Duration, Instant};
 
-use pargit_git::{Commit, CommitId};
+use anyhow::Result;
+use pargit_git::{Commit, CommitId, Repository};
 
 /// One line drawn in a row, in the row's own coordinates:
 /// the top edge, the commit's dot in the middle, and the bottom edge.
@@ -69,6 +71,26 @@ impl Row<'_> {
             .copied()
             .filter(|segment| matches!(segment, Segment::Out { .. }));
         into.chain(through).chain(out)
+    }
+
+    /// How many lanes from the left the row draws in, which is where its subject starts.
+    pub fn lanes_used(&self) -> u32 {
+        let waiting = self
+            .lanes_above
+            .iter()
+            .rposition(Option::is_some)
+            .map_or(0, |lane| lane as u32 + 1);
+        let at_dot = self
+            .dot_segments
+            .iter()
+            .map(|segment| match *segment {
+                Segment::Through { lane, .. }
+                | Segment::Into { lane, .. }
+                | Segment::Out { lane, .. } => lane + 1,
+            })
+            .max()
+            .unwrap_or(0);
+        waiting.max(at_dot).max(self.lane + 1)
     }
 }
 
@@ -271,6 +293,48 @@ impl Rows<'_> {
             dot_segments: self.graph.dot_segments(index),
         })
     }
+}
+
+/// Rows in the first part [`lay_out_history`] delivers: more than a window shows.
+pub const FIRST_PART_ROWS: usize = 100;
+/// How long [`lay_out_history`] gathers rows after the first part before it delivers the next: one frame at 60 Hz.
+pub const PART_INTERVAL: Duration = Duration::from_millis(16);
+
+/// Lays out the history of `repo` and delivers it to `deliver` in consecutive parts,
+/// for a view to [`CommitGraph::append`] while the walk goes on.
+/// The first part comes after [`FIRST_PART_ROWS`] rows, the next ones every [`PART_INTERVAL`], and the last at the end.
+/// It first writes a commit-graph file when the repository has none (ADR 0001, decision 6),
+/// since the walk can only stream in date order with one.
+pub fn lay_out_history(
+    repo: &Repository,
+    mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
+) -> Result<()> {
+    repo.ensure_commit_graph()?;
+    let mut builder = GraphBuilder::new();
+    let mut first_part_sent = false;
+    let mut last_part = Instant::now();
+    let mut stopped = false;
+    repo.walk_history(|commit| {
+        builder.push(commit);
+        let due = if first_part_sent {
+            last_part.elapsed() >= PART_INTERVAL
+        } else {
+            builder.rows_pushed >= FIRST_PART_ROWS
+        };
+        if !due {
+            return ControlFlow::Continue(());
+        }
+        first_part_sent = true;
+        last_part = Instant::now();
+        let flow = deliver(builder.take());
+        stopped = flow.is_break();
+        flow
+    })?;
+    let rest = builder.take();
+    if !stopped && !rest.is_empty() {
+        let _ = deliver(rest);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -632,6 +696,24 @@ mod tests {
             );
             assert_eq!(describe_rows(&streamed, start..1000), expected[start..]);
         }
+    }
+
+    #[test]
+    fn lanes_used_reach_the_rightmost_line_of_the_row() {
+        // Row 2 has lane 1 passing, row 3 merges lane 1 in, and row 4 is a lone tip.
+        let graph = build(&[
+            commit(4, &[2, 3]),
+            commit(2, &[1]),
+            commit(3, &[1]),
+            commit(1, &[]),
+            commit(9, &[]),
+        ]);
+        let mut rows = graph.rows(0..graph.len());
+        let mut used = Vec::new();
+        while let Some(row) = rows.next_row() {
+            used.push(row.lanes_used());
+        }
+        assert_eq!(used, [2, 2, 2, 2, 1]);
     }
 
     #[test]
