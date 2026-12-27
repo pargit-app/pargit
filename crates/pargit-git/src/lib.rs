@@ -35,6 +35,16 @@ impl Repository {
         })
     }
 
+    /// Opens the repository that `path` is in, searching its parent directories as git does.
+    pub fn discover(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let repo = gix::discover(path)
+            .with_context(|| format!("finding a repository at or above {}", path.display()))?;
+        Ok(Self {
+            inner: repo.into_sync(),
+        })
+    }
+
     /// Whether the history walk can use a commit-graph file.
     /// It cannot when there is none, when `core.commitGraph` is false,
     /// or when the history is shallow or has replaced objects, which git's commit-graph does not support.

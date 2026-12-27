@@ -16,6 +16,7 @@ publish = false
 # Path dependencies are added under [workspace.dependencies] as each crate starts using the next one
 # (cargo warns about unused ones).
 [workspace.dependencies]
+pargit-core = { path = "crates/pargit-core" }
 pargit-git = { path = "crates/pargit-git" }
 pargit-ui = { path = "crates/pargit-ui" }
 # Vendored and ported to GPUI `main` by scripts/sync-gpui-kit.sh (ADR 0001).
@@ -24,6 +25,7 @@ gpui-kit = { path = "vendor/gpui-kit/crates/kit" }
 # and expands to GPUI 0.3.0 test APIs that GPUI `main` has changed.
 gpui = "=0.3.0"
 anyhow = "1"
+futures = "0.3"
 jiff = "1"
 tempfile = "3"
 # Reads only; writes and network go through the git CLI (ADR 0002).

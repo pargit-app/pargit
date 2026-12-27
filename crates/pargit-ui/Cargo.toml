@@ -9,7 +9,11 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+pargit-core.workspace = true
+pargit-git.workspace = true
 gpui-kit.workspace = true
+futures.workspace = true
+jiff.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

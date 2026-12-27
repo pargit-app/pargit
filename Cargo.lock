@@ -5290,6 +5290,7 @@ name = "pargit-core"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "futures",
  "jiff",
  "pargit-git",
  "tempfile",
@@ -5308,8 +5309,12 @@ dependencies = [
 name = "pargit-ui"
 version = "0.0.0"
 dependencies = [
+ "futures",
  "gpui",
  "gpui-kit",
+ "jiff",
+ "pargit-core",
+ "pargit-git",
 ]
 
 [[package]]
