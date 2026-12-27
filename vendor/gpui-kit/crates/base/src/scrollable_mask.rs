@@ -513,7 +513,6 @@ impl<H: ScrollbarHandle + Clone> Element for ScrollableMask<H> {
                     if vertical_wheel {
                         let (steps, unit) = match event.delta {
                             ScrollDelta::Lines(lines) => (lines, line_height),
-                            #[cfg(feature = "gpui-fast")]
                             ScrollDelta::Pages(pages) => (pages, viewport.width),
                             ScrollDelta::Pixels(_) => return,
                         };

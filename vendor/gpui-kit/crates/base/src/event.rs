@@ -8,15 +8,7 @@ pub(crate) fn wheel_pixels(
     line_height: Pixels,
     viewport: Size<Pixels>,
 ) -> Point<Pixels> {
-    #[cfg(feature = "gpui-fast")]
-    {
-        delta.pixel_delta_for_viewport(line_height, viewport)
-    }
-    #[cfg(not(feature = "gpui-fast"))]
-    {
-        let _ = viewport;
-        delta.pixel_delta(line_height)
-    }
+    delta.pixel_delta(line_height, viewport)
 }
 
 /// gpui delimits scroll gestures with `std::time::Instant`, which is
