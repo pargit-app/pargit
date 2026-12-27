@@ -47,7 +47,7 @@ These rules come from the user and apply to every session.
 cargo r                                   # run the app
 cargo nextest run --workspace             # tests
 cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all
+cargo fmt                                 # not --all, which reaches into vendor/
 lefthook install                          # once per clone
 ```
 

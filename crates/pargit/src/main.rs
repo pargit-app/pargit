@@ -2,5 +2,5 @@
 //! relink more than necessary; all logic lives in the library crates.
 
 fn main() {
-    println!("Pargit {}", env!("CARGO_PKG_VERSION"));
+    pargit_ui::run();
 }
