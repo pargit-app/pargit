@@ -1,0 +1,38 @@
+# release-plz configuration. See docs/decisions/0004-changelog-and-release.md.
+#
+# Pargit is an application, so nothing is published to crates.io. All crates
+# share one version (workspace.package.version), there is one CHANGELOG.md at
+# the repository root, and each release is one tag `vX.Y.Z` plus a GitHub release.
+#
+# Unverified until the first release run on GitHub; adjust as needed then.
+
+[workspace]
+changelog_config = "cliff.toml"
+publish = false
+semver_check = false
+git_release_enable = false
+git_tag_enable = false
+changelog_update = false
+pr_labels = ["release"]
+
+[[package]]
+name = "pargit"
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = ["pargit-core", "pargit-git", "pargit-ui"]
+git_release_enable = true
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+version_group = "pargit"
+
+[[package]]
+name = "pargit-core"
+version_group = "pargit"
+
+[[package]]
+name = "pargit-git"
+version_group = "pargit"
+
+[[package]]
+name = "pargit-ui"
+version_group = "pargit"

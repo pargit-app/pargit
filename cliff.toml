@@ -1,0 +1,50 @@
+# git-cliff configuration, used by release-plz to generate CHANGELOG.md and the
+# GitHub release notes. See docs/decisions/0004-changelog-and-release.md.
+#
+# Only user-facing groups appear: Features, Bug Fixes, Performance, plus any
+# breaking change. chore, ci, docs, test, refactor, style and build are hidden.
+
+[changelog]
+header = """
+# Changelog
+
+All notable user-facing changes to Pargit are listed here. This file is
+generated from commit messages on `main` by release-plz and git-cliff; do not
+edit released sections by hand.\n
+"""
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## [Unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+{% if commit.breaking %}[**breaking**] {% endif %}\
+{{ commit.message | upper_first }}\
+{% endfor %}
+{% endfor %}\n
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "v[0-9].*"
+sort_commits = "oldest"
+commit_preprocessors = [
+  { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/pargit-app/pargit/pull/${1}))" },
+]
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^revert", group = "<!-- 3 -->Reverted" },
+  { body = ".*BREAKING CHANGE.*", group = "<!-- 4 -->Breaking Changes" },
+  { message = "^(chore|ci|docs|test|refactor|style|build)", skip = true },
+]
