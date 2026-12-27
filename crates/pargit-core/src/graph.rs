@@ -1,0 +1,603 @@
+//! The commit graph: commits in date order, each with a row of lane segments to draw beside it.
+//!
+//! A lane is a column that waits for one commit, the parent of a commit already placed above it.
+//! Commits arrive children first, so each commit finds the lanes waiting for it,
+//! takes the leftmost one, and hands its own parents to lanes for the rows below.
+
+use std::ops::Range;
+
+use pargit_git::{Commit, CommitId};
+
+/// One line drawn in a row, in the row's own coordinates:
+/// the top edge, the commit's dot in the middle, and the bottom edge.
+/// `color` identifies the lane's color, which the view maps to its palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Segment {
+    /// A lane that passes the row without touching its commit, straight from top to bottom.
+    Through { lane: u32, color: u32 },
+    /// From the top of `lane` to the commit's dot: the line from a child above.
+    Into { lane: u32, color: u32 },
+    /// From the commit's dot to the bottom of `lane`: the line to a parent below.
+    Out { lane: u32, color: u32 },
+}
+
+/// The drawing beside one commit.
+#[derive(Clone, Copy, Debug)]
+pub struct Row<'a> {
+    /// The lane of the commit's dot.
+    pub lane: u32,
+    pub color: u32,
+    /// The color of each lane at the top of the row, `None` where no lane waits.
+    lanes_above: &'a [Option<u32>],
+    /// The row's `Into` segments, then its `Out` segments.
+    dot_segments: &'a [Segment],
+}
+
+impl Row<'_> {
+    /// The row's segments: `Into`, then `Through`, then `Out`.
+    pub fn segments(&self) -> impl Iterator<Item = Segment> + '_ {
+        let dot_segments = self.dot_segments;
+        let ends_here = move |lane: u32| {
+            dot_segments
+                .iter()
+                .any(|segment| matches!(*segment, Segment::Into { lane: into_lane, .. } if into_lane == lane))
+        };
+        let into = dot_segments
+            .iter()
+            .copied()
+            .filter(|segment| matches!(segment, Segment::Into { .. }));
+        let through = self
+            .lanes_above
+            .iter()
+            .enumerate()
+            .filter_map(move |(lane, color)| {
+                let lane = lane as u32;
+                color
+                    .filter(|_| !ends_here(lane))
+                    .map(|color| Segment::Through { lane, color })
+            });
+        let out = dot_segments
+            .iter()
+            .copied()
+            .filter(|segment| matches!(segment, Segment::Out { .. }));
+        into.chain(through).chain(out)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct RowEntry {
+    lane: u32,
+    color: u32,
+    /// Where this row's segments end in `CommitGraph::dot_segments`; they start where the previous row's end.
+    dot_segments_end: u32,
+}
+
+/// The lane colors at the top of `row`, kept so that drawing a row replays at most
+/// [`SNAPSHOT_INTERVAL`] rows instead of the whole history above it.
+#[derive(Clone, Copy, Debug)]
+struct LaneSnapshot {
+    row: u32,
+    /// Where this snapshot's lanes end in `CommitGraph::snapshot_lanes`; they start where the previous one's end.
+    lanes_end: u32,
+}
+
+/// Rows between lane snapshots.
+/// rust-lang/rust averages 125 waiting lanes per row,
+/// so a `Through` segment per waiting lane per row came to 45 million segments and 540 MB.
+/// Its 1401 snapshots of at most 284 lanes take at most 3.2 MB,
+/// and a screen of rows from the middle replays in about 20 µs.
+const SNAPSHOT_INTERVAL: usize = 256;
+
+/// Commits and their rows, in the order the history walk gave them.
+/// Each row stores only the segments that touch its dot.
+/// The `Through` segments follow from the lanes waiting at the top of the row,
+/// which [`Self::rows`] rebuilds from the nearest snapshot above.
+#[derive(Clone, Debug, Default)]
+pub struct CommitGraph {
+    commits: Vec<Commit>,
+    rows: Vec<RowEntry>,
+    /// The segments of all rows share one buffer, so that 358k rows do not mean 358k allocations.
+    dot_segments: Vec<Segment>,
+    snapshots: Vec<LaneSnapshot>,
+    snapshot_lanes: Vec<Option<u32>>,
+    lane_count: u32,
+}
+
+impl CommitGraph {
+    pub fn len(&self) -> usize {
+        self.commits.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.commits.is_empty()
+    }
+
+    pub fn commit(&self, index: usize) -> Option<&Commit> {
+        self.commits.get(index)
+    }
+
+    /// The rows in `range`, clamped to the graph, for drawing the visible part of a list.
+    pub fn rows(&self, range: Range<usize>) -> Rows<'_> {
+        let end = range.end.min(self.len());
+        let start = range.start.min(end);
+        let mut rows = Rows {
+            graph: self,
+            next: start,
+            end,
+            lanes: Vec::new(),
+            replay_pending: false,
+        };
+        if start == end {
+            return rows;
+        }
+        // Every part a builder hands out opens with a snapshot, so row 0 has one.
+        let snapshot = self
+            .snapshots
+            .partition_point(|snapshot| snapshot.row as usize <= start)
+            - 1;
+        let lanes_start = snapshot
+            .checked_sub(1)
+            .map_or(0, |previous| self.snapshots[previous].lanes_end);
+        rows.lanes.extend_from_slice(
+            &self.snapshot_lanes[lanes_start as usize..self.snapshots[snapshot].lanes_end as usize],
+        );
+        for row in self.snapshots[snapshot].row as usize..start {
+            apply(&mut rows.lanes, self.dot_segments(row));
+        }
+        rows
+    }
+
+    /// The most lanes any row uses, which is how wide the graph column must be.
+    pub fn lane_count(&self) -> u32 {
+        self.lane_count
+    }
+
+    /// Appends `other`, which continues this graph: [`GraphBuilder::take`] hands out consecutive parts.
+    pub fn append(&mut self, other: CommitGraph) {
+        let row_offset = self.rows.len() as u32;
+        let segment_offset = self.dot_segments.len() as u32;
+        let lane_offset = self.snapshot_lanes.len() as u32;
+        self.commits.extend(other.commits);
+        self.rows
+            .extend(other.rows.into_iter().map(|entry| RowEntry {
+                dot_segments_end: entry.dot_segments_end + segment_offset,
+                ..entry
+            }));
+        self.dot_segments.extend(other.dot_segments);
+        self.snapshots
+            .extend(other.snapshots.into_iter().map(|snapshot| LaneSnapshot {
+                row: snapshot.row + row_offset,
+                lanes_end: snapshot.lanes_end + lane_offset,
+            }));
+        self.snapshot_lanes.extend(other.snapshot_lanes);
+        self.lane_count = self.lane_count.max(other.lane_count);
+    }
+
+    fn dot_segments(&self, row: usize) -> &[Segment] {
+        let start = row
+            .checked_sub(1)
+            .map_or(0, |previous| self.rows[previous].dot_segments_end);
+        &self.dot_segments[start as usize..self.rows[row].dot_segments_end as usize]
+    }
+
+    fn push_snapshot(&mut self, lanes: impl IntoIterator<Item = Option<u32>>) {
+        self.snapshot_lanes.extend(lanes);
+        self.snapshots.push(LaneSnapshot {
+            row: self.rows.len() as u32,
+            lanes_end: self.snapshot_lanes.len() as u32,
+        });
+    }
+
+    fn push(
+        &mut self,
+        commit: Commit,
+        lane: u32,
+        color: u32,
+        dot_segments: impl IntoIterator<Item = Segment>,
+    ) {
+        self.dot_segments.extend(dot_segments);
+        self.rows.push(RowEntry {
+            lane,
+            color,
+            dot_segments_end: self.dot_segments.len() as u32,
+        });
+        self.commits.push(commit);
+    }
+}
+
+/// Moves lane colors from the top of a row to its bottom.
+fn apply(lanes: &mut Vec<Option<u32>>, dot_segments: &[Segment]) {
+    for segment in dot_segments {
+        match *segment {
+            Segment::Into { lane, .. } => lanes[lane as usize] = None,
+            Segment::Out { lane, color } => {
+                let lane = lane as usize;
+                if lane >= lanes.len() {
+                    lanes.resize(lane + 1, None);
+                }
+                lanes[lane] = Some(color);
+            }
+            Segment::Through { .. } => {}
+        }
+    }
+}
+
+/// The rows of a range, from [`CommitGraph::rows`].
+/// Each row borrows the lane state of this cursor, so it is read with [`Self::next_row`] instead of an `Iterator`.
+pub struct Rows<'a> {
+    graph: &'a CommitGraph,
+    next: usize,
+    end: usize,
+    /// The lane colors at the top of row `next`, once `replay_pending` is applied.
+    lanes: Vec<Option<u32>>,
+    /// Whether the row before `next` was handed out and its segments are not yet in `lanes`.
+    replay_pending: bool,
+}
+
+impl Rows<'_> {
+    pub fn next_row(&mut self) -> Option<Row<'_>> {
+        if self.replay_pending {
+            apply(&mut self.lanes, self.graph.dot_segments(self.next - 1));
+        }
+        if self.next >= self.end {
+            self.replay_pending = false;
+            return None;
+        }
+        let index = self.next;
+        self.next += 1;
+        self.replay_pending = true;
+        let entry = self.graph.rows[index];
+        Some(Row {
+            lane: entry.lane,
+            color: entry.color,
+            lanes_above: &self.lanes,
+            dot_segments: self.graph.dot_segments(index),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Lane {
+    waiting_for: CommitId,
+    color: u32,
+}
+
+/// Lays out commits as they arrive from the history walk, which must give children before parents.
+/// [`Self::take`] hands out the rows laid out so far, so that a view can show them while the walk goes on.
+#[derive(Debug, Default)]
+pub struct GraphBuilder {
+    lanes: Vec<Option<Lane>>,
+    next_color: u32,
+    rows_pushed: usize,
+    laid_out: CommitGraph,
+}
+
+impl GraphBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn push(&mut self, commit: Commit) {
+        if self.laid_out.is_empty() || self.rows_pushed.is_multiple_of(SNAPSHOT_INTERVAL) {
+            self.laid_out.push_snapshot(
+                self.lanes
+                    .iter()
+                    .map(|slot| slot.map(|waiting| waiting.color)),
+            );
+        }
+        self.rows_pushed += 1;
+
+        let mut dot_segments = Vec::new();
+
+        let mut lane = None;
+        for (index, slot) in self.lanes.iter_mut().enumerate() {
+            if let Some(waiting) = slot.filter(|waiting| waiting.waiting_for == commit.id) {
+                lane.get_or_insert((index, waiting.color));
+                dot_segments.push(Segment::Into {
+                    lane: index as u32,
+                    color: waiting.color,
+                });
+                *slot = None;
+            }
+        }
+        // No lane waits for a commit that no child above leads to, such as a branch tip.
+        let (lane, color) = lane.unwrap_or_else(|| (self.free_lane(), self.new_color()));
+
+        for (position, parent) in commit.parents.iter().enumerate() {
+            if commit.parents[..position].contains(parent) {
+                continue;
+            }
+            let waiting = self
+                .lanes
+                .iter()
+                .position(|slot| slot.is_some_and(|waiting| waiting.waiting_for == *parent));
+            let (parent_lane, parent_color) = match waiting {
+                // Another child already leads to this parent; join its lane.
+                Some(index) => (
+                    index,
+                    self.lanes[index].map_or(color, |waiting| waiting.color),
+                ),
+                None => {
+                    // The first parent continues straight down in the commit's own lane and color.
+                    let (index, color) = if position == 0 {
+                        (lane, color)
+                    } else {
+                        (self.free_lane(), self.new_color())
+                    };
+                    self.set_lane(
+                        index,
+                        Lane {
+                            waiting_for: *parent,
+                            color,
+                        },
+                    );
+                    (index, color)
+                }
+            };
+            dot_segments.push(Segment::Out {
+                lane: parent_lane as u32,
+                color: parent_color,
+            });
+        }
+
+        let lanes_in_row = self.lanes.len().max(lane + 1) as u32;
+        while self.lanes.last().is_some_and(Option::is_none) {
+            self.lanes.pop();
+        }
+        self.laid_out.lane_count = self.laid_out.lane_count.max(lanes_in_row);
+        self.laid_out.push(commit, lane as u32, color, dot_segments);
+    }
+
+    /// The rows laid out since the last call, for appending to a [`CommitGraph`] with [`CommitGraph::append`].
+    pub fn take(&mut self) -> CommitGraph {
+        std::mem::take(&mut self.laid_out)
+    }
+
+    /// The leftmost lane nobody waits in.
+    /// A commit's own lane is free here only when its first parent joined another lane,
+    /// so a second parent then goes straight down from the dot.
+    fn free_lane(&self) -> usize {
+        self.lanes
+            .iter()
+            .position(Option::is_none)
+            .unwrap_or(self.lanes.len())
+    }
+
+    fn set_lane(&mut self, index: usize, lane: Lane) {
+        if index >= self.lanes.len() {
+            self.lanes.resize(index + 1, None);
+        }
+        self.lanes[index] = Some(lane);
+    }
+
+    fn new_color(&mut self) -> u32 {
+        let color = self.next_color;
+        self.next_color += 1;
+        color
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(name: u32) -> CommitId {
+        CommitId::from_hex(&format!("{name:040x}")).unwrap()
+    }
+
+    fn commit(name: u32, parents: &[u32]) -> Commit {
+        Commit {
+            id: id(name),
+            parents: parents.iter().map(|&parent| id(parent)).collect(),
+            subject: format!("commit {name}"),
+            author_name: "Ada".into(),
+            author_time: Some(0),
+        }
+    }
+
+    fn build(commits: &[Commit]) -> CommitGraph {
+        let mut builder = GraphBuilder::new();
+        for commit in commits {
+            builder.push(commit.clone());
+        }
+        builder.take()
+    }
+
+    /// Each row as `lane/color: segments`.
+    /// A segment is written `|n` through lane n, `>n` into the dot from lane n, or `<n` out of the dot to lane n,
+    /// followed by its color after a slash.
+    fn describe(graph: &CommitGraph) -> Vec<String> {
+        describe_rows(graph, 0..graph.len())
+    }
+
+    fn describe_rows(graph: &CommitGraph, range: Range<usize>) -> Vec<String> {
+        let mut rows = graph.rows(range);
+        let mut described = Vec::new();
+        while let Some(row) = rows.next_row() {
+            let segments: Vec<String> = row
+                .segments()
+                .map(|segment| match segment {
+                    Segment::Through { lane, color } => format!("|{lane}/{color}"),
+                    Segment::Into { lane, color } => format!(">{lane}/{color}"),
+                    Segment::Out { lane, color } => format!("<{lane}/{color}"),
+                })
+                .collect();
+            described.push(format!(
+                "{}/{}: {}",
+                row.lane,
+                row.color,
+                segments.join(" ")
+            ));
+        }
+        described
+    }
+
+    /// 1000 commits, newest first, with merges and branch tips,
+    /// so that lanes open and close across several snapshot intervals.
+    fn long_history() -> Vec<Commit> {
+        (1..=1000u32)
+            .rev()
+            .map(|name| {
+                let first = if name % 13 == 0 {
+                    name.saturating_sub(2)
+                } else {
+                    name - 1
+                };
+                let mut parents: Vec<u32> =
+                    [first].into_iter().filter(|&parent| parent > 0).collect();
+                if name % 5 == 0 && name > 7 {
+                    parents.push(name - 7);
+                }
+                commit(name, &parents)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_straight_history_stays_in_one_lane() {
+        let graph = build(&[commit(3, &[2]), commit(2, &[1]), commit(1, &[])]);
+        assert_eq!(
+            describe(&graph),
+            ["0/0: <0/0", "0/0: >0/0 <0/0", "0/0: >0/0"]
+        );
+        assert_eq!(graph.lane_count(), 1);
+    }
+
+    #[test]
+    fn a_merge_opens_a_lane_for_its_second_parent_and_the_fork_closes_it() {
+        // 4 merges 3 into 2; both come from 1.
+        let graph = build(&[
+            commit(4, &[2, 3]),
+            commit(2, &[1]),
+            commit(3, &[1]),
+            commit(1, &[]),
+        ]);
+        assert_eq!(
+            describe(&graph),
+            [
+                "0/0: <0/0 <1/1",
+                "0/0: >0/0 |1/1 <0/0",
+                "1/1: >1/1 |0/0 <0/0",
+                "0/0: >0/0",
+            ]
+        );
+        assert_eq!(graph.lane_count(), 2);
+    }
+
+    #[test]
+    fn a_tip_takes_the_leftmost_free_lane() {
+        let graph = build(&[
+            commit(10, &[1]),
+            commit(20, &[2]),
+            commit(1, &[]),
+            commit(2, &[]),
+            commit(30, &[]),
+        ]);
+        assert_eq!(
+            describe(&graph),
+            [
+                "0/0: <0/0",
+                "1/1: |0/0 <1/1",
+                "0/0: >0/0 |1/1",
+                "1/1: >1/1",
+                "0/2: "
+            ]
+        );
+    }
+
+    #[test]
+    fn a_second_child_joins_the_lane_already_waiting_for_its_parent() {
+        let graph = build(&[commit(10, &[1]), commit(20, &[1]), commit(1, &[])]);
+        assert_eq!(
+            describe(&graph),
+            ["0/0: <0/0", "1/1: |0/0 <0/0", "0/0: >0/0"]
+        );
+    }
+
+    #[test]
+    fn an_octopus_merge_opens_a_lane_per_parent() {
+        let graph = build(&[
+            commit(9, &[1, 2, 3]),
+            commit(1, &[]),
+            commit(2, &[]),
+            commit(3, &[]),
+        ]);
+        assert_eq!(describe(&graph)[0], "0/0: <0/0 <1/1 <2/2");
+        assert_eq!(graph.lane_count(), 3);
+    }
+
+    #[test]
+    fn a_parent_listed_twice_gets_one_line() {
+        let graph = build(&[commit(9, &[1, 1]), commit(1, &[])]);
+        assert_eq!(describe(&graph), ["0/0: <0/0", "0/0: >0/0"]);
+    }
+
+    #[test]
+    fn a_second_parent_reuses_the_commit_lane_when_the_first_joined_another() {
+        // 20's first parent 1 is already waited for in lane 0, so its second parent 2 goes straight down in lane 1.
+        let graph = build(&[
+            commit(10, &[1]),
+            commit(20, &[1, 2]),
+            commit(2, &[]),
+            commit(1, &[]),
+        ]);
+        assert_eq!(describe(&graph)[1], "1/1: |0/0 <0/0 <1/2");
+    }
+
+    #[test]
+    fn parts_taken_while_streaming_append_to_the_whole() {
+        let commits = [
+            commit(4, &[2, 3]),
+            commit(2, &[1]),
+            commit(3, &[1]),
+            commit(1, &[]),
+        ];
+        let mut builder = GraphBuilder::new();
+        let mut streamed = CommitGraph::default();
+        for commit in &commits {
+            builder.push(commit.clone());
+            streamed.append(builder.take());
+        }
+        assert_eq!(describe(&streamed), describe(&build(&commits)));
+        assert_eq!(streamed.lane_count(), 2);
+        assert_eq!(streamed.commit(2).unwrap().subject, "commit 3");
+    }
+
+    #[test]
+    fn rows_from_any_start_match_the_whole_graph() {
+        let commits = long_history();
+        let whole = build(&commits);
+        let mut builder = GraphBuilder::new();
+        let mut streamed = CommitGraph::default();
+        for (index, commit) in commits.iter().enumerate() {
+            builder.push(commit.clone());
+            if index % 97 == 0 {
+                streamed.append(builder.take());
+            }
+        }
+        streamed.append(builder.take());
+
+        let expected = describe(&whole);
+        assert!(
+            expected.iter().any(|row| row.contains('|')),
+            "the history should have lanes passing rows"
+        );
+        assert_eq!(describe(&streamed), expected);
+        for start in [1, 97, 98, 255, 256, 257, 300, 511, 512, 700, 999] {
+            assert_eq!(
+                describe_rows(&whole, start..start + 20),
+                expected[start..(start + 20).min(1000)]
+            );
+            assert_eq!(describe_rows(&streamed, start..1000), expected[start..]);
+        }
+    }
+
+    #[test]
+    fn rows_outside_the_graph_are_empty() {
+        let graph = build(&[commit(2, &[1]), commit(1, &[])]);
+        assert!(describe_rows(&graph, 2..10).is_empty());
+        assert!(describe_rows(&graph, Range { start: 5, end: 1 }).is_empty());
+        assert!(describe_rows(&CommitGraph::default(), 0..10).is_empty());
+        assert_eq!(describe_rows(&graph, 1..10), ["0/0: >0/0"]);
+    }
+}
