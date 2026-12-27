@@ -34,6 +34,8 @@ Findings from the first CI runs, 2026-12-21:
   Until then the workflow falls back to `GITHUB_TOKEN`, and the release PR will not trigger CI.
   Opening that PR with `GITHUB_TOKEN` also needs "Allow GitHub Actions to create and approve pull requests" turned on in the repository's Actions settings (off as of 2026-12-27).
 - [x] Install dev tools locally: lefthook, typos, cargo-nextest, git-cliff, actionlint (`CONTRIBUTING.md`).
+- [ ] Add the benchmark account to the Windows "Performance Log Users" group, so that PresentMon can run without elevation (ADR 0001, decision 6).
+  In an administrator PowerShell: `Add-LocalGroupMember -Group "Performance Log Users" -Member "$env:USERDOMAIN\$env:USERNAME"`, then sign out and back in.
 
 ## Milestone 0: Foundations
 
@@ -75,7 +77,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-ui`: show the graph in a virtualized list (#26)
   - [ ] `pargit-ui`: loading, empty and error states, and how long subjects end; these need mockups (from the review of #26)
 - [ ] Render a large syntax-highlighted diff
-- [ ] Measure against Fork on the same repository: cold startup, time to the first screen of graph rows and to the whole history, idle memory, scroll smoothness (proposed bar: p99 frame time under 16.7 ms at 60 Hz, no worse than Fork)
+- [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
+  warm startup, time to the first screen of graph rows and to the whole history, idle memory,
+  and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, p99 under one refresh interval)
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user
 

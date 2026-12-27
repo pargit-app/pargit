@@ -41,7 +41,19 @@ Facts as of 2026-12-21:
    Scroll smoothness is measured two ways during the same scripted scroll of the commit graph (decided by the user on 2026-12-27).
    Pargit records its own frame times, which gives a repeatable number for tracking regressions.
    PresentMon records when each frame reaches the screen for both Pargit and Fork, which gives the comparison with Fork.
-   The proposed pass bar is a p99 frame time under 16.7 ms at 60 Hz, and no worse than Fork.
+   Measurements run on the display's native refresh rate, 143 Hz on the benchmark laptop, about 7 ms per frame,
+   with both apps on the same GPU, set in Windows' graphics settings (decided by the user on 2026-12-27).
+   The pass bar is twofold.
+   The share of frames that miss a refresh must be no worse than Fork's,
+   and the p99 frame time must stay under one refresh interval and no worse than Fork's.
+   A 60 Hz bar (16.7 ms), the first proposal, would hide stutter that shows at 143 Hz.
+   Startup is measured warm: each app is launched several times, the first launch is discarded, and the median is reported.
+   A cold start needs a reboot or an elevated flush of the file cache, so it is not measured.
+   A Windows-only workspace binary, `crates/pargit-bench`, drives both apps the same way:
+   it launches each on the benchmark repository, waits for its window, sends identical mouse-wheel input,
+   runs PresentMon, and writes a summary.
+   PresentMon reads ETW events, which needs administrator rights or the Performance Log Users group;
+   the benchmark account joins the group, so that runs need no UAC prompt.
    The graph and the comparison use rust-lang/rust (decided by the user on 2026-12-27):
    358,438 commits and 181 refs as cloned that day, with a dense merge history.
    100k commits is the floor; the gate is judged on the whole history.
