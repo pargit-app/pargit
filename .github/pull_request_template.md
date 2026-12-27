@@ -1,7 +1,8 @@
 <!--
 PR title: a Conventional Commit, e.g. `feat(graph): show tags on commit rows`.
 It becomes the squash commit on main and the changelog entry, so write it for users.
-Types shown in the changelog: feat, fix, perf. Breaking change: add `!`, e.g. `feat!: ...`.
+Types shown in the changelog: feat, fix, perf, revert, and any breaking change.
+Breaking change: add `!`, e.g. `feat!: ...`.
 -->
 
 ## What and Why

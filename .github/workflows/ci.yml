@@ -1,7 +1,8 @@
 name: CI
 
-# Runs on every PR push, in the merge queue, and on main. `CI OK` is the
-# required check. Budget: under 10 minutes with a warm cache.
+# Runs on every PR push, in the merge queue, and on main.
+# `CI OK` is the required check.
+# Budget: under 10 minutes with a warm cache.
 # macOS is not here: it runs nightly and on demand (macos.yml, ADR 0008).
 # See docs/decisions/0007-testing-and-iteration-speed.md.
 
@@ -33,7 +34,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: typos
+          tool: typos@1.53.0
       - run: cargo fmt --all --check
       - run: typos
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -53,13 +54,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest@0.9.152
       - run: cargo nextest run --workspace --locked --no-tests=warn
       - run: cargo test --workspace --locked --doc
 
   # Single required status check for branch protection and the merge queue.
-  # It asks the API for every job's conclusion instead of trusting the
-  # aggregated `needs` result, which let a cancelled matrix job pass once.
+  # It asks the API for every job's conclusion instead of trusting the aggregated `needs` result,
+  # which let a cancelled matrix job pass once.
   ci-ok:
     name: CI OK
     if: always()
