@@ -8,6 +8,8 @@ pre-commit:
   commands:
     fmt:
       glob: "*.rs"
+      # vendor/ follows upstream GPUI Kit; typos skips it through _typos.toml.
+      exclude: ["vendor/**"]
       run: rustfmt --check {staged_files}
     typos:
       # Without --force-exclude, typos checks files passed by name even when _typos.toml excludes them.

@@ -31,14 +31,34 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
+      # GPUI's build dependencies on Linux, the list in GPUI's own CI (.github/actions/linux-deps).
+      - name: Install GPUI system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev pkg-config
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
           # Same version as CONTRIBUTING.md; bump them together.
           tool: typos@1.53.0
-      - run: cargo fmt --all --check
+      # Without `--all`: that would also check vendor/gpui-kit, which follows upstream formatting.
+      - run: cargo fmt --check
       - run: typos
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # One copy of each GPUI crate, so that Kit and Pargit share GPUI's types (ADR 0001).
+      # Other crates are duplicated often and harmlessly, so only GPUI's are checked.
+      - name: Check for duplicate GPUI crates
+        # cargo tree runs on its own, so that its failure fails the step instead of reading as no duplicates.
+        run: |
+          cargo tree --locked -d --depth 0 --target all -e normal,build > "$RUNNER_TEMP/duplicates.txt"
+          duplicates=$(grep -E '^gpui' "$RUNNER_TEMP/duplicates.txt" || true)
+          if [ -n "$duplicates" ]; then
+            echo "Duplicate GPUI crates:"
+            echo "$duplicates"
+            exit 1
+          fi
 
   test:
     name: Test (${{ matrix.os }})
@@ -52,6 +72,14 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
+      # GPUI's build dependencies on Linux, the list in GPUI's own CI (.github/actions/linux-deps).
+      - name: Install GPUI system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev pkg-config
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:

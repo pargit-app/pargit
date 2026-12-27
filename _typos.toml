@@ -1,5 +1,5 @@
 [files]
-extend-exclude = ["CHANGELOG.md", "LICENSE-*", "*.lock"]
+extend-exclude = ["CHANGELOG.md", "LICENSE-*", "*.lock", "vendor/"]
 
 [default.extend-words]
 # "pargit" is a transliteration of the Hebrew word for chicken.
