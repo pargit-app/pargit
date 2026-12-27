@@ -1,6 +1,3 @@
-#[cfg(not(feature = "gpui-fast"))]
-use std::sync::Arc;
-
 use gpui::{
     App, ElementId, Entity, Focusable as _, FontFeatures, IntoElement, ParentElement as _,
     RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,

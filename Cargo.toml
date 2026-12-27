@@ -44,7 +44,8 @@ lto = "thin"
 
 # GPUI `main` at one rev for every GPUI crate, so that only one copy of each GPUI type exists (ADR 0001).
 # Kit asks crates.io for `=0.3.0`, which `main` still satisfies.
-# The weekly bump workflow changes this rev.
+# A weekly bump workflow will change this rev (milestone 1 in ROADMAP.md).
+# The last two entries are the dependency patches GPUI's README asks applications to add.
 [patch.crates-io]
 gpui = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99965b8da7f845223060411f6ad9058de72" }
 gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99965b8da7f845223060411f6ad9058de72" }
@@ -63,3 +64,7 @@ gpui_sum_tree = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99
 gpui_refineable = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99965b8da7f845223060411f6ad9058de72" }
 gpui_derive_refineable = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99965b8da7f845223060411f6ad9058de72" }
 gpui_http_client = { git = "https://github.com/zed-industries/gpui", rev = "dae5f99965b8da7f845223060411f6ad9058de72" }
+# Linux: limits idle callbacks to about 10 ms per event-loop dispatch, so a flood of them cannot starve input and display events.
+calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
+# Linux and other EGL users: returns an error instead of panicking when an EGL call fails but eglGetError reports EGL_SUCCESS.
+khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }

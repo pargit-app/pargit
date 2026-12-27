@@ -159,3 +159,8 @@ consts = "consts"
 
 [workspace.metadata.cargo-machete]
 ignored = ["log", "anyhow", "serde"]
+
+[workspace.lints.rust]
+# Added by Pargit's scripts/sync-gpui-kit.sh, which removes the `gpui-fast` feature but not its cfg blocks.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("gpui-fast"))'] }
+deprecated = "allow"

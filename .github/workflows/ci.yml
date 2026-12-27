@@ -50,8 +50,10 @@ jobs:
       # One copy of each GPUI crate, so that Kit and Pargit share GPUI's types (ADR 0001).
       # Other crates are duplicated often and harmlessly, so only GPUI's are checked.
       - name: Check for duplicate GPUI crates
+        # cargo tree runs on its own, so that its failure fails the step instead of reading as no duplicates.
         run: |
-          duplicates=$(cargo tree --locked -d --depth 0 --target all -e normal,build | grep -E '^gpui' || true)
+          cargo tree --locked -d --depth 0 --target all -e normal,build > "$RUNNER_TEMP/duplicates.txt"
+          duplicates=$(grep -E '^gpui' "$RUNNER_TEMP/duplicates.txt" || true)
           if [ -n "$duplicates" ]; then
             echo "Duplicate GPUI crates:"
             echo "$duplicates"

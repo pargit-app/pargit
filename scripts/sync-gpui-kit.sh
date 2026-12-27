@@ -23,8 +23,22 @@
 #
 # The result is staged, with conflict markers in any file that conflicts; committing it is up to the caller.
 # `--tree-only` writes the filtered tree to <dir> and changes nothing in this repository.
+#
+# A change to the filter below does not reach vendor/gpui-kit through a sync,
+# because the sync filters base and theirs alike; apply it to vendor/gpui-kit by hand as well.
+#
+# Needs bash 4.4 or newer and GNU sed, as in Git for Windows and on Linux.
+# macOS ships bash 3.2 and BSD sed; install both from Homebrew there.
 
 set -euo pipefail
+if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
+    echo "error: needs bash 4.4 or newer, found $BASH_VERSION" >&2
+    exit 1
+fi
+if ! sed --version > /dev/null 2>&1; then
+    echo "error: needs GNU sed" >&2
+    exit 1
+fi
 # Makes a failure inside `$(...)` stop the script too.
 shopt -s inherit_errexit
 
@@ -84,13 +98,28 @@ filtered_tree() {
         exit 1
     fi
 
+    # The source keeps its `cfg(feature = "gpui-fast")` blocks, which rustc would flag once the feature is gone.
+    # GPUI deprecations in Kit are Kit's to fix; Pargit's own code still warns about its own.
+    if grep -q '^\[workspace\.lints\.rust\]' "$out/Cargo.toml"; then
+        echo "error: upstream Kit now has [workspace.lints.rust]; merge the lint entries this script appends into it by hand" >&2
+        exit 1
+    fi
+    cat >> "$out/Cargo.toml" <<'TOML'
+
+[workspace.lints.rust]
+# Added by Pargit's scripts/sync-gpui-kit.sh, which removes the `gpui-fast` feature but not its cfg blocks.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("gpui-fast"))'] }
+deprecated = "allow"
+TOML
+
     git -C "$clone" rev-parse HEAD
 }
 
 # Stores directory $1 in this repository's object database and prints its tree id.
+# `-f` keeps ignore rules (upstream's .gitignore files, a global excludes file) from leaving out files upstream tracks.
 store_tree() {
     local index=$work/index-$RANDOM
-    GIT_INDEX_FILE=$index git --git-dir="$git_dir" --work-tree="$1" -C "$1" -c core.autocrlf=false add -A .
+    GIT_INDEX_FILE=$index git --git-dir="$git_dir" --work-tree="$1" -C "$1" -c core.autocrlf=false add -A -f .
     GIT_INDEX_FILE=$index git --git-dir="$git_dir" write-tree
 }
 
@@ -108,8 +137,9 @@ fi
 
 cd "$(git rev-parse --show-toplevel)"
 git_dir=$(git rev-parse --absolute-git-dir)
-if ! git diff --quiet HEAD -- "$prefix" "$rev_file"; then
-    echo "error: $prefix has uncommitted changes; commit or stash them first" >&2
+# Untracked files count too: the `rm -rf` below would delete them.
+if [[ -n $(git status --porcelain --untracked-files=all -- "$prefix" "$rev_file") ]]; then
+    echo "error: $prefix has uncommitted changes or untracked files; commit or stash them first" >&2
     exit 1
 fi
 

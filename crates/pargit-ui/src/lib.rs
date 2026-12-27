@@ -32,8 +32,16 @@ pub fn run() {
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| MainWindow))
-                .detach_and_log_err(cx);
+            let opening =
+                gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| MainWindow));
+            cx.spawn(async move |cx| {
+                if let Err(error) = opening.await {
+                    // Without a window, nothing would ever quit the app on Windows and Linux.
+                    eprintln!("Pargit could not open its window: {error:#}");
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
         });
 }
 
