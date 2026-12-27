@@ -6,3 +6,84 @@
 //! See `docs/decisions/0002-git-backend-hybrid.md`.
 //!
 //! This crate never depends on UI code.
+
+mod history;
+
+use std::ops::ControlFlow;
+use std::path::Path;
+use std::process::Command;
+
+use anyhow::{Context as _, Result, bail};
+
+pub use history::{Commit, CommitId};
+
+/// A repository opened for reading.
+/// Cloning it is cheap, and it can be sent to the thread that walks its history.
+#[derive(Clone)]
+pub struct Repository {
+    inner: gix::ThreadSafeRepository,
+}
+
+impl Repository {
+    /// Opens the repository at `path`, which is its working tree or its `.git` directory.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let repo = gix::open(path)
+            .with_context(|| format!("opening the repository at {}", path.display()))?;
+        Ok(Self {
+            inner: repo.into_sync(),
+        })
+    }
+
+    /// Whether the history walk can use a commit-graph file.
+    /// It cannot when there is none, when `core.commitGraph` is false,
+    /// or when the history is shallow or has replaced objects, which git's commit-graph does not support.
+    pub fn has_commit_graph(&self) -> bool {
+        matches!(
+            self.inner.to_thread_local().commit_graph_if_enabled(),
+            Ok(Some(_))
+        )
+    }
+
+    /// Writes a commit-graph file with `git commit-graph write --reachable` when the history walk has none to use,
+    /// and returns whether the walk can use one now.
+    ///
+    /// The walk streams commits only with this file's generation numbers;
+    /// without it, it reads the whole history before reporting the first commit.
+    /// A shallow repository, or one with `core.commitGraph` set to false, is left alone.
+    pub fn ensure_commit_graph(&self) -> Result<bool> {
+        if self.has_commit_graph() {
+            return Ok(false);
+        }
+        let repo = self.inner.to_thread_local();
+        let disabled = repo.config_snapshot().boolean("core.commitGraph") == Some(false);
+        if disabled || repo.is_shallow().unwrap_or(false) {
+            return Ok(false);
+        }
+        let git_dir = repo.git_dir().to_owned();
+        let output = Command::new("git")
+            .arg("--git-dir")
+            .arg(&git_dir)
+            .args(["commit-graph", "write", "--reachable"])
+            .output()
+            .context("running git commit-graph write")?;
+        if !output.status.success() {
+            bail!(
+                "git commit-graph write failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        // git exits successfully without writing when the history does not support a commit-graph.
+        Ok(self.has_commit_graph())
+    }
+
+    /// Calls `visit` with each commit reachable from the `HEAD` of any worktree, any ref, or any stash,
+    /// in date order: newest first, but never a parent before all of its children (`git log --date-order`).
+    /// The walk stops early when `visit` returns [`ControlFlow::Break`].
+    ///
+    /// With a commit-graph (see [`Self::ensure_commit_graph`]), commits arrive as the walk finds them,
+    /// so run this on a background thread and pass them on from `visit`.
+    pub fn walk_history(&self, visit: impl FnMut(Commit) -> ControlFlow<()>) -> Result<()> {
+        history::walk(&self.inner.to_thread_local(), visit)
+    }
+}
