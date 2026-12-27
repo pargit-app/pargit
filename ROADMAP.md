@@ -6,11 +6,15 @@ Milestones after 1 are a draft; their order and scope will be confirmed with the
 
 ## Current Status
 
-As of 2026-12-21: foundational decisions are accepted (ADRs 0001-0008).
+As of 2026-12-27: foundational decisions are accepted (ADRs 0001-0008).
 The repository is public at https://github.com/pargit-app/pargit,
-with squash-only merges, CI passing on Windows and Linux,
+with squash-only merges and CI passing on Windows and Linux,
 and a ruleset on `main` that routes every change through a PR and the merge queue.
-Next is milestone 1, the GPUI spike.
+Milestone 1, the GPUI spike, has started: its two open questions are decided (ADR 0001).
+grit, a Rust git library from GitButler, was reviewed and is being watched (ADR 0002).
+Nothing on `main` had been reviewed, so on 2026-12-27 `main` was reset to an empty root commit
+and its history replayed as reviewed PRs, #7 to #18.
+The old history is kept on the `backup/main-before-replay` branch.
 
 Findings from the first CI runs, 2026-12-21:
 
@@ -42,7 +46,9 @@ Findings from the first CI runs, 2026-12-21:
 - [x] Fork parity checklist (`docs/parity/fork.md`)
 - [x] First commit and push to GitHub, then verify CI and the PR-title check run
 - [x] macOS CI nightly and on demand, with a `nightly-failure` issue on failure (ADR 0008)
-- [ ] Verify the first nightly macOS run and the `ci:macos` label trigger
+- [x] Verify the first nightly macOS run and the `ci:macos` label trigger
+  (label on PR #3; nightly runs from 2026-12-22, one runner-capacity failure on 2026-12-23 that opened issue #5).
+  The workflow does not close the `nightly-failure` issue after a passing run, so #5 stays open until someone closes it.
 - [ ] Verify the release-plz configuration on the first release PR.
   Before it, dry-run release-plz and check two cases the configuration may miss:
   a user-facing change that touches only the root `Cargo.toml`, `Cargo.lock` or `vendor/`, which belong to no package,
@@ -51,14 +57,16 @@ Findings from the first CI runs, 2026-12-21:
 
 ## Milestone 1: GPUI Spike (Gate for ADR 0001)
 
-Ask the user first: where the GPUI Kit fork lives (vendored or `pargit-app/gpui-kit`), and how the spike measures scroll smoothness.
+Decided on 2026-12-27 (ADR 0001):
+five crates of GPUI Kit are vendored under `vendor/gpui-kit` and synced by `scripts/sync-gpui-kit.sh`,
+and scroll smoothness is measured by Pargit's own frame timing and by PresentMon against Fork, during the same scripted scroll.
 
-- [ ] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; fork GPUI Kit and build it against that rev
+- [ ] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
 - [ ] Duplicate-crate check (`cargo tree -d`) in CI
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
 - [ ] Render a 100k-commit graph (virtualized list with graph lanes) from a real repository through gix
 - [ ] Render a large syntax-highlighted diff
-- [ ] Measure against Fork on the same repository: cold startup, idle memory, scroll smoothness
+- [ ] Measure against Fork on the same repository: cold startup, idle memory, scroll smoothness (proposed bar: p99 frame time under 16.7 ms at 60 Hz, no worse than Fork)
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user
 

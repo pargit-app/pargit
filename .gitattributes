@@ -5,3 +5,7 @@
 *.ico binary
 *.ttf binary
 *.otf binary
+
+# Upstream code vendored by scripts/sync-gpui-kit.sh.
+# GitHub leaves it out of language stats and collapses it in diffs.
+/vendor/** linguist-vendored

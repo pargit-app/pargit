@@ -51,8 +51,12 @@ These rules come from the user and apply to every session.
   Put behavior in `pargit-core` where it is cheap to test.
 - **Speed budgets:** pre-commit under 5 s, pre-push under 1 min, PR CI under 10 min (ADR 0007).
   Exceeding a budget is a bug.
-- **Commits:** only when the user asks.
+- **Commits:** agents may commit and push to their own branches without asking (the user, 2026-12-27).
+  `main` takes changes only through PRs and the merge queue.
   Never skip hooks.
+- **Reviews:** every PR is reviewed before it merges, and the findings and what was done about each are posted on the PR.
+  Keep PRs small enough to review in one sitting.
+  Agents review with Claude Code's `/code-review` skill (the user, 2026-12-27).
 - **Writing:** docs use title case headings, plain concrete wording, and no em dashes as sentence punctuation.
 
 ## Commands
