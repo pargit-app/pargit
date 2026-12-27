@@ -73,9 +73,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          failed=$(gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.name != "CI OK") | select(.conclusion != "success") | "\(.name): \(.conclusion // .status)"')
+          # The jobs API can still report a job that has just finished as in progress,
+          # so wait until it reports every job as completed.
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            jobs=$(gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              --jq '.jobs[] | select(.name != "CI OK") | "\(.status) \(.conclusion) \(.name)"')
+            grep -qv '^completed ' <<<"$jobs" || break
+            sleep 3
+          done
+          failed=$(grep -v '^completed success ' <<<"$jobs" || true)
           if [ -n "$failed" ]; then
             echo "Jobs that did not succeed:"
             echo "$failed"

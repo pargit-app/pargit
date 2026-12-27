@@ -15,10 +15,6 @@ on:
   pull_request:
     types: [labeled, opened, reopened, synchronize]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -28,7 +24,17 @@ env:
 jobs:
   test:
     name: Test (macos-latest)
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:macos')
+    # On a PR, only adding `ci:macos` starts a run, not adding any other label.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'ci:macos') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'ci:macos'))
+    # On the job, so a run whose job is skipped cancels nothing.
+    # The event name keeps a manual run on main from cancelling the nightly run,
+    # which would open a false nightly-failure issue.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
