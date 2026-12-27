@@ -17,7 +17,7 @@ pub fn parse_frames(csv: &str) -> Result<Vec<Frame>> {
                 format!("PresentMon's CSV has no {name} column; it needs --v1_metrics --qpc_time")
             })
     };
-    let (dropped, between, qpc) = (
+    let (dropped, between, presented_at) = (
         column("Dropped")?,
         column("msBetweenDisplayChange")?,
         column("QPCTime")?,
@@ -35,7 +35,7 @@ pub fn parse_frames(csv: &str) -> Result<Vec<Frame>> {
                 .with_context(|| format!("line {} of PresentMon's CSV is short", number + 2))
         };
         let frame = Frame {
-            qpc: field(qpc)?
+            presented_at: field(presented_at)?
                 .parse()
                 .with_context(|| format!("QPCTime on line {}", number + 2))?,
             dropped: match field(dropped)? {
@@ -66,13 +66,13 @@ Presenter.exe,10792,0x0000020979A6D5F8,D3D9,-1,0,1,0.54950290000000,16.471600000
 ";
 
     #[test]
-    fn reads_qpc_time_dropped_and_display_intervals() {
+    fn reads_the_present_time_whether_dropped_and_the_display_interval() {
         let frames = parse_frames(GOLD).unwrap();
         assert_eq!(frames.len(), 4);
         assert_eq!(
             frames[0],
             Frame {
-                qpc: 2_076_674_276,
+                presented_at: 2_076_674_276,
                 dropped: false,
                 ms_between_display_change: 16.6373,
             }

@@ -8,11 +8,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC, DEVMODEW,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetDC,
-    GetDIBits, ReleaseDC, SelectObject,
+    GetDIBits, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW,
+    MonitorFromWindow, ReleaseDC, SelectObject,
 };
 use windows_sys::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows_sys::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
@@ -21,17 +22,31 @@ use windows_sys::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows_sys::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, SetCursorPos,
-    SetForegroundWindow,
+    EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
+    SetCursorPos, SetForegroundWindow, WindowFromPoint,
 };
 use windows_sys::core::BOOL;
 
 /// `PW_RENDERFULLCONTENT`: capture what DirectComposition draws, as GPUI and WPF windows do.
 const RENDER_FULL_CONTENT: PRINT_WINDOW_FLAGS = 2;
+
+/// Makes window sizes and positions real pixels.
+/// Otherwise, on a display scaled above 100%, Windows reports them scaled down
+/// while captures of the measured apps, which are DPI aware, come at full size.
+pub fn become_dpi_aware() -> Result<()> {
+    // SAFETY: a plain call with a predefined context.
+    if unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) } == 0 {
+        bail!("could not make the bench DPI aware");
+    }
+    Ok(())
+}
 
 /// The largest visible top-level window of process `pid`, once it has one.
 pub fn wait_for_window(pid: u32, timeout: Duration) -> Result<Hwnd> {
@@ -144,15 +159,24 @@ pub fn capture(window: Hwnd) -> Option<Capture> {
 }
 
 /// Brings `window` to the front and puts the pointer at a point given in fractions of its size.
-pub fn focus_and_point(window: Hwnd, x: f64, y: f64) {
+/// Windows sends the wheel to the window under the pointer, so that window must be `window`.
+/// It need not have the focus: Windows refuses to bring it to the front when the bench is not in front itself.
+pub fn focus_and_point(window: Hwnd, x: f64, y: f64) -> Result<()> {
     let rect = window_rect(window);
-    let px = rect.left + ((rect.right - rect.left) as f64 * x) as i32;
-    let py = rect.top + ((rect.bottom - rect.top) as f64 * y) as i32;
+    let pointer = POINT {
+        x: rect.left + ((rect.right - rect.left) as f64 * x) as i32,
+        y: rect.top + ((rect.bottom - rect.top) as f64 * y) as i32,
+    };
     // SAFETY: plain calls; a stale handle only makes them fail.
-    unsafe {
+    let under_pointer = unsafe {
         SetForegroundWindow(window.get());
-        SetCursorPos(px, py);
+        SetCursorPos(pointer.x, pointer.y);
+        GetAncestor(WindowFromPoint(pointer), GA_ROOT)
+    };
+    if under_pointer != window.get() {
+        bail!("another window covers the app where the scroll points, so the wheel would go there");
     }
+    Ok(())
 }
 
 /// Sends a wheel step of `delta` (120 is one notch; negative scrolls down) every `interval` for `duration`,
@@ -175,13 +199,13 @@ pub fn scroll(delta: i32, interval: Duration, duration: Duration) -> (u64, u64) 
     // SAFETY: raises the timer resolution for the scroll and restores it below.
     unsafe { timeBeginPeriod(1) };
     let start = Instant::now();
-    let first = qpc();
+    let first = performance_counter();
     let mut last = first;
     let mut step = 0u32;
     while start.elapsed() < duration {
         // SAFETY: `input` is a valid mouse input that outlives the call.
         unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) };
-        last = qpc();
+        last = performance_counter();
         step += 1;
         let next = interval * step;
         // Sleep until just before the next step, then spin, since a sleep can overshoot by a millisecond.
@@ -197,29 +221,41 @@ pub fn scroll(delta: i32, interval: Duration, duration: Duration) -> (u64, u64) 
     (first, last)
 }
 
-pub fn qpc() -> u64 {
+pub fn performance_counter() -> u64 {
     let mut count = 0;
     // SAFETY: `count` outlives the call, which cannot fail on Windows XP and later.
     unsafe { QueryPerformanceCounter(&mut count) };
     count as u64
 }
 
-pub fn qpc_per_second() -> u64 {
+pub fn performance_counter_frequency() -> u64 {
     let mut frequency = 0;
-    // SAFETY: as for `qpc`.
+    // SAFETY: as for `performance_counter`.
     unsafe { QueryPerformanceFrequency(&mut frequency) };
     frequency as u64
 }
 
-/// The primary display's refresh interval in milliseconds.
-pub fn refresh_interval_ms() -> Result<f64> {
+/// The refresh interval in milliseconds of the display that shows most of `window`.
+/// Windows gives the rate in whole hertz, so 143.98 Hz reads as 143;
+/// the half-interval margin of a missed refresh covers that.
+pub fn refresh_interval_ms(window: Hwnd) -> Result<f64> {
+    // SAFETY: MONITORINFOEXW is plain data; `cbSize` tells the call which version it is.
+    let mut monitor: MONITORINFOEXW = unsafe { zeroed() };
+    monitor.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
     // SAFETY: DEVMODEW is plain data; `dmSize` tells the call which version it is.
     let mut mode: DEVMODEW = unsafe { zeroed() };
     mode.dmSize = size_of::<DEVMODEW>() as u16;
-    // SAFETY: `mode` outlives the call; a null device name means the primary display.
-    if unsafe { EnumDisplaySettingsW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut mode) } == 0
-        || mode.dmDisplayFrequency <= 1
-    {
+    // SAFETY: `monitor` and `mode` outlive the calls, and the device name the first fills ends in a null.
+    let read = unsafe {
+        let handle = MonitorFromWindow(window.get(), MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(
+            handle,
+            &mut monitor as *mut MONITORINFOEXW as *mut MONITORINFO,
+        ) != 0
+            && EnumDisplaySettingsW(monitor.szDevice.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode)
+                != 0
+    };
+    if !read || mode.dmDisplayFrequency <= 1 {
         bail!("could not read the display's refresh rate");
     }
     Ok(1000. / f64::from(mode.dmDisplayFrequency))

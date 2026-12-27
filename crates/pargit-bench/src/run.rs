@@ -37,6 +37,8 @@ pub struct Options {
 }
 
 pub struct Report {
+    /// The refresh interval of the display that showed the app.
+    pub refresh_ms: f64,
     pub window_ms: f64,
     pub rows_ms: f64,
     pub private_bytes: u64,
@@ -50,7 +52,7 @@ const CAPTURE_INTERVAL: Duration = Duration::from_millis(10);
 /// How long PresentMon gets to start its trace session before the scroll starts.
 const PRESENTMON_START: Duration = Duration::from_secs(2);
 
-pub fn measure(app: &App, options: &Options, refresh_ms: f64) -> Result<Report> {
+pub fn measure(app: &App, options: &Options) -> Result<Report> {
     // A second launch of Fork hands its arguments to the instance already running and exits.
     if is_running(&app.exe)? {
         bail!("{} is already running; close it first", app.exe.display());
@@ -70,18 +72,24 @@ pub fn measure(app: &App, options: &Options, refresh_ms: f64) -> Result<Report> 
             rows_times.push(rows_time);
         }
         if launch == options.launches {
-            // The capture that counted as rows shown, to check by eye that it shows rows.
-            save_capture(&shown, &options.out, app)?;
-            kept = Some((child, window));
+            kept = Some((child, window, shown));
         } else {
             stop(child);
         }
     }
-    let (child, window) = kept.context("no launch")?;
-    let report = measure_running(app, options, refresh_ms, &child, window);
+    let (child, window, shown) = kept.context("no launch")?;
+    // The capture that counted as rows shown, to check by eye that it shows rows.
+    let report = save_capture(&shown, &options.out, app)
+        .and_then(|()| win::refresh_interval_ms(window))
+        .and_then(|refresh_ms| {
+            let (private_bytes, working_set, scroll) =
+                measure_running(app, options, refresh_ms, &child, window)?;
+            Ok((refresh_ms, private_bytes, working_set, scroll))
+        });
     stop(child);
-    let (private_bytes, working_set, scroll) = report?;
+    let (refresh_ms, private_bytes, working_set, scroll) = report?;
     Ok(Report {
+        refresh_ms,
         window_ms: median(&window_times),
         rows_ms: median(&rows_times),
         private_bytes,
@@ -108,9 +116,11 @@ fn launch_until_rows(app: &App, out: &Path) -> Result<(Child, win::Hwnd, f64, f6
     let window_time = start.elapsed();
     let mut last = None;
     while start.elapsed() < ROWS_TIMEOUT {
+        // Read before the capture, since capturing and counting a large window take milliseconds.
+        let captured_at = start.elapsed();
         if let Some(capture) = win::capture(window) {
             if drawn_share(&capture.pixels, capture.width, app.rows) >= ROWS_SHOWN_SHARE {
-                return Ok((child, window, ms(window_time), ms(start.elapsed()), capture));
+                return Ok((child, window, ms(window_time), ms(captured_at), capture));
             }
             last = Some(capture);
         }
@@ -137,8 +147,12 @@ fn measure_running(
     thread::sleep(options.settle);
     let (private_bytes, working_set) = win::memory(child.id())?;
 
-    win::focus_and_point(window, app.pointer.0, app.pointer.1);
+    win::focus_and_point(window, app.pointer.0, app.pointer.1)?;
     let csv = options.out.join(format!("{}-presentmon.csv", app.name));
+    // PresentMon writes no file when it sees no frames, and an old one would then be read.
+    if csv.exists() {
+        std::fs::remove_file(&csv).with_context(|| format!("removing {}", csv.display()))?;
+    }
     let capture_seconds = (PRESENTMON_START + options.scroll + Duration::from_secs(1))
         .as_secs()
         .to_string();
@@ -177,12 +191,12 @@ fn measure_running(
     }
     let frames = parse_frames(&read(&csv)?)?;
     // Frames presented up to two refreshes after the last step still answer it.
-    let end = last + (2. * refresh_ms / 1000. * win::qpc_per_second() as f64) as u64;
-    Ok((
-        private_bytes,
-        working_set,
-        scroll_stats(&frames, first, end, refresh_ms),
-    ))
+    let end = last + (2. * refresh_ms / 1000. * win::performance_counter_frequency() as f64) as u64;
+    let scroll = scroll_stats(&frames, first, end, refresh_ms);
+    if scroll.displayed == 0 {
+        bail!("{} showed no frames during the scroll", app.name);
+    }
+    Ok((private_bytes, working_set, scroll))
 }
 
 fn save_capture(capture: &win::Capture, out: &Path, app: &App) -> Result<()> {

@@ -70,7 +70,8 @@ mod windows_main {
                 "--pargit" => pargit = Some(PathBuf::from(given)),
                 "--fork" => fork = Some(PathBuf::from(given)),
                 "--presentmon" => presentmon = Some(PathBuf::from(given)),
-                "--only" => only = Some(given.to_owned()),
+                "--only" if ["pargit", "fork"].contains(&given) => only = Some(given.to_owned()),
+                "--only" => bail!("--only takes pargit or fork\n{USAGE}"),
                 "--launches" => options.launches = given.parse().context("--launches")?,
                 "--settle-seconds" => options.settle = seconds(given)?,
                 "--scroll-seconds" => options.scroll = seconds(given)?,
@@ -78,6 +79,9 @@ mod windows_main {
                 "--out" => options.out = PathBuf::from(given),
                 other => bail!("unknown option {other}\n{USAGE}"),
             }
+        }
+        if options.launches == 0 {
+            bail!("--launches must be at least 1, since the first launch is discarded");
         }
         let repo = repo.with_context(|| format!("--repo is required\n{USAGE}"))?;
         options.presentmon =
@@ -117,27 +121,36 @@ mod windows_main {
             });
         }
 
-        let refresh_ms = win::refresh_interval_ms()?;
+        win::become_dpi_aware()?;
         let mut reports = Vec::new();
         for app in &apps {
-            reports.push((
-                app.name,
-                measure(app, &options, refresh_ms)
-                    .with_context(|| format!("measuring {}", app.name))?,
-            ));
+            match measure(app, &options) {
+                Ok(report) => reports.push((app.name, report)),
+                Err(error) => {
+                    // Keep the apps measured so far.
+                    if !reports.is_empty() {
+                        write_summary(&reports, &options)?;
+                    }
+                    return Err(error.context(format!("measuring {}", app.name)));
+                }
+            }
         }
-        let text = summary(&reports, refresh_ms, &options);
+        write_summary(&reports, &options)
+    }
+
+    fn write_summary(reports: &[(&str, Report)], options: &Options) -> Result<()> {
+        let text = summary(reports, options);
         print!("{text}");
         let path = options.out.join("summary.md");
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
     }
 
-    fn summary(reports: &[(&str, Report)], refresh_ms: f64, options: &Options) -> String {
+    fn summary(reports: &[(&str, Report)], options: &Options) -> String {
         let mut text = String::new();
         let _ = writeln!(
             text,
-            "Refresh interval {refresh_ms:.2} ms; a frame misses a refresh when it comes more than {:.2} ms after the one before.",
-            missed_refresh_threshold(refresh_ms)
+            "A frame misses a refresh when it comes more than {} refresh intervals after the one before.",
+            missed_refresh_threshold(1.)
         );
         let _ = writeln!(
             text,
@@ -148,25 +161,26 @@ mod windows_main {
         );
         let _ = writeln!(
             text,
-            "| App | Window | First rows | Private bytes | Working set | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+            "| App | Window | First rows | Private bytes | Working set | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
         );
-        let _ = writeln!(text, "|---|---|---|---|---|---|---|---|---|---|---|");
+        let _ = writeln!(text, "|---|---|---|---|---|---|---|---|---|---|---|---|");
         for (name, report) in reports {
             let scroll = &report.scroll;
             let _ = writeln!(
                 text,
-                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
+                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {:.2} ms | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
                 report.window_ms,
                 report.rows_ms,
                 report.private_bytes as f64 / 1e6,
                 report.working_set as f64 / 1e6,
+                report.refresh_ms,
                 scroll.displayed,
                 scroll.missed,
                 scroll.missed_share() * 100.,
                 scroll.dropped,
                 scroll.p50_ms,
                 scroll.p99_ms,
-                if scroll.p99_on_time(refresh_ms) {
+                if scroll.p99_on_time(report.refresh_ms) {
                     "yes"
                 } else {
                     "no"

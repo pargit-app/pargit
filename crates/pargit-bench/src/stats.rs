@@ -4,7 +4,7 @@
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
     /// When the app started presenting the frame, in performance-counter ticks.
-    pub qpc: u64,
+    pub presented_at: u64,
     /// Whether the frame never reached the screen.
     pub dropped: bool,
     /// Time since the previous frame reached the screen, in milliseconds.
@@ -41,16 +41,11 @@ pub fn missed_refresh_threshold(refresh_ms: f64) -> f64 {
     refresh_ms * 1.5
 }
 
-/// Scroll statistics over the frames presented between `start_qpc` and `end_qpc`.
-pub fn scroll_stats(
-    frames: &[Frame],
-    start_qpc: u64,
-    end_qpc: u64,
-    refresh_ms: f64,
-) -> ScrollStats {
+/// Scroll statistics over the frames presented between `start` and `end`.
+pub fn scroll_stats(frames: &[Frame], start: u64, end: u64, refresh_ms: f64) -> ScrollStats {
     let in_scroll: Vec<&Frame> = frames
         .iter()
-        .filter(|frame| (start_qpc..=end_qpc).contains(&frame.qpc))
+        .filter(|frame| (start..=end).contains(&frame.presented_at))
         .collect();
     let dropped = in_scroll.iter().filter(|frame| frame.dropped).count();
     let mut intervals: Vec<f64> = in_scroll
@@ -96,9 +91,9 @@ pub fn median(values: &[f64]) -> f64 {
 mod tests {
     use super::*;
 
-    fn frame(qpc: u64, ms: f64) -> Frame {
+    fn frame(presented_at: u64, ms: f64) -> Frame {
         Frame {
-            qpc,
+            presented_at,
             dropped: false,
             ms_between_display_change: ms,
         }
