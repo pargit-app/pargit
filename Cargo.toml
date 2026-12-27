@@ -22,6 +22,10 @@ gpui-kit = { path = "vendor/gpui-kit/crates/kit" }
 # Only for `#[gpui::test]`: Kit's own test macro comes from crates.io (`gpui-pre-macros`)
 # and expands to GPUI 0.3.0 test APIs that GPUI `main` has changed.
 gpui = "=0.3.0"
+anyhow = "1"
+tempfile = "3"
+# Reads only; writes and network go through the git CLI (ADR 0002).
+gix = { version = "0.91", default-features = false, features = ["sha1", "max-performance"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
