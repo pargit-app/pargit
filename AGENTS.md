@@ -38,7 +38,7 @@ These rules come from the user and apply to every session.
 - **PR titles:** Conventional Commits; they become the changelog (ADR 0004). Write them for users. Never edit `CHANGELOG.md` by hand.
 - **Tests:** every change comes with tests at the right layer (ADR 0007). Put behavior in `pargit-core` where it is cheap to test.
 - **Speed budgets:** pre-commit under 5 s, pre-push under 1 min, PR CI under 10 min (ADR 0007). Exceeding a budget is a bug.
-- **Commits:** only when the user asks. Never skip hooks.
+- **Commits:** agents may commit and push to their own branches without asking (the user, 2026-12-27). `main` takes changes only through PRs and the merge queue. Never skip hooks.
 - **Writing:** docs use title case headings, plain concrete wording, and no em dashes as sentence punctuation.
 
 ## Commands

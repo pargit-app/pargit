@@ -22,9 +22,25 @@ Facts as of 2026-12-21:
 1. Build the UI with Rust and GPUI.
 2. Depend on GPUI `main`, pinned to one git rev, not on crates.io releases. The user prefers staying current over waiting for releases. All GPUI crates (`gpui`, `gpui_platform`, platform crates, `gpui_sum_tree`, and any other split crates) point at the same rev through a single `[patch.crates-io]` block, together with the patches GPUI's own README lists, so that only one copy of each GPUI type exists. CI checks for duplicates with `cargo tree -d`.
 3. Use GPUI Kit through a fork that Pargit maintains, kept compiling against our GPUI rev.
+   The fork is vendored in this repository under `vendor/gpui-kit` and left out of our formatting, typos and lints (decided by the user on 2026-12-27).
+   A GPUI bump, the Kit fixes it needs and the app changes then land in one PR,
+   so the weekly bump workflow stays inside one repository and one merge queue.
+   The costs are a larger repository, upstream syncs through our own script,
+   and extracting a patch before offering a fix upstream.
+   A separate `pargit-app/gpui-kit` repository would need two PRs for every Kit breakage.
+   Only the five crates Pargit builds are vendored (`kit`, `base`, `component`, `component-macros`, `assets`; about 20 MB of upstream's 35 MB), decided by the user on 2026-12-27.
+   `scripts/sync-gpui-kit.sh` filters upstream to those crates and removes the `gpui-fast` dependencies that collide with GPUI `main`.
+   It then three-way merges the result into `vendor/gpui-kit`, so our edits there survive a sync,
+   with the filtered tree of the revision in `vendor/gpui-kit.upstream-rev` as the base.
+   The user first chose `git subtree` for this merge.
+   It was replaced the same day, because `git subtree` finds the base through its own commits, which our squash merges (ADR 0003) drop.
 4. A scheduled workflow bumps the GPUI rev weekly. It builds and tests on Windows, fixes or flags breakage, and opens a PR that includes GPUI's release-note fragments for the range.
 5. The Rust toolchain follows GPUI's pin (currently 1.100.x, in `rust-toolchain.toml`).
 6. Gate: milestone 1 is a Windows spike. It renders a 100k-commit graph and a large syntax-highlighted diff, then measures startup, idle memory, scroll smoothness, incremental build time after a UI edit, and headless UI test speed, against Fork on the same repository where it applies. If GPUI misses, we revisit Iced or Slint before writing features.
+   Scroll smoothness is measured two ways during the same scripted scroll of the commit graph (decided by the user on 2026-12-27).
+   Pargit records its own frame times, which gives a repeatable number for tracking regressions.
+   PresentMon records when each frame reaches the screen for both Pargit and Fork, which gives the comparison with Fork.
+   The proposed pass bar is a p99 frame time under 16.7 ms at 60 Hz, and no worse than Fork.
 
 ## Consequences
 
@@ -45,5 +61,4 @@ Facts as of 2026-12-21:
 
 ## Open Questions
 
-- Where the GPUI Kit fork lives: vendored in this repository or a separate `pargit-app/gpui-kit` repository. Decided with the user at the start of milestone 1.
 - Whether the Windows build uses `fxc.exe` or prebuilt shaders. Decided during the spike.
