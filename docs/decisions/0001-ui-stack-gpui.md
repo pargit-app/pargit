@@ -54,6 +54,10 @@ Facts as of 2026-12-21:
    The history walk (`pargit-git`) and the lane layout (`pargit-core`) are built as production code with tests.
    The view in `pargit-ui` is a bare spike: it draws lanes, commit subjects, authors and dates,
    and leaves out ref labels, avatars, selection, a details pane and theming, which come later through a proposal.
+   In date order, rust-lang/rust needs up to 284 lanes, and about 147 across a typical screen.
+   No layout that draws every line can be narrower, since each lane holds a parent that a commit above still waits for.
+   The graph column therefore scrolls sideways on its own (decided by the user on 2026-12-27).
+   Capping and clipping the column, and shortening long lines to stubs as gitk does, were the other options.
 
 ## Consequences
 
