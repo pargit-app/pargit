@@ -45,8 +45,8 @@ These rules come from the user and apply to every session.
 
 ```sh
 cargo r                                   # run the app
-cargo nextest run --workspace             # tests
-cargo clippy --workspace --all-targets -- -D warnings
+cargo nextest run --workspace --locked --no-tests=warn    # tests
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all
 lefthook install                          # once per clone
 ```

@@ -15,7 +15,9 @@ Thanks for helping. This guide covers setup, how changes flow into `main`, and t
   - [cargo-nextest](https://nexte.st/) as the test runner
   - optionally, [git-cliff](https://git-cliff.org/) to preview the changelog
 
-  Install them with your package manager, or with `cargo binstall lefthook typos-cli cargo-nextest git-cliff`.
+  Install lefthook with your package manager, for example `winget install evilmartians.lefthook` or `brew install lefthook`.
+  Install the others with your package manager,
+  or with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall): `cargo binstall typos-cli cargo-nextest git-cliff`.
 
 After cloning:
 
@@ -43,7 +45,11 @@ Keep PRs small and single-purpose: each one becomes one changelog entry.
 
 ### Changelog and Releases
 
-`CHANGELOG.md` is generated from PR titles on `main`, so do not edit it by hand. `feat`, `fix` and `perf` appear in it. `chore`, `ci`, `docs`, `test`, `refactor`, `style` and `build` are hidden. A bot keeps a release PR open; merging it tags `vX.Y.Z` and publishes the GitHub release. Preview the unreleased section with `git cliff --unreleased`.
+`CHANGELOG.md` is generated from PR titles on `main`, so do not edit it by hand.
+`feat`, `fix`, `perf` and `revert` appear in it, and so does every breaking change, whatever its type.
+`chore`, `ci`, `docs`, `test`, `refactor`, `style` and `build` are otherwise hidden.
+A bot keeps a release PR open; merging it tags `vX.Y.Z` and publishes the GitHub release.
+Preview the unreleased section with `git cliff --unreleased`.
 
 ### Design Changes
 
