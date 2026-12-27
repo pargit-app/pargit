@@ -4,6 +4,9 @@
 #   scripts/sync-gpui-kit.sh <upstream-rev>
 #   scripts/sync-gpui-kit.sh --tree-only <dir> <upstream-rev>
 #
+# <upstream-rev> is a full commit SHA or a branch or tag name such as `main`;
+# GitHub does not serve abbreviated SHAs to `git fetch`.
+#
 # The vendored tree is upstream Kit filtered and rewritten for Pargit:
 # only the crates Pargit builds, a workspace member list trimmed to match,
 # and no `gpui-fast` dependencies.
@@ -22,6 +25,8 @@
 # `--tree-only` writes the filtered tree to <dir> and changes nothing in this repository.
 
 set -euo pipefail
+# Makes a failure inside `$(...)` stop the script too.
+shopt -s inherit_errexit
 
 upstream=https://github.com/longbridge/gpui-kit
 prefix=vendor/gpui-kit
