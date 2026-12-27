@@ -72,8 +72,8 @@ struct RowEntry {
     dot_segments_end: u32,
 }
 
-/// The lane colors at the top of `row`, kept so that drawing a row replays at most
-/// [`SNAPSHOT_INTERVAL`] rows instead of the whole history above it.
+/// The lane colors at the top of `row`,
+/// kept so that drawing a row replays at most [`SNAPSHOT_INTERVAL`] rows instead of the whole history above it.
 #[derive(Clone, Copy, Debug)]
 struct LaneSnapshot {
     row: u32,
@@ -130,7 +130,7 @@ impl CommitGraph {
         if start == end {
             return rows;
         }
-        // Every part a builder hands out opens with a snapshot, so row 0 has one.
+        // Every part a builder hands out opens with a snapshot, and `append` keeps the first, so row 0 has one.
         let snapshot = self
             .snapshots
             .partition_point(|snapshot| snapshot.row as usize <= start)
@@ -156,7 +156,6 @@ impl CommitGraph {
     pub fn append(&mut self, other: CommitGraph) {
         let row_offset = self.rows.len() as u32;
         let segment_offset = self.dot_segments.len() as u32;
-        let lane_offset = self.snapshot_lanes.len() as u32;
         self.commits.extend(other.commits);
         self.rows
             .extend(other.rows.into_iter().map(|entry| RowEntry {
@@ -164,12 +163,22 @@ impl CommitGraph {
                 ..entry
             }));
         self.dot_segments.extend(other.dot_segments);
-        self.snapshots
-            .extend(other.snapshots.into_iter().map(|snapshot| LaneSnapshot {
-                row: snapshot.row + row_offset,
-                lanes_end: snapshot.lanes_end + lane_offset,
-            }));
-        self.snapshot_lanes.extend(other.snapshot_lanes);
+        // A part opens with a snapshot wherever it starts, so that it can be read alone.
+        // Once appended, only the snapshots on the interval are kept,
+        // or a view that appends every few rows would store a snapshot every few rows.
+        let mut lanes_start = 0;
+        for snapshot in other.snapshots {
+            let row = snapshot.row + row_offset;
+            let lanes = &other.snapshot_lanes[lanes_start as usize..snapshot.lanes_end as usize];
+            lanes_start = snapshot.lanes_end;
+            if (row as usize).is_multiple_of(SNAPSHOT_INTERVAL) {
+                self.snapshot_lanes.extend_from_slice(lanes);
+                self.snapshots.push(LaneSnapshot {
+                    row,
+                    lanes_end: self.snapshot_lanes.len() as u32,
+                });
+            }
+        }
         self.lane_count = self.lane_count.max(other.lane_count);
     }
 
@@ -319,10 +328,12 @@ impl GraphBuilder {
                 ),
                 None => {
                     // The first parent continues straight down in the commit's own lane and color.
-                    let (index, color) = if position == 0 {
-                        (lane, color)
-                    } else {
-                        (self.free_lane(), self.new_color())
+                    // A later parent goes straight down too when the first parent joined another lane.
+                    let own_lane_free = self.lanes.get(lane).is_none_or(Option::is_none);
+                    let (index, color) = match (position, own_lane_free) {
+                        (0, _) => (lane, color),
+                        (_, true) => (lane, self.new_color()),
+                        (_, false) => (self.free_lane(), self.new_color()),
                     };
                     self.set_lane(
                         index,
@@ -354,8 +365,6 @@ impl GraphBuilder {
     }
 
     /// The leftmost lane nobody waits in.
-    /// A commit's own lane is free here only when its first parent joined another lane,
-    /// so a second parent then goes straight down from the dot.
     fn free_lane(&self) -> usize {
         self.lanes
             .iter()
@@ -545,6 +554,19 @@ mod tests {
     }
 
     #[test]
+    fn a_second_parent_takes_the_commit_lane_before_a_free_lane_to_its_left() {
+        // Lane 0 frees up when 1 arrives; 3's first parent 2 joins lane 1, so its second parent 9 stays in lane 2.
+        let graph = build(&[
+            commit(10, &[1]),
+            commit(20, &[2]),
+            commit(30, &[3]),
+            commit(1, &[]),
+            commit(3, &[2, 9]),
+        ]);
+        assert_eq!(describe(&graph)[4], "2/2: >2/2 |1/1 <1/1 <2/3");
+    }
+
+    #[test]
     fn parts_taken_while_streaming_append_to_the_whole() {
         let commits = [
             commit(4, &[2, 3]),
@@ -583,6 +605,11 @@ mod tests {
             "the history should have lanes passing rows"
         );
         assert_eq!(describe(&streamed), expected);
+        assert_eq!(
+            streamed.snapshots.len(),
+            4,
+            "one snapshot per 256 rows, however the rows were taken"
+        );
         for start in [1, 97, 98, 255, 256, 257, 300, 511, 512, 700, 999] {
             assert_eq!(
                 describe_rows(&whole, start..start + 20),
