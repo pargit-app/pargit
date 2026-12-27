@@ -4,7 +4,11 @@ This file holds plans and current status. Update it whenever work starts, finish
 
 ## Current Status
 
-As of 2026-12-21: foundational decisions are accepted (ADRs 0001-0008). The repository is public at https://github.com/pargit-app/pargit, with squash-only merges and CI passing on Windows and Linux, and a ruleset on `main` that routes every change through a PR and the merge queue. Next is milestone 1, the GPUI spike.
+As of 2026-12-21: foundational decisions are accepted (ADRs 0001-0008).
+The repository is public at https://github.com/pargit-app/pargit,
+with squash-only merges, CI passing on Windows and Linux,
+and a ruleset on `main` that routes every change through a PR and the merge queue.
+Next is milestone 1, the GPUI spike.
 
 Findings from the first CI runs, 2026-12-21:
 
@@ -16,7 +20,8 @@ Findings from the first CI runs, 2026-12-21:
 
 - [x] Create the `pargit-app` GitHub organization (ADR 0006) and the public `pargit` repository.
 - [x] Repository merge settings (ADR 0003): squash merge only, PR title as the commit subject, auto-delete head branches.
-- [x] Ruleset on `main` (ADR 0003): require a PR (squash only, zero approvals while there is one maintainer), the `CI OK` and `Conventional PR title` checks, and the merge queue; block force pushes and deletion. Raise the approval count when a second maintainer joins.
+- [x] Ruleset on `main` (ADR 0003): require a PR (squash only, zero approvals while there is one maintainer), the `CI OK` and `Conventional PR title` checks, and the merge queue; block force pushes and deletion.
+- [ ] Raise the ruleset's approval count when a second maintainer joins.
 - [ ] Create a GitHub App or fine-grained token for release-plz and store it as the `RELEASE_PLZ_TOKEN` secret (ADR 0004). Until then the workflow falls back to `GITHUB_TOKEN`, and the release PR will not trigger CI.
   Opening that PR with `GITHUB_TOKEN` also needs "Allow GitHub Actions to create and approve pull requests" turned on in the repository's Actions settings (off as of 2026-12-27).
 - [x] Install dev tools locally: lefthook, typos, cargo-nextest, git-cliff, actionlint (`CONTRIBUTING.md`).
