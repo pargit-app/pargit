@@ -1,0 +1,8 @@
+/target/
+.DS_Store
+.idea/
+*.swp
+
+# Personal tool settings
+.claude/settings.local.json
+.vscode/settings.json
