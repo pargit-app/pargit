@@ -32,6 +32,15 @@ fn repository() -> tempfile::TempDir {
             .unwrap()
             .success()
     );
+    // The repository's own setting wins over a developer's global `core.commitGraph = false`,
+    // which gix and the git that `ensure_commit_graph` runs would otherwise read.
+    assert!(
+        git(dir.path())
+            .args(["config", "core.commitGraph", "true"])
+            .status()
+            .unwrap()
+            .success()
+    );
     let mut stream = String::new();
     let commit = |stream: &mut String, mark: usize, branch: &str, parents: &[usize]| {
         let message = format!("commit {mark}");
@@ -84,7 +93,7 @@ fn describe(graph: &CommitGraph) -> Vec<String> {
 }
 
 #[test]
-fn parts_arrive_after_the_first_screen_and_add_up_to_the_whole_history() {
+fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
     let dir = repository();
     let repo = Repository::open(dir.path()).unwrap();
     assert!(!repo.has_commit_graph());
@@ -100,7 +109,7 @@ fn parts_arrive_after_the_first_screen_and_add_up_to_the_whole_history() {
         repo.has_commit_graph(),
         "the commit-graph file is written first"
     );
-    assert_eq!(parts[0].len(), FIRST_PART_ROWS);
+    assert!((1..=FIRST_PART_ROWS).contains(&parts[0].len()));
     assert!(parts.iter().all(|part| !part.is_empty()));
     let mut streamed = CommitGraph::default();
     for part in parts {

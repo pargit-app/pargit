@@ -295,32 +295,34 @@ impl Rows<'_> {
     }
 }
 
-/// Rows in the first part [`lay_out_history`] delivers: more than a window shows.
+/// Rows after which [`lay_out_history`] delivers its first part early: more than a window shows.
 pub const FIRST_PART_ROWS: usize = 100;
-/// How long [`lay_out_history`] gathers rows after the first part before it delivers the next: one frame at 60 Hz.
+/// How long [`lay_out_history`] gathers rows before it delivers them: one frame at 60 Hz.
 pub const PART_INTERVAL: Duration = Duration::from_millis(16);
 
 /// Lays out the history of `repo` and delivers it to `deliver` in consecutive parts,
 /// for a view to [`CommitGraph::append`] while the walk goes on.
-/// The first part comes after [`FIRST_PART_ROWS`] rows, the next ones every [`PART_INTERVAL`], and the last at the end.
+/// A part goes out every [`PART_INTERVAL`], the first one sooner once it has [`FIRST_PART_ROWS`] rows,
+/// and the last one at the end, even when the walk fails.
+/// Rows wait for the next commit to arrive, so a walk that stalls on one commit holds them back.
+///
 /// It first writes a commit-graph file when the repository has none (ADR 0001, decision 6),
 /// since the walk can only stream in date order with one.
+/// When the write fails, as on a read-only share, the walk goes on without the file:
+/// it still gives every commit, only after reading the whole history.
 pub fn lay_out_history(
     repo: &Repository,
     mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
 ) -> Result<()> {
-    repo.ensure_commit_graph()?;
+    let _ = repo.ensure_commit_graph();
     let mut builder = GraphBuilder::new();
     let mut first_part_sent = false;
     let mut last_part = Instant::now();
     let mut stopped = false;
-    repo.walk_history(|commit| {
+    let walked = repo.walk_history(|commit| {
         builder.push(commit);
-        let due = if first_part_sent {
-            last_part.elapsed() >= PART_INTERVAL
-        } else {
-            builder.rows_pushed >= FIRST_PART_ROWS
-        };
+        let due = last_part.elapsed() >= PART_INTERVAL
+            || (!first_part_sent && builder.rows_pushed >= FIRST_PART_ROWS);
         if !due {
             return ControlFlow::Continue(());
         }
@@ -329,12 +331,12 @@ pub fn lay_out_history(
         let flow = deliver(builder.take());
         stopped = flow.is_break();
         flow
-    })?;
+    });
     let rest = builder.take();
     if !stopped && !rest.is_empty() {
         let _ = deliver(rest);
     }
-    Ok(())
+    walked
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -700,7 +702,7 @@ mod tests {
 
     #[test]
     fn lanes_used_reach_the_rightmost_line_of_the_row() {
-        // Row 2 has lane 1 passing, row 3 merges lane 1 in, and row 4 is a lone tip.
+        // Counting from 0, row 1 has lane 1 passing, row 3 merges lane 1 in, and row 4 is a lone tip.
         let graph = build(&[
             commit(4, &[2, 3]),
             commit(2, &[1]),
