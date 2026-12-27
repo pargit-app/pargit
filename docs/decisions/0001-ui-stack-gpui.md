@@ -41,7 +41,27 @@ Facts as of 2026-12-21:
    Scroll smoothness is measured two ways during the same scripted scroll of the commit graph (decided by the user on 2026-12-27).
    Pargit records its own frame times, which gives a repeatable number for tracking regressions.
    PresentMon records when each frame reaches the screen for both Pargit and Fork, which gives the comparison with Fork.
-   The proposed pass bar is a p99 frame time under 16.7 ms at 60 Hz, and no worse than Fork.
+   The user set how the comparison runs on 2026-12-27.
+   Measurements run on the display's native refresh rate, 143 Hz on the benchmark laptop, about 7 ms per frame,
+   with both apps on the same GPU, set in Windows' graphics settings.
+   The scripted scroll sends a small mouse-wheel step on every refresh for several seconds,
+   so that each app has a frame to show on every refresh,
+   and only frames from the first input to shortly after the last count.
+   Both apps get identical input, though each scrolls its own distance per step.
+   A frame misses a refresh when it reaches the screen more than one and a half refresh intervals after the frame before it.
+   The pass bar is twofold.
+   The share of frames that miss a refresh must be no worse than Fork's,
+   and the p99 frame must not miss a refresh, with a p99 frame time no worse than Fork's.
+   A 60 Hz bar (16.7 ms), the first proposal, would hide stutter that shows at 143 Hz,
+   and a p99 strictly under one interval would fail every app, since frames shown on time vary around the interval.
+   Startup is measured warm: each app is launched several times, the first launch is discarded, and the median is reported.
+   A cold start needs a reboot or an elevated flush of the file cache, so the gate does not check the fast cold start that the context asks for.
+   A Windows-only workspace binary, `crates/pargit-bench`, drives both apps the same way:
+   it launches each on the benchmark repository, waits for its window, sends the scripted input,
+   runs PresentMon, and writes a summary.
+   On other platforms it builds to a stub, so that the workspace still builds and tests there.
+   PresentMon reads ETW events, which needs administrator rights or the Performance Log Users group;
+   the benchmark account joins the group, so that runs need no UAC prompt.
    The graph and the comparison use rust-lang/rust (decided by the user on 2026-12-27):
    358,438 commits and 181 refs as cloned that day, with a dense merge history.
    100k commits is the floor; the gate is judged on the whole history.
