@@ -4,6 +4,9 @@
 //!
 //! `cargo run --release -p pargit-bench -- --repo <path> --pargit <pargit.exe> --fork <Fork.exe> --presentmon <PresentMon.exe>`
 
+// Off Windows only the tests use these modules.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 mod presentmon;
 mod rows;
 mod stats;
