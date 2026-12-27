@@ -5,7 +5,9 @@
 //! takes the leftmost one, and hands its own parents to lanes for the rows below.
 //! A commit's first parent always continues in the commit's own lane,
 //! even when another lane already waits for it, and the lanes meet at the parent's dot.
-//! The first-parent chain from the leftmost tip, usually the main line, thus stays in one lane.
+//! A first-parent chain thus stays in its lane until it meets a lane to its left,
+//! and the chain of the newest tip, which takes lane 0, stays in lane 0.
+//! That tip is the main line only when no other ref has a newer commit.
 //! Letting the first parent join the waiting lane would save width
 //! (284 lanes at the widest on rust-lang/rust instead of 371),
 //! but it left rust-lang/rust's main line in lane 0 for only 13% of its commits.
@@ -89,7 +91,7 @@ struct LaneSnapshot {
 
 /// Rows between lane snapshots.
 /// rust-lang/rust averages over 125 waiting lanes per row,
-/// so a `Through` segment per waiting lane per row came to more than 45 million segments and 540 MB.
+/// so a `Through` segment per waiting lane per row came to more than 45 million segments, over 540 MB.
 /// Its 1401 snapshots of at most 371 lanes take at most 4.2 MB,
 /// and a screen of rows from the middle replays in about 30 µs.
 const SNAPSHOT_INTERVAL: usize = 256;
