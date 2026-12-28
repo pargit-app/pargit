@@ -9,7 +9,10 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
-use windows_sys::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows_sys::Win32::Graphics::Dwm::{
+    DWM_TIMING_INFO, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetCompositionTimingInfo,
+    DwmGetWindowAttribute,
+};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC, DEVMODEW,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetDC,
@@ -30,8 +33,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
-    IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindowAsync, WindowFromPoint,
+    EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    IsWindowVisible, IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindowAsync,
+    WindowFromPoint,
 };
 use windows_sys::core::BOOL;
 
@@ -206,14 +210,29 @@ pub fn focus_and_point(window: Hwnd, x: f64, y: f64) -> Result<()> {
         GetAncestor(WindowFromPoint(pointer), GA_ROOT)
     };
     if under_pointer != window.get() {
-        bail!("another window covers the app where the scroll points, so the wheel would go there");
+        let mut title = [0u16; 256];
+        let mut owner = 0;
+        // SAFETY: both buffers outlive the calls, and the length given is the title buffer's.
+        let length = unsafe {
+            GetWindowThreadProcessId(under_pointer, &mut owner);
+            GetWindowTextW(under_pointer, title.as_mut_ptr(), title.len() as i32)
+        };
+        bail!(
+            "a window of process {owner}, titled {:?}, covers the app where the scroll points, so the wheel would go there",
+            String::from_utf16_lossy(&title[..length.max(0) as usize])
+        );
     }
     Ok(())
 }
 
-/// Sends a wheel step of `delta` (120 is one notch; negative scrolls down) every `interval` for `duration`,
-/// and returns the performance counter at the first and the last step.
-pub fn scroll(delta: i32, interval: Duration, duration: Duration) -> (u64, u64) {
+/// Sends a wheel step of `delta` (120 is one notch; negative scrolls down) halfway between the display's refreshes
+/// for `duration`, and returns the performance counter at the first and the last step.
+/// Wherever a step lands next to a refresh, one frame gets no step and the next gets two,
+/// and the app has nothing new to show for the first.
+/// Steps timed by the display settings drift against the refreshes, since they give the rate only in whole hertz,
+/// and steps timed by `DwmFlush` slip whenever a frame of the measured app does,
+/// so the steps follow the compositor's own clock: its last vertical blank and its exact refresh period.
+pub fn scroll(delta: i32, duration: Duration) -> Result<(u64, u64)> {
     let input = INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: INPUT_0 {
@@ -228,29 +247,45 @@ pub fn scroll(delta: i32, interval: Duration, duration: Duration) -> (u64, u64) 
             },
         },
     };
+    let timing = compositor_timing()?;
+    let period = timing.qpcRefreshPeriod;
+    let end = performance_counter()
+        + (duration.as_secs_f64() * performance_counter_frequency() as f64) as u64;
+    // The first step after now, half a period past a vertical blank.
+    let mut step = timing.qpcVBlank + period / 2;
+    while step < performance_counter() {
+        step += period;
+    }
     // SAFETY: raises the timer resolution for the scroll and restores it below.
     unsafe { timeBeginPeriod(1) };
-    let start = Instant::now();
-    let first = performance_counter();
-    let mut last = first;
-    let mut step = 0u32;
-    while start.elapsed() < duration {
+    let first = step;
+    let mut last = step;
+    while step < end {
+        wait_until(step);
         // SAFETY: `input` is a valid mouse input that outlives the call.
         unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) };
-        last = performance_counter();
-        step += 1;
-        let next = interval * step;
-        // Sleep until just before the next step, then spin, since a sleep can overshoot by a millisecond.
-        if let Some(rest) = next.checked_sub(start.elapsed() + Duration::from_millis(2)) {
-            thread::sleep(rest);
-        }
-        while start.elapsed() < next {
-            std::hint::spin_loop();
-        }
+        last = step;
+        step += period;
     }
     // SAFETY: pairs with `timeBeginPeriod` above.
     unsafe { timeEndPeriod(1) };
-    (first, last)
+    Ok((first, last))
+}
+
+/// Sleeps until about two milliseconds before the performance counter reaches `deadline`, then spins,
+/// since a sleep can overshoot by a millisecond.
+fn wait_until(deadline: u64) {
+    let margin = 2 * performance_counter_frequency() / 1000;
+    let now = performance_counter();
+    if deadline > now + margin {
+        let ticks = deadline - now - margin;
+        thread::sleep(Duration::from_secs_f64(
+            ticks as f64 / performance_counter_frequency() as f64,
+        ));
+    }
+    while performance_counter() < deadline {
+        std::hint::spin_loop();
+    }
 }
 
 pub fn performance_counter() -> u64 {
@@ -267,9 +302,9 @@ pub fn performance_counter_frequency() -> u64 {
     frequency as u64
 }
 
-/// The refresh interval in milliseconds of the display that shows most of `window`.
-/// Windows gives the rate in whole hertz, so 143.98 Hz reads as 143;
-/// the half-interval margin of a missed refresh covers that.
+/// The refresh interval in milliseconds of the display that shows most of `window`, as the desktop compositor counts it.
+/// The display settings give the rate in whole hertz, so 143.98 Hz reads as 143,
+/// and only the compositor, which runs at the primary display's rate, gives the exact interval.
 pub fn refresh_interval_ms(window: Hwnd) -> Result<f64> {
     // SAFETY: MONITORINFOEXW is plain data; `cbSize` tells the call which version it is.
     let mut monitor: MONITORINFOEXW = unsafe { zeroed() };
@@ -290,7 +325,35 @@ pub fn refresh_interval_ms(window: Hwnd) -> Result<f64> {
     if !read || mode.dmDisplayFrequency <= 1 {
         bail!("could not read the display's refresh rate");
     }
-    Ok(1000. / f64::from(mode.dmDisplayFrequency))
+    let compositor = compositor_refresh_interval_ms()?;
+    let display_hertz = f64::from(mode.dmDisplayFrequency);
+    // The whole hertz of the display settings may be rounded down by up to one.
+    if !(0. ..1.).contains(&(1000. / compositor - display_hertz)) {
+        bail!(
+            "the app's display runs at {display_hertz} Hz, but the compositor at {:.2} Hz; run the bench on the primary display",
+            1000. / compositor
+        );
+    }
+    Ok(compositor)
+}
+
+fn compositor_refresh_interval_ms() -> Result<f64> {
+    let timing = compositor_timing()?;
+    Ok(timing.qpcRefreshPeriod as f64 * 1000. / performance_counter_frequency() as f64)
+}
+
+/// The compositor's clock, which runs at the primary display's refresh rate.
+fn compositor_timing() -> Result<DWM_TIMING_INFO> {
+    // SAFETY: DWM_TIMING_INFO is plain data; `cbSize` tells the call which version it is.
+    let mut timing: DWM_TIMING_INFO = unsafe { zeroed() };
+    timing.cbSize = size_of::<DWM_TIMING_INFO>() as u32;
+    // SAFETY: `timing` outlives the call; since Windows 8.1 the window must be null.
+    if unsafe { DwmGetCompositionTimingInfo(std::ptr::null_mut(), &mut timing) } != 0
+        || timing.qpcRefreshPeriod == 0
+    {
+        bail!("could not read the compositor's refresh timing");
+    }
+    Ok(timing)
 }
 
 /// Memory of process `pid`: private bytes, and the working set.
