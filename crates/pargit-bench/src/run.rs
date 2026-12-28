@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result, bail};
 
 use crate::presentmon::parse_frames;
 use crate::rows::{ROWS_SHOWN_SHARE, Region, bmp, drawn_share};
-use crate::stats::{ScrollStats, median, scroll_stats};
+use crate::stats::{ScrollStats, median, scroll_stats, settled_at};
 use crate::win;
 
 /// An app to measure, and where its window shows commit rows.
@@ -43,6 +43,8 @@ pub struct Report {
     pub size: (i32, i32),
     pub window_ms: f64,
     pub rows_ms: f64,
+    /// When the app's CPU use settled after the first rows, taken as the whole history loaded.
+    pub history_ms: f64,
     pub private_bytes: u64,
     pub working_set: u64,
     /// One for each swap chain, the one that displayed the most frames first.
@@ -53,6 +55,11 @@ const WINDOW_TIMEOUT: Duration = Duration::from_secs(30);
 const ROWS_TIMEOUT: Duration = Duration::from_secs(120);
 const MAXIMIZE_TIMEOUT: Duration = Duration::from_secs(5);
 const CAPTURE_INTERVAL: Duration = Duration::from_millis(10);
+const HISTORY_TIMEOUT: Duration = Duration::from_secs(300);
+const CPU_SAMPLE_INTERVAL: Duration = Duration::from_millis(50);
+/// The app counts as done loading once it uses at most `QUIET_SHARE` of one core for `QUIET_WINDOW` (ADR 0001, decision 6).
+const QUIET_WINDOW: Duration = Duration::from_secs(1);
+const QUIET_SHARE: f64 = 0.02;
 /// How long PresentMon gets to start its trace session before the scroll starts.
 const PRESENTMON_START: Duration = Duration::from_secs(2);
 
@@ -63,17 +70,28 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
     }
     let mut window_times = Vec::new();
     let mut rows_times = Vec::new();
+    let mut history_times = Vec::new();
     let mut kept = None;
     for launch in 0..=options.launches {
-        let (child, window, window_time, rows_time, shown) = launch_until_rows(app, &options.out)?;
+        let (child, window, start, window_time, rows_time, shown) =
+            launch_until_rows(app, &options.out)?;
+        let history_time = match wait_until_settled(&child, start) {
+            Ok(time) => time,
+            Err(error) => {
+                stop(child);
+                return Err(error.context(format!("{} never settled", app.name)));
+            }
+        };
         eprintln!(
-            "{}: launch {launch}: window after {window_time:.0} ms, rows after {rows_time:.0} ms{}",
+            "{}: launch {launch}: window after {window_time:.0} ms, rows after {rows_time:.0} ms, \
+             settled after {history_time:.0} ms{}",
             app.name,
             if launch == 0 { " (discarded)" } else { "" }
         );
         if launch > 0 {
             window_times.push(window_time);
             rows_times.push(rows_time);
+            history_times.push(history_time);
         }
         if launch == options.launches {
             kept = Some((child, window, shown));
@@ -99,13 +117,30 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
         size,
         window_ms: median(&window_times),
         rows_ms: median(&rows_times),
+        history_ms: median(&history_times),
         private_bytes,
         working_set,
         scroll,
     })
 }
 
-fn launch_until_rows(app: &App, out: &Path) -> Result<(Child, win::Hwnd, f64, f64, win::Capture)> {
+/// Waits until the app's CPU use settles, and returns when it did, in milliseconds since `start`.
+fn wait_until_settled(child: &Child, start: Instant) -> Result<f64> {
+    let mut samples = Vec::new();
+    while start.elapsed() < HISTORY_TIMEOUT {
+        samples.push((ms(start.elapsed()), ms(win::cpu_time(child.id())?)));
+        if let Some(settled) = settled_at(&samples, ms(QUIET_WINDOW), QUIET_SHARE) {
+            return Ok(settled);
+        }
+        thread::sleep(CPU_SAMPLE_INTERVAL);
+    }
+    bail!("its CPU use did not settle within {HISTORY_TIMEOUT:?}")
+}
+
+fn launch_until_rows(
+    app: &App,
+    out: &Path,
+) -> Result<(Child, win::Hwnd, Instant, f64, f64, win::Capture)> {
     let start = Instant::now();
     let child = Command::new(&app.exe)
         .args(&app.args)
@@ -127,7 +162,14 @@ fn launch_until_rows(app: &App, out: &Path) -> Result<(Child, win::Hwnd, f64, f6
         let captured_at = start.elapsed();
         if let Some(capture) = win::capture(window) {
             if drawn_share(&capture.pixels, capture.width, app.rows) >= ROWS_SHOWN_SHARE {
-                return Ok((child, window, ms(window_time), ms(captured_at), capture));
+                return Ok((
+                    child,
+                    window,
+                    start,
+                    ms(window_time),
+                    ms(captured_at),
+                    capture,
+                ));
             }
             last = Some(capture);
         }

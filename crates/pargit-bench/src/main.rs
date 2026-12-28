@@ -177,6 +177,7 @@ mod windows_main {
         let _ = writeln!(
             text,
             "Median of {} warm launches, each at the app's own window size.\n\
+             Settled is when the app's CPU use first stayed under 2% of a core for 1 s, taken as the whole history loaded.\n\
              Memory and the scroll are measured with the window maximized, with a wheel step of {} every refresh for {} s.\n",
             options.launches,
             options.wheel_delta,
@@ -184,18 +185,19 @@ mod windows_main {
         );
         let _ = writeln!(
             text,
-            "| App | Window | First rows | Private bytes | Working set | Maximized | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+            "| App | Window | First rows | Settled | Private bytes | Working set | Maximized | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
         );
         let _ = writeln!(
             text,
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         );
         for (name, report) in reports {
             let _ = writeln!(
                 text,
-                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} |",
+                "| {name} | {:.0} ms | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} |",
                 report.window_ms,
                 report.rows_ms,
+                report.history_ms,
                 report.private_bytes as f64 / 1e6,
                 report.working_set as f64 / 1e6,
                 report.size.0,

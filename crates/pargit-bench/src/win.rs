@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{
     DWM_TIMING_INFO, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetCompositionTimingInfo,
     DwmGetWindowAttribute,
@@ -26,7 +26,7 @@ use windows_sys::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -373,6 +373,30 @@ fn compositor_timing() -> Result<DWM_TIMING_INFO> {
         bail!("could not read the compositor's refresh timing");
     }
     Ok(timing)
+}
+
+/// The CPU time process `pid` has used so far, in user and kernel mode.
+pub fn cpu_time(pid: u32) -> Result<Duration> {
+    // SAFETY: the handle is checked and closed below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        bail!("could not open process {pid}");
+    }
+    // SAFETY: FILETIME is plain data, and the call fills all four.
+    let (mut created, mut exited, mut kernel, mut user): (FILETIME, FILETIME, FILETIME, FILETIME) =
+        unsafe { (zeroed(), zeroed(), zeroed(), zeroed()) };
+    // SAFETY: the four outlive the call, and `process` is a handle opened above.
+    let read =
+        unsafe { GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user) };
+    // SAFETY: `process` is a handle opened above.
+    unsafe { CloseHandle(process) };
+    if read == 0 {
+        bail!("could not read the CPU time of process {pid}");
+    }
+    let ticks =
+        |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    // FILETIME counts in 100 ns ticks.
+    Ok(Duration::from_nanos((ticks(kernel) + ticks(user)) * 100))
 }
 
 /// The path of the program that process `pid` runs.
