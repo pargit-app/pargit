@@ -84,8 +84,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)
   - [x] First full run: Pargit ahead of Fork on startup, memory and scroll, but its p99 frame misses a refresh (ADR 0001, Results So Far)
   - [x] Time to the whole history: Pargit 1.2 s ahead of Fork, though it walks for 3 s after its first rows (ADR 0001, Results So Far)
-  - [x] Read commits on several threads: the whole history 0.6 s after the first rows instead of 2.9 s (#35)
-  - [ ] Speed up the date-order walk in gix, about 1.1 s on rust-lang/rust
+  - [x] Read commits on several threads: the whole history at 1.46 s instead of 3.65 s (#35)
+  - [ ] Win back the 40 ms that #35 added to the first rows
+  - [ ] Speed up the date-order walk in gix: about 500 ms before the first commit, and 1.1 s in all, on rust-lang/rust
   - [x] Pargit's own frame timing, behind the opt-in `frame-timing` feature
   - [ ] Find and fix the frames that miss a refresh during the scroll:
     they come from GPU time on some frames, and a bare GPUI list shows them too (ADR 0001, Results So Far);

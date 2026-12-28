@@ -141,9 +141,14 @@ another agent session was building and measuring GPUI on the same machine that d
 The run above stays the reference for the window and the first rows.
 This run's scroll matched the run above: 2.3% of refreshes missed for Pargit and 64% for Fork.
 
-Reading the commits on several threads (#35) cut the time from Pargit's first rows to its whole history from about 2.9 s to 0.6 s,
-which would put Pargit's whole history in the table above at about 1.5 s, against Fork's 4.9 s.
-The rest is the date-order walk in gix, about 1.1 s on its own, and the lane layout, about 0.3 s.
+Reading the commits on several threads (#35) brought Pargit's whole history from 3.65 s to 1.46 s,
+in builds before and after that alternated on an otherwise idle machine, 10 warm launches each.
+The first rows came about 40 ms later, 315 ms after the window against 273 ms, in every launch;
+the walk gives its first commits at the same time in both builds,
+so the reader threads likely slow the UI's first frames.
+The user chose to merge it and look into the 40 ms next (2026-12-28).
+The rest of the whole history is the date-order walk in gix, about 1.1 s on its own, and the lane layout, about 0.3 s.
+gix also takes about 500 ms to start that walk before it gives the first commit.
 
 Pargit's missed refreshes do not come from its CPU work (measured on 2026-12-28, on the 143.98 Hz display, whose refresh is 6.94 ms).
 Its own frame timing puts the work from the vsync signal to the start of the present call at 1.5 ms (median) and 2.1 ms (p99),
