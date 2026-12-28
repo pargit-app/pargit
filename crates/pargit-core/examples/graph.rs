@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result};
 use pargit_core::graph::{CommitGraph, GraphBuilder};
-use pargit_git::Repository;
+use pargit_git::{ReaderLimit, Repository};
 
 fn main() -> Result<()> {
     let path = std::env::args().nth(1).context("usage: graph <path>")?;
@@ -18,7 +18,7 @@ fn main() -> Result<()> {
     let mut graph = CommitGraph::default();
     let mut layout_time = Duration::ZERO;
     let mut pushed = 0usize;
-    repo.walk_history(|commit| {
+    repo.walk_history(&ReaderLimit::lifted(), |commit| {
         let layout_start = Instant::now();
         builder.push(commit);
         pushed += 1;

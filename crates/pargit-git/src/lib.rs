@@ -15,7 +15,7 @@ use std::process::Command;
 
 use anyhow::{Context as _, Result, bail};
 
-pub use history::{Commit, CommitId};
+pub use history::{Commit, CommitId, ReaderLimit};
 
 /// A repository opened for reading.
 /// Cloning it is cheap, and it can be sent to the thread that walks its history.
@@ -93,10 +93,15 @@ impl Repository {
     ///
     /// With a commit-graph (see [`Self::ensure_commit_graph`]), commits arrive while the walk goes on,
     /// in batches of up to 256 as reader threads read them, so run this on a background thread and pass them on from `visit`.
-    /// The walk and the reads take up to 9 threads of their own, for as long as this call runs;
+    /// The walk and the reads take up to 9 threads of their own, for as long as this call runs,
+    /// and read on one thread until `reader_limit` is lifted;
     /// `visit` runs on the calling thread.
     /// When the walk fails, `visit` still gets every commit found before the failure.
-    pub fn walk_history(&self, visit: impl FnMut(Commit) -> ControlFlow<()>) -> Result<()> {
-        history::walk(&self.inner, visit)
+    pub fn walk_history(
+        &self,
+        reader_limit: &ReaderLimit,
+        visit: impl FnMut(Commit) -> ControlFlow<()>,
+    ) -> Result<()> {
+        history::walk(&self.inner, reader_limit, visit)
     }
 }

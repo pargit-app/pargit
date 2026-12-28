@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use futures::channel::mpsc::{self, UnboundedReceiver};
-use pargit_git::{Commit, CommitId, Repository};
+use pargit_git::{Commit, CommitId, ReaderLimit, Repository};
 
 /// One line drawn in a row, in the row's own coordinates:
 /// the top edge, the commit's dot in the middle, and the bottom edge.
@@ -312,8 +312,11 @@ pub const PART_INTERVAL: Duration = Duration::from_millis(16);
 /// since the walk can only stream in date order with one.
 /// When the write fails, as on a read-only share, the walk goes on without the file:
 /// it still gives every commit, only after reading the whole history.
+///
+/// The walk reads commits on one thread until `reader_limit` is lifted.
 pub fn lay_out_history(
     repo: &Repository,
+    reader_limit: &ReaderLimit,
     mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
 ) -> Result<()> {
     let _ = repo.ensure_commit_graph();
@@ -321,7 +324,7 @@ pub fn lay_out_history(
     let mut first_part_sent = false;
     let mut last_part = Instant::now();
     let mut stopped = false;
-    let walked = repo.walk_history(|commit| {
+    let walked = repo.walk_history(reader_limit, |commit| {
         builder.push(commit);
         let due = last_part.elapsed() >= PART_INTERVAL
             || (!first_part_sent && builder.rows_pushed >= FIRST_PART_ROWS);
@@ -350,16 +353,53 @@ pub enum HistoryMessage {
     Finished(Result<(), String>),
 }
 
-/// Lays out the history of the repository that `path` is in on a thread of its own,
-/// with [`lay_out_history`], and sends the parts and then the outcome to the returned receiver.
-/// Dropping the receiver stops the thread at its next part.
-pub fn load_history(path: PathBuf) -> std::io::Result<UnboundedReceiver<HistoryMessage>> {
-    let (sender, receiver) = mpsc::unbounded();
+/// A history that [`load_history`] lays out on its own thread.
+pub struct LoadingHistory {
+    /// The parts, and then the outcome.
+    /// Dropping it stops the thread at its next part.
+    pub messages: UnboundedReceiver<HistoryMessage>,
+    /// Lift it once the first rows are drawn, so that the rest loads on all reader threads.
+    /// The load lifts it itself [`LIFT_DEADLINE`] after its first part, in case no frame is drawn,
+    /// as when the window is minimized.
+    pub reader_limit: ReaderLimit,
+}
+
+/// How long after its first part [`load_history`] lifts its reader limit if the view has not.
+/// The first rows are drawn about 300 ms after the first part on rust-lang/rust.
+pub const LIFT_DEADLINE: Duration = Duration::from_secs(1);
+
+/// Lifts a reader limit once `after` has passed since the first part.
+struct LiftDeadline {
+    reader_limit: ReaderLimit,
+    after: Duration,
+    first_part_at: Option<Instant>,
+}
+
+impl LiftDeadline {
+    fn part_delivered(&mut self) {
+        let first_part_at = *self.first_part_at.get_or_insert_with(Instant::now);
+        if first_part_at.elapsed() >= self.after {
+            self.reader_limit.lift();
+        }
+    }
+}
+
+/// Lays out the history of the repository that `path` is in on a thread of its own, with [`lay_out_history`].
+pub fn load_history(path: PathBuf) -> std::io::Result<LoadingHistory> {
+    let (sender, messages) = mpsc::unbounded();
+    let reader_limit = ReaderLimit::one_reader();
+    let walk_reader_limit = reader_limit.clone();
+    let mut deadline = LiftDeadline {
+        reader_limit: reader_limit.clone(),
+        after: LIFT_DEADLINE,
+        first_part_at: None,
+    };
     std::thread::Builder::new()
         .name("history".into())
         .spawn(move || {
             let result = Repository::discover(&path).and_then(|repo| {
-                lay_out_history(&repo, |part| {
+                lay_out_history(&repo, &walk_reader_limit, |part| {
+                    deadline.part_delivered();
                     match sender.unbounded_send(HistoryMessage::Part(part)) {
                         Ok(()) => ControlFlow::Continue(()),
                         Err(_) => ControlFlow::Break(()),
@@ -370,7 +410,10 @@ pub fn load_history(path: PathBuf) -> std::io::Result<UnboundedReceiver<HistoryM
                 result.map_err(|error| format!("{error:#}")),
             ));
         })?;
-    Ok(receiver)
+    Ok(LoadingHistory {
+        messages,
+        reader_limit,
+    })
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -497,6 +540,23 @@ impl GraphBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_load_lifts_its_reader_limit_once_the_deadline_has_passed_since_its_first_part() {
+        let reader_limit = ReaderLimit::one_reader();
+        let mut deadline = LiftDeadline {
+            reader_limit: reader_limit.clone(),
+            after: Duration::from_secs(3600),
+            first_part_at: None,
+        };
+        deadline.part_delivered();
+        deadline.part_delivered();
+        assert!(!reader_limit.is_lifted());
+
+        deadline.after = Duration::ZERO;
+        deadline.part_delivered();
+        assert!(reader_limit.is_lifted());
+    }
 
     fn id(name: u32) -> CommitId {
         CommitId::from_hex(&format!("{name:040x}")).unwrap()

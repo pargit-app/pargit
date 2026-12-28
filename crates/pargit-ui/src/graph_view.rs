@@ -11,7 +11,8 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use pargit_core::format::{commit_date, short_hash};
-use pargit_core::graph::{CommitGraph, HistoryMessage, Segment, load_history};
+use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
+use pargit_git::ReaderLimit;
 
 const ROW_HEIGHT: Pixels = px(24.);
 const LANE_WIDTH: Pixels = px(12.);
@@ -63,6 +64,8 @@ pub struct GraphView {
     list: UniformListScrollHandle,
     /// Looked up once: the system time zone for commit dates.
     time_zone: TimeZone,
+    /// Lifted once the first rows are drawn, so that the history loads on all reader threads only then.
+    reader_limit: Option<ReaderLimit>,
 }
 
 impl GraphView {
@@ -74,6 +77,7 @@ impl GraphView {
             scroll_x: Pixels::ZERO,
             list: UniformListScrollHandle::new(),
             time_zone: TimeZone::system(),
+            reader_limit: None,
         }
     }
 
@@ -82,10 +86,14 @@ impl GraphView {
     pub fn open(path: PathBuf, cx: &mut Context<Self>) -> Self {
         let mut view = Self::new(CommitGraph::default());
         match load_history(path) {
-            Ok(mut receiver) => {
+            Ok(LoadingHistory {
+                mut messages,
+                reader_limit,
+            }) => {
                 view.status = Status::Loading;
+                view.reader_limit = Some(reader_limit);
                 cx.spawn(async move |this, cx| {
-                    while let Some(message) = receiver.next().await {
+                    while let Some(message) = messages.next().await {
                         if this
                             .update(cx, |view, cx| view.receive(message, cx))
                             .is_err()
@@ -257,7 +265,13 @@ fn fixed_cell(width: Pixels, text: String) -> Div {
 }
 
 impl Render for GraphView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.graph.is_empty()
+            && let Some(reader_limit) = self.reader_limit.take()
+        {
+            // Runs once the frame being rendered now, the first with rows, has been drawn.
+            window.on_next_frame(move |_, _| reader_limit.lift());
+        }
         let view = cx.entity();
         let header = div()
             .h(ROW_HEIGHT)
@@ -390,7 +404,7 @@ mod tests {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{AppContext, Entity, ScrollDelta, TestAppContext, WindowHandle, point, px};
     use pargit_core::graph::{CommitGraph, GraphBuilder, HistoryMessage};
-    use pargit_git::{Commit, CommitId};
+    use pargit_git::{Commit, CommitId, ReaderLimit};
 
     fn commit(name: u32, parents: &[u32]) -> Commit {
         let id = |name: u32| CommitId::from_hex(&format!("{name:040x}")).unwrap();
@@ -490,6 +504,23 @@ mod tests {
             assert!(window.find(("subject", 1usize)).visible());
         })
         .unwrap();
+    }
+
+    #[gpui::test]
+    fn the_history_loads_on_all_readers_once_the_first_rows_are_drawn(cx: &mut TestAppContext) {
+        let reader_limit = ReaderLimit::one_reader();
+        let mut view = GraphView::new(CommitGraph::default());
+        view.reader_limit = Some(reader_limit.clone());
+        let (_, view) = open(cx, view);
+        cx.run_until_parked_with_frame();
+        assert!(!reader_limit.is_lifted(), "no rows are drawn yet");
+
+        view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::Part(merge_graph()), cx)
+        });
+        cx.run_until_parked_with_frame();
+        cx.run_until_parked_with_frame();
+        assert!(reader_limit.is_lifted());
     }
 
     #[gpui::test]

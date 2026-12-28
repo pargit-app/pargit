@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use pargit_core::graph::{
     CommitGraph, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history, load_history,
 };
-use pargit_git::Repository;
+use pargit_git::{ReaderLimit, Repository};
 
 const COMMITS: usize = 250;
 
@@ -101,7 +101,7 @@ fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
     assert!(!repo.has_commit_graph());
 
     let mut parts = Vec::new();
-    lay_out_history(&repo, |part| {
+    lay_out_history(&repo, &ReaderLimit::lifted(), |part| {
         parts.push(part);
         ControlFlow::Continue(())
     })
@@ -120,7 +120,7 @@ fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
     assert_eq!(streamed.len(), COMMITS + 2);
 
     let mut builder = GraphBuilder::new();
-    repo.walk_history(|commit| {
+    repo.walk_history(&ReaderLimit::lifted(), |commit| {
         builder.push(commit);
         ControlFlow::Continue(())
     })
@@ -133,7 +133,7 @@ fn nothing_more_arrives_once_the_receiver_stops() {
     let dir = repository();
     let repo = Repository::open(dir.path()).unwrap();
     let mut parts = 0;
-    lay_out_history(&repo, |_| {
+    lay_out_history(&repo, &ReaderLimit::lifted(), |_| {
         parts += 1;
         ControlFlow::Break(())
     })
@@ -147,7 +147,7 @@ fn a_background_load_sends_the_parts_and_then_the_outcome() {
     let subdirectory = dir.path().join("src");
     std::fs::create_dir(&subdirectory).unwrap();
     let messages: Vec<HistoryMessage> =
-        futures::executor::block_on_stream(load_history(subdirectory).unwrap()).collect();
+        futures::executor::block_on_stream(load_history(subdirectory).unwrap().messages).collect();
 
     let (last, parts) = messages.split_last().unwrap();
     assert!(matches!(last, HistoryMessage::Finished(Ok(()))));
@@ -165,7 +165,8 @@ fn a_background_load_sends_the_parts_and_then_the_outcome() {
 fn a_background_load_outside_a_repository_reports_why() {
     let dir = tempfile::tempdir().unwrap();
     let messages: Vec<HistoryMessage> =
-        futures::executor::block_on_stream(load_history(dir.path().to_owned()).unwrap()).collect();
+        futures::executor::block_on_stream(load_history(dir.path().to_owned()).unwrap().messages)
+            .collect();
     match messages.as_slice() {
         [HistoryMessage::Finished(Err(error))] => {
             assert!(error.contains("finding a repository"), "{error}")
