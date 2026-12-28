@@ -39,15 +39,19 @@ pub struct Options {
 pub struct Report {
     /// The refresh interval of the display that showed the app.
     pub refresh_ms: f64,
+    /// The maximized window's width and height, in which memory and the scroll were measured.
+    pub size: (i32, i32),
     pub window_ms: f64,
     pub rows_ms: f64,
     pub private_bytes: u64,
     pub working_set: u64,
-    pub scroll: ScrollStats,
+    /// One for each swap chain, the one that displayed the most frames first.
+    pub scroll: Vec<ScrollStats>,
 }
 
 const WINDOW_TIMEOUT: Duration = Duration::from_secs(30);
 const ROWS_TIMEOUT: Duration = Duration::from_secs(120);
+const MAXIMIZE_TIMEOUT: Duration = Duration::from_secs(5);
 const CAPTURE_INTERVAL: Duration = Duration::from_millis(10);
 /// How long PresentMon gets to start its trace session before the scroll starts.
 const PRESENTMON_START: Duration = Duration::from_secs(2);
@@ -79,17 +83,20 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
     }
     let (child, window, shown) = kept.context("no launch")?;
     // The capture that counted as rows shown, to check by eye that it shows rows.
+    // Startup is measured at each app's own window size, and the rest maximized.
     let report = save_capture(&shown, &options.out, app)
-        .and_then(|()| win::refresh_interval_ms(window))
-        .and_then(|refresh_ms| {
+        .and_then(|()| win::maximize(window, MAXIMIZE_TIMEOUT))
+        .and_then(|size| Ok((size, win::refresh_interval_ms(window)?)))
+        .and_then(|(size, refresh_ms)| {
             let (private_bytes, working_set, scroll) =
                 measure_running(app, options, refresh_ms, &child, window)?;
-            Ok((refresh_ms, private_bytes, working_set, scroll))
+            Ok((size, refresh_ms, private_bytes, working_set, scroll))
         });
     stop(child);
-    let (refresh_ms, private_bytes, working_set, scroll) = report?;
+    let (size, refresh_ms, private_bytes, working_set, scroll) = report?;
     Ok(Report {
         refresh_ms,
+        size,
         window_ms: median(&window_times),
         rows_ms: median(&rows_times),
         private_bytes,
@@ -143,7 +150,7 @@ fn measure_running(
     refresh_ms: f64,
     child: &Child,
     window: win::Hwnd,
-) -> Result<(u64, u64, ScrollStats)> {
+) -> Result<(u64, u64, Vec<ScrollStats>)> {
     thread::sleep(options.settle);
     let (private_bytes, working_set) = win::memory(child.id())?;
 
@@ -193,7 +200,7 @@ fn measure_running(
     // Frames presented up to two refreshes after the last step still answer it.
     let end = last + (2. * refresh_ms / 1000. * win::performance_counter_frequency() as f64) as u64;
     let scroll = scroll_stats(&frames, first, end, refresh_ms);
-    if scroll.displayed == 0 {
+    if scroll.first().is_none_or(|chain| chain.displayed == 0) {
         bail!("{} showed no frames during the scroll", app.name);
     }
     Ok((private_bytes, working_set, scroll))
