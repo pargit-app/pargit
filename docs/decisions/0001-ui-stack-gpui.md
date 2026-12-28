@@ -169,6 +169,21 @@ A bare GPUI list of 358,438 plain text rows, with no Pargit code, scrolled maxim
 missed 1.6% to 2.9% of refreshes over three runs, in the range of Pargit's runs.
 This points to GPUI on Windows together with the driver's clock policy; a run with the clock held high has not been tried yet.
 
+A separate agent session then found the likely cause in GPUI and opened a fix upstream, zed-industries/gpui#1212 (2026-12-28).
+GPUI gives every window's swap chain premultiplied alpha,
+so the compositor (DWM) blends even an opaque window into the desktop on every frame.
+DWM's GPU work took 2.5 ms per frame (median) and 6.3 ms (p99), against 0.5 ms for GPUI's own frame.
+GPUI's frames started on the GPU 2.3 ms after their present (median), and 5.6 ms after it when they were dropped.
+They likely wait behind DWM's work, so the 1.6 ms and 5.3 ms above are mostly waiting, and the clock matters less than this section first said.
+The fix presents opaque windows without alpha, which lets DWM show them on a hardware overlay plane instead of blending them.
+Builds before and after the fix, alternated in one session, missed these shares of refreshes:
+
+- the bare list: 4.3% to 6.8% before and 0.9% to 2.3% after, in five runs each;
+- Pargit on rust-lang/rust: 4.1% to 5.2% before and 0.9% to 1.1% after, in three runs each.
+
+The runs before the fix missed more than the runs above, so the size of the gain varies between sessions.
+Pargit gets the fix with the first GPUI rev bump after it merges.
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.
