@@ -116,14 +116,18 @@ Fork shows a new frame on about every second refresh while it scrolls.
 The two runs scored the same way differ by about a point for Pargit (2.4% and 3.3% missed) and seven for Fork (62% and 69%).
 Time to the whole history is not measured yet.
 
-The frames Pargit shows late are not late on its CPU (measured on 2026-12-28).
-Its own frame timing puts the work from the vsync signal to the present at 1.5 ms (median) and 2.1 ms (p99), against a 6.94 ms refresh.
-PresentMon shows that the dropped presents kept the GPU busy about 5 ms (median), against 1.5 ms for the frames shown,
-so their rendering finished after the compositor took the frame, and the next present replaced them.
-Through the scroll the NVIDIA driver held the RTX 4070 between 240 and 810 MHz, since the load looked light, and a frame's GPU work grows as the clock falls.
-A bare GPUI list of plain text rows, with no Pargit code, misses refreshes the same way (1.6% to 2.9%),
-so the cause is GPUI on Windows together with the driver's clock policy.
-A separate investigation is building a reproduction and a fix for GPUI.
+Pargit's missed refreshes do not come from its CPU work (measured on 2026-12-28, on the 143.98 Hz display, whose refresh is 6.94 ms).
+Its own frame timing puts the work from the vsync signal to the start of the present call at 1.5 ms (median) and 2.1 ms (p99),
+and the present call itself at 0.1 ms (median) and 0.4 ms (p99).
+PresentMon shows where the misses come from instead: dropped presents, frames that never reached the screen because the next present replaced them.
+Presents land 4 to 6 ms before the next vertical blank, when the compositor takes the latest finished frame.
+The shown frames finished rendering 1.6 ms (median) after their present, and the dropped ones 5.3 ms, past that vertical blank;
+each dropped present leaves one refresh with nothing new.
+Through the scroll, `nvidia-smi` logged the RTX 4070 between 240 and 810 MHz, never at full clock,
+and the GPU time of a frame grows as the clock falls; the driver probably judges the load light.
+A bare GPUI list of 358,438 plain text rows, with no Pargit code, scrolled maximized by the same bench,
+missed 1.6% to 2.9% of refreshes over three runs, in the range of Pargit's runs.
+This points to GPUI on Windows together with the driver's clock policy; a run with the clock held high has not been tried yet.
 
 ## Consequences
 

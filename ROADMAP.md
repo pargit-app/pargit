@@ -87,7 +87,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] Pargit's own frame timing, behind the opt-in `frame-timing` feature
   - [ ] Find and fix the frames that miss a refresh during the scroll:
     they come from GPU time on some frames, and a bare GPUI list shows them too (ADR 0001, Results So Far);
-    a separate thread is building a GPUI reproduction and fix, and brings the issue or PR to the user before posting it
+    a separate agent session is building a GPUI reproduction and fix, and brings the issue or PR to the user before posting it
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user
 
