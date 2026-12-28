@@ -3,12 +3,13 @@
 //! and every block says why its call is sound.
 #![allow(unsafe_code)]
 
-use std::mem::{size_of, zeroed};
+use std::mem::{size_of, size_of_val, zeroed};
+use std::ptr::{null, null_mut};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
-use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{
     DWM_TIMING_INFO, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetCompositionTimingInfo,
     DwmGetWindowAttribute,
@@ -21,12 +22,19 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 use windows_sys::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows_sys::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
+use windows_sys::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_BASIC_ACCOUNTING_INFORMATION,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectBasicAccountingInformation,
+    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+};
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows_sys::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows_sys::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
@@ -375,28 +383,81 @@ fn compositor_timing() -> Result<DWM_TIMING_INFO> {
     Ok(timing)
 }
 
-/// The CPU time process `pid` has used so far, in user and kernel mode.
-pub fn cpu_time(pid: u32) -> Result<Duration> {
-    // SAFETY: the handle is checked and closed below.
-    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-    if process.is_null() {
-        bail!("could not open process {pid}");
+/// A job that holds the app and every process it starts, such as git, to add up their CPU time.
+/// Dropping it ends them all.
+pub struct Job(HANDLE);
+
+impl Job {
+    /// Puts process `pid` in a new job.
+    /// Processes it started before this call stay out of the job.
+    pub fn holding(pid: u32) -> Result<Job> {
+        // SAFETY: both arguments may be null; the handle is checked below.
+        let job = Job(unsafe { CreateJobObjectW(null(), null()) });
+        if job.0.is_null() {
+            bail!("could not create a job object");
+        }
+        // An app that starts a process outside its job, as an updater may, would fail to without the first flag.
+        // The second ends the git processes a stopped app leaves running, which would load the next launch.
+        // SAFETY: the struct is plain data, and all zeros sets no other limit.
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { zeroed() };
+        limits.BasicLimitInformation.LimitFlags =
+            JOB_OBJECT_LIMIT_BREAKAWAY_OK | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        // SAFETY: `limits` outlives the call, and the size is its own.
+        let limited = unsafe {
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                size_of_val(&limits) as u32,
+            )
+        };
+        if limited == 0 {
+            bail!("could not set the job's limits");
+        }
+        // SAFETY: the handle is checked and closed below.
+        let process = unsafe { OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid) };
+        if process.is_null() {
+            bail!("could not open process {pid}");
+        }
+        // SAFETY: both handles were opened above.
+        let assigned = unsafe { AssignProcessToJobObject(job.0, process) };
+        // SAFETY: `process` is a handle opened above.
+        unsafe { CloseHandle(process) };
+        if assigned == 0 {
+            bail!("could not put process {pid} in a job");
+        }
+        Ok(job)
     }
-    // SAFETY: FILETIME is plain data, and the call fills all four.
-    let (mut created, mut exited, mut kernel, mut user): (FILETIME, FILETIME, FILETIME, FILETIME) =
-        unsafe { (zeroed(), zeroed(), zeroed(), zeroed()) };
-    // SAFETY: the four outlive the call, and `process` is a handle opened above.
-    let read =
-        unsafe { GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user) };
-    // SAFETY: `process` is a handle opened above.
-    unsafe { CloseHandle(process) };
-    if read == 0 {
-        bail!("could not read the CPU time of process {pid}");
+
+    /// The CPU time the job's processes have used so far, in user and kernel mode,
+    /// including processes that have exited.
+    pub fn cpu_time(&self) -> Result<Duration> {
+        // SAFETY: the struct is plain data.
+        let mut info: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { zeroed() };
+        // SAFETY: `info` outlives the call, and the size is its own.
+        let read = unsafe {
+            QueryInformationJobObject(
+                self.0,
+                JobObjectBasicAccountingInformation,
+                (&raw mut info).cast(),
+                size_of_val(&info) as u32,
+                null_mut(),
+            )
+        };
+        if read == 0 {
+            bail!("could not read the job's CPU time");
+        }
+        // The times count 100 ns ticks.
+        let ticks = u64::try_from(info.TotalUserTime + info.TotalKernelTime)?;
+        Ok(Duration::from_nanos(ticks * 100))
     }
-    let ticks =
-        |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
-    // FILETIME counts in 100 ns ticks.
-    Ok(Duration::from_nanos((ticks(kernel) + ticks(user)) * 100))
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        // SAFETY: the handle was opened in `holding`.
+        unsafe { CloseHandle(self.0) };
+    }
 }
 
 /// The path of the program that process `pid` runs.

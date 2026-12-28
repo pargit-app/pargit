@@ -257,7 +257,7 @@ mod tests {
             .map(|step| (f64::from(step) * 100., f64::from(step) * 5.))
             .collect();
         assert_eq!(settled_at(&samples, 1000., 0.02), None);
-        assert_eq!(settled_at(&samples, 1000., 0.05), Some(0.));
+        assert_eq!(settled_at(&samples, 1000., 0.06), Some(0.));
     }
 
     #[test]

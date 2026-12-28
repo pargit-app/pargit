@@ -37,7 +37,7 @@ mod windows_main {
     use anyhow::{Context as _, Result, bail};
 
     use crate::rows::Region;
-    use crate::run::{App, Options, Report, measure};
+    use crate::run::{App, Options, QUIET_SHARE, QUIET_WINDOW, Report, measure};
     use crate::stats::{ScrollStats, missed_refresh_threshold};
     use crate::win;
 
@@ -177,15 +177,17 @@ mod windows_main {
         let _ = writeln!(
             text,
             "Median of {} warm launches, each at the app's own window size.\n\
-             Settled is when the app's CPU use first stayed under 2% of a core for 1 s, taken as the whole history loaded.\n\
+             The whole history counts as loaded once the app and the processes it started used at most {}% of a core for {} s.\n\
              Memory and the scroll are measured with the window maximized, with a wheel step of {} every refresh for {} s.\n",
             options.launches,
+            QUIET_SHARE * 100.,
+            QUIET_WINDOW.as_secs_f64(),
             options.wheel_delta,
             options.scroll.as_secs()
         );
         let _ = writeln!(
             text,
-            "| App | Window | First rows | Settled | Private bytes | Working set | Maximized | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+            "| App | Window | First rows | Whole history | Private bytes | Working set | Maximized | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
         );
         let _ = writeln!(
             text,

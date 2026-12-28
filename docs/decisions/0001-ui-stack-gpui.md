@@ -70,9 +70,10 @@ Facts as of 2026-12-21:
    it captures the window every 10 ms, and the rows count as shown once 3% of the commit list's area differs from its background color.
    Fork offers no hook for its own rows, and a pixel rule needs no change to either app.
    It tells when the whole history has loaded by the app's CPU time, again the same way for both apps (decided by the user on 2026-12-28):
-   after the first rows, it reads the process's CPU time every 50 ms,
-   and the history counts as loaded at the start of the first second in which the app used under 2% of one core.
+   after the first rows, it reads every 50 ms the CPU time of the app and of the processes it started, such as git,
+   and the history counts as loaded at the start of the first second in which they used at most 2% of one core.
    Neither app says when its walk ends, and an app that has loaded everything sits idle until it gets input.
+   Memory is read 10 s after that point, so that both apps hold the whole history.
    Startup is measured at each app's own window size.
    The bench then maximizes the window, and measures memory and the scroll maximized, so that both apps draw the same area (decided by the user on 2026-12-28).
    Fork's WPF window presents to two D3D9 swap chains at once, each with its own display intervals,
@@ -126,16 +127,16 @@ A later run that day, with the bench timing the whole history, has this:
 
 | App | Window | First rows | Whole history |
 |---|---|---|---|
-| Pargit | 551 ms | 845 ms | 3878 ms |
-| Fork | 4002 ms | 4343 ms | 4674 ms |
+| Pargit | 565 ms | 850 ms | 3710 ms |
+| Fork | 3971 ms | 4280 ms | 4926 ms |
 
-Pargit loads the whole history about 0.8 s before Fork, a far smaller lead than on the first rows.
-Fork shows its first rows only once it has nearly finished: it settles 0.1 s to 0.8 s after them.
-Pargit streams its rows and keeps walking for 3 s after the first screen.
+Pargit loads the whole history about 1.2 s before Fork, a far smaller lead than on the first rows.
+Fork shows its first rows only once it has nearly finished: it settles 0.1 s to 1 s after them.
+Pargit streams its rows and keeps walking for about 3 s after the first screen.
 Both apps opened more than twice as slowly in this run as in the run above, on the same repository.
 Fork's build did not change, so the cause is likely the machine's state at the time,
 and the run above stays the reference for the window and the first rows.
-Its scroll matched the run above: 1.7% of refreshes missed for Pargit and 66% for Fork.
+This run's scroll matched the run above: 2.3% of refreshes missed for Pargit and 64% for Fork.
 
 ## Consequences
 
