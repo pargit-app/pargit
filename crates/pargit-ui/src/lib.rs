@@ -3,6 +3,8 @@
 //! Views render state from `pargit-core` and forward input to it.
 //! GPUI and GPUI Kit come from `vendor/gpui-kit` (see `docs/decisions/0001-ui-stack-gpui.md`).
 
+#[cfg(any(feature = "frame-timing", test))]
+pub mod frame_timing;
 pub mod graph_view;
 
 use std::path::PathBuf;
@@ -18,6 +20,8 @@ pub fn run(path: PathBuf) {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            #[cfg(feature = "frame-timing")]
+            frame_timing::start(cx);
             let options = WindowOptions {
                 titlebar: Some(TitlebarOptions {
                     title: Some("Pargit".into()),

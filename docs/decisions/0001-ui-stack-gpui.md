@@ -40,6 +40,9 @@ Facts as of 2026-12-21:
 6. Gate: milestone 1 is a Windows spike. It renders a 100k-commit graph and a large syntax-highlighted diff, then measures startup, idle memory, scroll smoothness, incremental build time after a UI edit, and headless UI test speed, against Fork on the same repository where it applies. If GPUI misses, we revisit Iced or Slint before writing features.
    Scroll smoothness is measured two ways during the same scripted scroll of the commit graph (decided by the user on 2026-12-27).
    Pargit records its own frame times, which gives a repeatable number for tracking regressions.
+   They come from GPUI's `profiler` feature, behind Pargit's opt-in `frame-timing` feature (decided by the user on 2026-12-28):
+   the profiler adds work to every frame even while it records nothing, so shipped builds leave it out,
+   and the comparison with Fork measures a build without it.
    PresentMon records when each frame reaches the screen for both Pargit and Fork, which gives the comparison with Fork.
    The user set how the comparison runs on 2026-12-27.
    Measurements run on the display's native refresh rate, 143 Hz on the benchmark laptop, about 7 ms per frame,
