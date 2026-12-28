@@ -4,7 +4,7 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
 
-use pargit_git::{CommitId, Repository};
+use pargit_git::{CommitId, ReaderLimit, Repository};
 use tempfile::TempDir;
 
 /// Commit times in the tests are seconds after this one.
@@ -83,7 +83,7 @@ fn walk(path: &Path) -> Vec<pargit_git::Commit> {
     let mut commits = Vec::new();
     Repository::open(path)
         .unwrap()
-        .walk_history(|commit| {
+        .walk_history(&ReaderLimit::lifted(), |commit| {
             commits.push(commit);
             ControlFlow::Continue(())
         })
@@ -224,7 +224,7 @@ fn discovers_the_repository_from_a_subdirectory() {
     let mut subjects = Vec::new();
     Repository::discover(&subdirectory)
         .unwrap()
-        .walk_history(|commit| {
+        .walk_history(&ReaderLimit::lifted(), |commit| {
             subjects.push(commit.subject);
             ControlFlow::Continue(())
         })
@@ -254,7 +254,7 @@ fn stops_when_visit_breaks() {
     let mut visited = 0;
     Repository::open(repo.path())
         .unwrap()
-        .walk_history(|_| {
+        .walk_history(&ReaderLimit::lifted(), |_| {
             visited += 1;
             if visited == 3 {
                 ControlFlow::Break(())

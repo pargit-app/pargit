@@ -3,7 +3,8 @@
 use std::fmt;
 use std::num::NonZero;
 use std::ops::ControlFlow;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 use anyhow::{Context as _, Result};
@@ -66,10 +67,42 @@ const MAX_READERS: usize = 8;
 /// A batch of commits a reader has read, and the error that ended it early, if one did.
 type ReadBatch = (Vec<Commit>, Option<anyhow::Error>);
 
+/// Whether a history walk may read commits on all of its reader threads, or on one.
+/// With many cores busy, the CPU lowers the clock of every core, the UI thread's too:
+/// on rust-lang/rust, 8 readers drew Pargit's first rows 313 ms after its window, and 1 reader 267 ms.
+/// So a view keeps the walk to one reader until it has drawn its first screen, then lifts the limit.
+/// Clones share the limit.
+#[derive(Clone, Debug, Default)]
+pub struct ReaderLimit(Arc<AtomicBool>);
+
+impl ReaderLimit {
+    /// One reader, until [`Self::lift`] is called.
+    pub fn one_reader() -> Self {
+        Self::default()
+    }
+
+    /// All readers from the start, for a walk that no view waits on.
+    pub fn lifted() -> Self {
+        let limit = Self::default();
+        limit.lift();
+        limit
+    }
+
+    /// Lets the walk read on all of its readers from its next batch on.
+    pub fn lift(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_lifted(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
 /// Calls `visit` with each commit reachable from any `HEAD`, ref or stash, in date order,
 /// until the history ends or `visit` breaks.
 pub(crate) fn walk(
     repo: &gix::ThreadSafeRepository,
+    reader_limit: &ReaderLimit,
     visit: impl FnMut(Commit) -> ControlFlow<()>,
 ) -> Result<()> {
     // The walker and the thread that calls `visit` are busy too, and the UI needs a core.
@@ -81,24 +114,29 @@ pub(crate) fn walk(
         readers.clamp(1, MAX_READERS),
         FIRST_BATCH_COMMITS,
         MAX_BATCH_COMMITS,
+        reader_limit,
         visit,
     )
 }
 
 /// One thread walks the commit ids in date order, which a commit-graph file answers without reading commits,
-/// and hands them out in batches to `readers` threads, which read the commits.
-/// Batch `n` goes to reader `n % readers`, so this thread takes the results back in order from each reader in turn.
+/// and hands them out in batches to `readers` threads, which read the commits:
+/// to the first reader alone until `reader_limit` is lifted, and then to each reader in turn.
+/// It tells this thread which reader got each batch, so that this thread takes the results back in order.
 /// The first batch has `first_batch_commits`, and each one after has twice as many, up to `max_batch_commits`.
 fn walk_in_batches(
     repo: &gix::ThreadSafeRepository,
     readers: usize,
     first_batch_commits: usize,
     max_batch_commits: usize,
+    reader_limit: &ReaderLimit,
     mut visit: impl FnMut(Commit) -> ControlFlow<()>,
 ) -> Result<()> {
     let walker_repo = repo.to_thread_local();
     let tips = tips(&walker_repo)?;
     thread::scope(|scope| {
+        // The reader of each batch, in walk order.
+        let (order_sender, order_receiver) = mpsc::channel::<usize>();
         let mut jobs = Vec::with_capacity(readers);
         let mut results = Vec::with_capacity(readers);
         for _ in 0..readers {
@@ -143,14 +181,24 @@ fn walk_in_batches(
                 .context("starting the history walk")?;
             let mut commits_per_batch = first_batch_commits;
             let mut pending = Vec::with_capacity(commits_per_batch);
-            let mut sent = 0;
+            let mut next_reader = 0;
+            // Returns false once the reader is gone, which it is once `visit` breaks or a read fails.
+            let mut send = |ids| {
+                let reader = if reader_limit.is_lifted() {
+                    next_reader = (next_reader + 1) % readers;
+                    next_reader
+                } else {
+                    0
+                };
+                jobs[reader].send(ids).is_ok() && order_sender.send(reader).is_ok()
+            };
             for info in walk {
                 let info = match info.context("walking the history") {
                     Ok(info) => info,
                     Err(error) => {
                         // The commits found before the failure are still read and visited.
                         if !pending.is_empty() {
-                            let _ = jobs[sent % readers].send(pending);
+                            send(pending);
                         }
                         return Err(error);
                     }
@@ -161,21 +209,20 @@ fn walk_in_batches(
                     commits_per_batch = (commits_per_batch * 2).min(max_batch_commits);
                     let ids =
                         std::mem::replace(&mut pending, Vec::with_capacity(commits_per_batch));
-                    // The reader is gone once `visit` breaks or a read fails.
-                    if jobs[sent % readers].send(ids).is_err() {
+                    if !send(ids) {
                         return Ok(());
                     }
-                    sent += 1;
                 }
             }
             if !pending.is_empty() {
-                let _ = jobs[sent % readers].send(pending);
+                send(pending);
             }
             Ok(())
         });
         let visited = (|| {
-            for reader in (0..readers).cycle() {
-                // A reader's results end once the walk has ended and it has read its last batch.
+            // The order ends once the walk has ended.
+            for reader in order_receiver {
+                // A reader's results end early only if it panicked, which the scope then raises.
                 let Ok((commits, error)) = results[reader].recv() else {
                     return Ok(ControlFlow::Continue(()));
                 };
@@ -382,6 +429,7 @@ mod tests {
             readers,
             first_batch_commits,
             max_batch_commits,
+            &ReaderLimit::lifted(),
             |commit| {
                 ids.push(commit.id.to_string());
                 ControlFlow::Continue(())
@@ -408,11 +456,31 @@ mod tests {
     }
 
     #[test]
+    fn a_walk_kept_to_one_reader_keeps_its_order_when_the_limit_is_lifted() {
+        let dir = repository();
+        let repo = gix::open(dir.path()).unwrap().into_sync();
+        let git_order = git_date_order(dir.path());
+        for lift_after in [None, Some(0), Some(10)] {
+            let reader_limit = ReaderLimit::one_reader();
+            let mut ids = Vec::new();
+            walk_in_batches(&repo, 4, 1, 7, &reader_limit, |commit| {
+                if Some(ids.len()) == lift_after {
+                    reader_limit.lift();
+                }
+                ids.push(commit.id.to_string());
+                ControlFlow::Continue(())
+            })
+            .unwrap();
+            assert_eq!(ids, git_order, "lifted after {lift_after:?} commits");
+        }
+    }
+
+    #[test]
     fn a_break_in_the_middle_of_a_batch_stops_the_walk() {
         let dir = repository();
         let repo = gix::open(dir.path()).unwrap().into_sync();
         let mut visited = 0;
-        walk_in_batches(&repo, 3, 4, 4, |_| {
+        walk_in_batches(&repo, 3, 4, 4, &ReaderLimit::lifted(), |_| {
             visited += 1;
             if visited == 10 {
                 ControlFlow::Break(())

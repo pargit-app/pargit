@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use futures::channel::mpsc::{self, UnboundedReceiver};
-use pargit_git::{Commit, CommitId, Repository};
+use pargit_git::{Commit, CommitId, ReaderLimit, Repository};
 
 /// One line drawn in a row, in the row's own coordinates:
 /// the top edge, the commit's dot in the middle, and the bottom edge.
@@ -312,8 +312,11 @@ pub const PART_INTERVAL: Duration = Duration::from_millis(16);
 /// since the walk can only stream in date order with one.
 /// When the write fails, as on a read-only share, the walk goes on without the file:
 /// it still gives every commit, only after reading the whole history.
+///
+/// The walk reads commits on one thread until `reader_limit` is lifted.
 pub fn lay_out_history(
     repo: &Repository,
+    reader_limit: &ReaderLimit,
     mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
 ) -> Result<()> {
     let _ = repo.ensure_commit_graph();
@@ -321,7 +324,7 @@ pub fn lay_out_history(
     let mut first_part_sent = false;
     let mut last_part = Instant::now();
     let mut stopped = false;
-    let walked = repo.walk_history(|commit| {
+    let walked = repo.walk_history(reader_limit, |commit| {
         builder.push(commit);
         let due = last_part.elapsed() >= PART_INTERVAL
             || (!first_part_sent && builder.rows_pushed >= FIRST_PART_ROWS);
@@ -350,16 +353,25 @@ pub enum HistoryMessage {
     Finished(Result<(), String>),
 }
 
-/// Lays out the history of the repository that `path` is in on a thread of its own,
-/// with [`lay_out_history`], and sends the parts and then the outcome to the returned receiver.
-/// Dropping the receiver stops the thread at its next part.
-pub fn load_history(path: PathBuf) -> std::io::Result<UnboundedReceiver<HistoryMessage>> {
-    let (sender, receiver) = mpsc::unbounded();
+/// A history that [`load_history`] lays out on its own thread.
+pub struct LoadingHistory {
+    /// The parts, and then the outcome.
+    /// Dropping it stops the thread at its next part.
+    pub messages: UnboundedReceiver<HistoryMessage>,
+    /// Lift it once the first rows are drawn, so that the rest loads on all reader threads.
+    pub reader_limit: ReaderLimit,
+}
+
+/// Lays out the history of the repository that `path` is in on a thread of its own, with [`lay_out_history`].
+pub fn load_history(path: PathBuf) -> std::io::Result<LoadingHistory> {
+    let (sender, messages) = mpsc::unbounded();
+    let reader_limit = ReaderLimit::one_reader();
+    let walk_reader_limit = reader_limit.clone();
     std::thread::Builder::new()
         .name("history".into())
         .spawn(move || {
             let result = Repository::discover(&path).and_then(|repo| {
-                lay_out_history(&repo, |part| {
+                lay_out_history(&repo, &walk_reader_limit, |part| {
                     match sender.unbounded_send(HistoryMessage::Part(part)) {
                         Ok(()) => ControlFlow::Continue(()),
                         Err(_) => ControlFlow::Break(()),
@@ -370,7 +382,10 @@ pub fn load_history(path: PathBuf) -> std::io::Result<UnboundedReceiver<HistoryM
                 result.map_err(|error| format!("{error:#}")),
             ));
         })?;
-    Ok(receiver)
+    Ok(LoadingHistory {
+        messages,
+        reader_limit,
+    })
 }
 
 #[derive(Clone, Copy, Debug)]

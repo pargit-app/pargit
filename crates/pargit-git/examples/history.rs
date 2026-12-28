@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 use std::time::Instant;
 
 use anyhow::{Context as _, Result};
-use pargit_git::Repository;
+use pargit_git::{ReaderLimit, Repository};
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -23,7 +23,7 @@ fn main() -> Result<()> {
 
     let walk_start = Instant::now();
     let mut count = 0usize;
-    repo.walk_history(|_| {
+    repo.walk_history(&ReaderLimit::lifted(), |_| {
         count += 1;
         if count == 100 {
             println!("first 100 commits after {:.2?}", walk_start.elapsed());

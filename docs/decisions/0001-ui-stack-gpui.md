@@ -147,6 +147,11 @@ The first rows came about 40 ms later, 315 ms after the window against 273 ms, i
 the walk gives its first commits at the same time in both builds,
 so the reader threads likely slow the UI's first frames.
 The user chose to merge it and look into the 40 ms next (2026-12-28).
+With one reader the first rows came at 267 ms, so the readers slow the first frames, likely because the CPU lowers every core's clock when many are busy.
+The view now keeps the walk to one reader until it has drawn its first rows (#36, as the user chose),
+which brought the first rows to about 290 ms over three alternating runs, with the whole history still at about 1.45 s.
+Waiting three frames or 100 ms longer before using all readers gained 10 to 15 ms more, within the noise between launches,
+and cost 40 to 70 ms of the whole history.
 The rest of the whole history is the date-order walk in gix, about 1.1 s on its own, and the lane layout, about 0.3 s.
 gix also takes about 500 ms to start that walk before it gives the first commit.
 
