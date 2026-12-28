@@ -317,6 +317,7 @@ mod tests {
     use std::io::Write as _;
     use std::path::Path;
     use std::process::{Command, Stdio};
+    use std::sync::OnceLock;
 
     use super::*;
 
@@ -329,14 +330,8 @@ mod tests {
     /// imported with `git fast-import` in one process.
     fn repository() -> tempfile::TempDir {
         let dir = tempfile::TempDir::new().unwrap();
-        let git = |args: &[&str]| {
-            Command::new("git")
-                .args(args)
-                .current_dir(dir.path())
-                .output()
-                .unwrap()
-        };
-        git(&["init", "-q", "-b", "main"]);
+        let run = |args: &[&str]| git(dir.path()).args(args).output().unwrap();
+        run(&["init", "-q", "-b", "main"]);
         let mut stream = String::new();
         let mut tip_of = [None::<usize>; 3];
         for mark in 1..=60_usize {
@@ -366,16 +361,15 @@ mod tests {
             tip_of[branch] = Some(mark);
             stream.push('\n');
         }
-        let mut import = Command::new("git")
-            // Every object in its own file, as fast-import leaves imports under this many objects anyway,
-            // so that a test can delete one.
+        // Every object in its own file, as fast-import leaves imports under this many objects anyway,
+        // so that a test can delete one.
+        let mut import = git(dir.path())
             .args([
                 "-c",
                 "fastimport.unpackLimit=1000",
                 "fast-import",
                 "--quiet",
             ])
-            .current_dir(dir.path())
             .stdin(Stdio::piped())
             .spawn()
             .unwrap();
@@ -387,18 +381,54 @@ mod tests {
             .unwrap();
         assert!(import.wait().unwrap().success());
         assert!(
-            git(&["commit-graph", "write", "--reachable"])
+            run(&["commit-graph", "write", "--reachable"])
                 .status
                 .success()
         );
         dir
     }
 
+    /// Git in `dir`, without the variables that point git at a repository (`git rev-parse --local-env-vars`).
+    /// Git sets `GIT_DIR` for the hooks it runs,
+    /// so under the pre-push hook these commands would otherwise run on Pargit's own repository.
+    fn git(dir: &Path) -> Command {
+        static REPOSITORY_VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
+        let variables = REPOSITORY_VARIABLES.get_or_init(|| {
+            let output = Command::new("git")
+                .args(["rev-parse", "--local-env-vars"])
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .lines()
+                .map(str::to_owned)
+                .collect()
+        });
+        let mut command = Command::new("git");
+        command.current_dir(dir);
+        for variable in variables {
+            command.env_remove(variable);
+        }
+        command
+    }
+
+    /// Under the pre-push hook, `GIT_DIR` names Pargit's own repository.
+    #[test]
+    fn git_drops_the_repository_that_a_hook_names() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let command = git(dir.path());
+        assert!(
+            command
+                .get_envs()
+                .any(|(name, value)| name == "GIT_DIR" && value.is_none())
+        );
+    }
+
     /// The order `git rev-list --date-order --all` gives.
     fn git_date_order(dir: &Path) -> Vec<String> {
-        let output = Command::new("git")
+        let output = git(dir)
             .args(["rev-list", "--date-order", "--all"])
-            .current_dir(dir)
             .output()
             .unwrap();
         assert!(output.status.success());
