@@ -55,6 +55,21 @@ pub fn next_step(vertical_blank: u64, period: u64, now: u64) -> u64 {
     first + ((now - first) / period + 1) * period
 }
 
+/// When an app counts as done loading: the start of the first window of `window_ms`
+/// in which it used at most `share` of one core (ADR 0001, decision 6).
+/// `samples` are pairs of wall time and the app's CPU time, both in milliseconds, in order.
+pub fn settled_at(samples: &[(f64, f64)], window_ms: f64, share: f64) -> Option<f64> {
+    samples
+        .iter()
+        .enumerate()
+        .find_map(|(index, &(start, cpu_at_start))| {
+            let &(end, cpu_at_end) = samples[index..]
+                .iter()
+                .find(|&&(wall, _)| wall - start >= window_ms)?;
+            (cpu_at_end - cpu_at_start <= share * (end - start)).then_some(start)
+        })
+}
+
 pub fn missed_refresh_threshold(refresh_ms: f64) -> f64 {
     refresh_ms * 1.5
 }
@@ -220,6 +235,29 @@ mod tests {
         assert_eq!(next_step(1000, 100, 1149), 1150);
         // A late wake skips the steps it missed instead of sending them at once.
         assert_eq!(next_step(1000, 100, 1420), 1450);
+    }
+
+    #[test]
+    fn an_app_settles_at_the_start_of_its_first_quiet_window() {
+        // Busy for 300 ms at a full core, then quiet, sampled every 100 ms.
+        let samples: Vec<(f64, f64)> = (0..=20)
+            .map(|step| {
+                let wall = f64::from(step) * 100.;
+                (wall, wall.min(300.))
+            })
+            .collect();
+        assert_eq!(settled_at(&samples, 1000., 0.02), Some(300.));
+        // A window that has not run its full length yet does not count.
+        assert_eq!(settled_at(&samples[..12], 1000., 0.02), None);
+    }
+
+    #[test]
+    fn a_trickle_above_the_share_keeps_an_app_loading() {
+        let samples: Vec<(f64, f64)> = (0..=30)
+            .map(|step| (f64::from(step) * 100., f64::from(step) * 5.))
+            .collect();
+        assert_eq!(settled_at(&samples, 1000., 0.02), None);
+        assert_eq!(settled_at(&samples, 1000., 0.06), Some(0.));
     }
 
     #[test]

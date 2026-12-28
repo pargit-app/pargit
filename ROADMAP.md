@@ -83,7 +83,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)
   - [x] First full run: Pargit ahead of Fork on startup, memory and scroll, but its p99 frame misses a refresh (ADR 0001, Results So Far)
-  - [ ] Time to the whole history
+  - [x] Time to the whole history: Pargit 1.2 s ahead of Fork, though it walks for 3 s after its first rows (ADR 0001, Results So Far)
   - [x] Pargit's own frame timing, behind the opt-in `frame-timing` feature
   - [ ] Find and fix the frames that miss a refresh during the scroll:
     they come from GPU time on some frames, and a bare GPUI list shows them too (ADR 0001, Results So Far);
