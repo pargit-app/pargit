@@ -391,6 +391,7 @@ mod tests {
     /// Git in `dir`, without the variables that point git at a repository (`git rev-parse --local-env-vars`).
     /// Git sets `GIT_DIR` for the hooks it runs,
     /// so under the pre-push hook these commands would otherwise run on Pargit's own repository.
+    /// It reads no system or global configuration either.
     fn git(dir: &Path) -> Command {
         static REPOSITORY_VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
         let variables = REPOSITORY_VARIABLES.get_or_init(|| {
@@ -410,6 +411,11 @@ mod tests {
         for variable in variables {
             command.env_remove(variable);
         }
+        command.env("GIT_CONFIG_NOSYSTEM", "1");
+        command.env(
+            "GIT_CONFIG_GLOBAL",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        );
         command
     }
 
