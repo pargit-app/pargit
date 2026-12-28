@@ -169,13 +169,21 @@ A bare GPUI list of 358,438 plain text rows, with no Pargit code, scrolled maxim
 missed 1.6% to 2.9% of refreshes over three runs, in the range of Pargit's runs.
 This points to GPUI on Windows together with the driver's clock policy; a run with the clock held high has not been tried yet.
 
-A separate agent session then found a likelier cause than the clock policy, in GPUI, and opened a fix upstream, zed-industries/gpui#1212 (2026-12-28).
+A separate agent session then found a likelier cause in GPUI than the clock policy, and opened a fix upstream, zed-industries/gpui#1212 (2026-12-28).
 GPUI gives every window's swap chain premultiplied alpha,
 so the compositor (DWM) blends even an opaque window into the desktop on every frame.
-DWM's GPU work took 2.5 ms per frame (median) and 6.3 ms (p99), against 0.5 ms for GPUI's own frame.
-GPUI's frames started on the GPU 2.3 ms after their present (median), and 5.6 ms after it when they were dropped.
-They likely wait behind DWM's work, so the 1.6 ms and 5.3 ms above are mostly waiting, and the clock matters less than this section first said.
-The fix presents opaque windows without alpha, which lets DWM show them on a hardware overlay plane instead of blending them.
+DWM's GPU work took 2.5 ms per frame (median) and 6.3 ms (p99).
+An instrumented build of the bare list, in that later session, timed GPUI's own frames on the GPU:
+they took 0.5 ms (median) when shown and 1.1 ms when dropped,
+and started 2.3 ms after their present when shown and 5.6 ms after it when dropped.
+These figures do not line up with the 1.6 ms and 5.3 ms above, which PresentMon measured for Pargit in an earlier session,
+but both show GPUI's own GPU work as a small part of the time from its present to the end of its frame.
+The frames likely wait behind DWM's work, and the clock matters less than this section first said.
+The fix presents opaque windows without alpha.
+Where the GPU and driver offer a hardware overlay plane, DWM then shows the window on it instead of blending it;
+without one, DWM composes the window as before.
+Even with the fix, DWM composed the first 99 to 100 presents of each run before it moved the window onto the overlay plane,
+and every dropped present fell in that stretch.
 Builds before and after the fix, alternated in one session, missed these shares of refreshes:
 
 - the bare list: 4.3% to 6.8% before and 0.9% to 2.3% after, in five runs each;

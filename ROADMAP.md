@@ -38,7 +38,8 @@ Findings from the first CI runs, 2026-12-21:
   Run `whoami` in a normal PowerShell to get the account's name.
   Then, in an administrator PowerShell, run `Add-LocalGroupMember -SID S-1-5-32-559 -Member "<that name>"`, and sign out and back in.
   The SID names the group on any Windows language, and an elevated shell may run as a different account than the benchmark one.
-- [ ] Answer the GPUI maintainers on zed-industries/gpui#1212, the fix for the missed refreshes.
+- [ ] Review the diff of zed-industries/gpui#1212, the fix for the missed refreshes, and tick its self-review box, which the agent left for you.
+  Then answer the GPUI maintainers on it.
   GPUI's [contributing guide](https://github.com/zed-industries/gpui/blob/main/CONTRIBUTING.md) lets an agent write the code, open the PR and push fixes until CI passes, but not hold the conversation with reviewers.
 
 ## Milestone 0: Foundations
@@ -75,6 +76,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
 - [ ] Render the commit graph of rust-lang/rust (358k commits; 100k is the floor) through gix, in these PRs:
   - [x] `pargit-git`: write a commit-graph file if missing, then stream commits from all refs and stashes in date order (#21)
+  - [ ] `pargit-git`: clear the repository variables a git hook sets (`git rev-parse --local-env-vars`) before `ensure_commit_graph` starts git,
+    since its `--git-dir` replaces only `GIT_DIR` (from the review of #37)
   - [x] `pargit-core`: lay out graph lanes as commits arrive (#22)
   - [x] `pargit-core`: keep each first parent in its commit's lane, so the main line stays in lane 0 (#25)
   - [x] `pargit-core`: hand the layout to the view in parts from a background thread, and format dates and hashes (#27)
@@ -91,9 +94,10 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [ ] Speed up the date-order walk in gix: about 500 ms before the first commit, and 1.1 s in all, on rust-lang/rust
   - [x] Pargit's own frame timing, behind the opt-in `frame-timing` feature
   - [ ] Find and fix the frames that miss a refresh during the scroll:
-    GPUI blends opaque windows into the desktop on every frame, and its frames wait behind that work on the GPU (ADR 0001, Results So Far).
+    GPUI's swap chains make DWM blend opaque windows into the desktop on every frame, and GPUI's frames likely wait behind that work on the GPU (ADR 0001, Results So Far).
     The fix is open upstream as zed-industries/gpui#1212, posted with the user's approval of its text (2026-12-28).
-    In builds alternated in one session, it cut the refreshes Pargit's scroll missed about fivefold.
+    In builds alternated in one session on the benchmark laptop, it cut the refreshes Pargit's scroll missed about fivefold;
+    the gain needs a hardware overlay plane, which depends on the GPU and driver.
     Take it with the first GPUI rev bump after it merges.
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user
