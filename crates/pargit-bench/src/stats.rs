@@ -3,6 +3,8 @@
 /// One frame from a PresentMon capture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
+    /// The swap chain the frame was presented to; an app may present to several.
+    pub swap_chain: u64,
     /// When the app started presenting the frame, in performance-counter ticks.
     pub presented_at: u64,
     /// Whether the frame never reached the screen.
@@ -14,6 +16,8 @@ pub struct Frame {
 /// How smooth a scripted scroll was (ADR 0001, decision 6).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollStats {
+    /// The swap chains that presented during the scroll; the statistics are those of the one that displayed the most frames.
+    pub swap_chains: usize,
     /// Frames that reached the screen, not counting the first, whose interval reaches back before the scroll.
     pub displayed: usize,
     pub dropped: usize,
@@ -42,10 +46,39 @@ pub fn missed_refresh_threshold(refresh_ms: f64) -> f64 {
 }
 
 /// Scroll statistics over the frames presented between `start` and `end`.
+/// Each swap chain has its own display intervals, so they are counted apart,
+/// and the one that displayed the most frames is reported (ADR 0001, decision 6).
 pub fn scroll_stats(frames: &[Frame], start: u64, end: u64, refresh_ms: f64) -> ScrollStats {
-    let in_scroll: Vec<&Frame> = frames
+    let mut swap_chains: Vec<u64> = frames
         .iter()
         .filter(|frame| (start..=end).contains(&frame.presented_at))
+        .map(|frame| frame.swap_chain)
+        .collect();
+    swap_chains.sort_unstable();
+    swap_chains.dedup();
+    let empty = swap_chain_stats(frames, None, start, end, refresh_ms);
+    swap_chains
+        .iter()
+        .map(|&swap_chain| swap_chain_stats(frames, Some(swap_chain), start, end, refresh_ms))
+        .max_by_key(|stats| stats.displayed)
+        .map_or(empty, |stats| ScrollStats {
+            swap_chains: swap_chains.len(),
+            ..stats
+        })
+}
+
+fn swap_chain_stats(
+    frames: &[Frame],
+    swap_chain: Option<u64>,
+    start: u64,
+    end: u64,
+    refresh_ms: f64,
+) -> ScrollStats {
+    let in_scroll: Vec<&Frame> = frames
+        .iter()
+        .filter(|frame| {
+            Some(frame.swap_chain) == swap_chain && (start..=end).contains(&frame.presented_at)
+        })
         .collect();
     let dropped = in_scroll.iter().filter(|frame| frame.dropped).count();
     let mut intervals: Vec<f64> = in_scroll
@@ -57,6 +90,7 @@ pub fn scroll_stats(frames: &[Frame], start: u64, end: u64, refresh_ms: f64) -> 
     intervals.sort_by(f64::total_cmp);
     let threshold = missed_refresh_threshold(refresh_ms);
     ScrollStats {
+        swap_chains: 0,
         displayed: intervals.len(),
         dropped,
         missed: intervals
@@ -93,6 +127,7 @@ mod tests {
 
     fn frame(presented_at: u64, ms: f64) -> Frame {
         Frame {
+            swap_chain: 1,
             presented_at,
             dropped: false,
             ms_between_display_change: ms,
@@ -133,6 +168,29 @@ mod tests {
         let stats = scroll_stats(&frames, 10, 100, 7.);
         assert_eq!((stats.displayed, stats.dropped, stats.missed), (2, 1, 0));
         assert!(stats.p99_on_time(7.));
+    }
+
+    #[test]
+    fn swap_chains_are_counted_apart_and_the_one_that_displayed_the_most_is_reported() {
+        let on = |swap_chain, presented_at, ms| Frame {
+            swap_chain,
+            ..frame(presented_at, ms)
+        };
+        // Merged, the two chains would read as five displayed frames, one of them on time.
+        let frames = [
+            on(1, 10, 14.),
+            on(2, 11, 7.),
+            on(1, 20, 14.),
+            on(2, 21, 7.),
+            on(1, 30, 14.),
+            on(1, 40, 14.),
+        ];
+        let stats = scroll_stats(&frames, 0, 100, 7.);
+        assert_eq!(
+            (stats.swap_chains, stats.displayed, stats.missed),
+            (2, 3, 3)
+        );
+        assert_eq!(scroll_stats(&frames, 50, 100, 7.).displayed, 0);
     }
 
     #[test]

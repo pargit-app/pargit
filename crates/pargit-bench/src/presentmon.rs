@@ -17,7 +17,8 @@ pub fn parse_frames(csv: &str) -> Result<Vec<Frame>> {
                 format!("PresentMon's CSV has no {name} column; it needs --v1_metrics --qpc_time")
             })
     };
-    let (dropped, between, presented_at) = (
+    let (swap_chain, dropped, between, presented_at) = (
+        column("SwapChainAddress")?,
         column("Dropped")?,
         column("msBetweenDisplayChange")?,
         column("QPCTime")?,
@@ -34,7 +35,10 @@ pub fn parse_frames(csv: &str) -> Result<Vec<Frame>> {
                 .map(|field| field.trim())
                 .with_context(|| format!("line {} of PresentMon's CSV is short", number + 2))
         };
+        let address = field(swap_chain)?;
         let frame = Frame {
+            swap_chain: u64::from_str_radix(address.trim_start_matches("0x"), 16)
+                .with_context(|| format!("SwapChainAddress on line {}", number + 2))?,
             presented_at: field(presented_at)?
                 .parse()
                 .with_context(|| format!("QPCTime on line {}", number + 2))?,
@@ -72,6 +76,7 @@ Presenter.exe,10792,0x0000020979A6D5F8,D3D9,-1,0,1,0.54950290000000,16.471600000
         assert_eq!(
             frames[0],
             Frame {
+                swap_chain: 0x0000_0224_B280_A1C0,
                 presented_at: 2_076_674_276,
                 dropped: false,
                 ms_between_display_change: 16.6373,

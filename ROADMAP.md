@@ -82,6 +82,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)
+  - [x] First full run: Pargit ahead of Fork on startup, memory and scroll, but its p99 frame misses a refresh (ADR 0001, Results So Far)
+  - [ ] Time to the whole history
+  - [ ] Pargit's own frame timing, to find the frames that miss a refresh during the scroll
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user
 

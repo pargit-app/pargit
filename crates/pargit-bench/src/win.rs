@@ -30,7 +30,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
-    SetCursorPos, SetForegroundWindow, WindowFromPoint,
+    IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindow, WindowFromPoint,
 };
 use windows_sys::core::BOOL;
 
@@ -112,6 +112,22 @@ fn window_rect(window: Hwnd) -> RECT {
 pub struct Capture {
     pub width: usize,
     pub pixels: Vec<u32>,
+}
+
+/// Maximizes `window`, so that every app draws the same area (ADR 0001, decision 6), and returns its size.
+pub fn maximize(window: Hwnd, timeout: Duration) -> Result<(i32, i32)> {
+    // SAFETY: a plain call; a stale handle only makes it fail.
+    unsafe { ShowWindow(window.get(), SW_MAXIMIZE) };
+    let start = Instant::now();
+    // SAFETY: as above.
+    while unsafe { IsZoomed(window.get()) } == 0 {
+        if start.elapsed() > timeout {
+            bail!("the window did not maximize within {timeout:?}");
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    let rect = window_rect(window);
+    Ok((rect.right - rect.left, rect.bottom - rect.top))
 }
 
 pub fn capture(window: Hwnd) -> Option<Capture> {

@@ -154,26 +154,33 @@ mod windows_main {
         );
         let _ = writeln!(
             text,
-            "Median of {} warm launches; a wheel step of {} every refresh for {} s.\n",
+            "Median of {} warm launches, each at the app's own window size.\n\
+             Memory and the scroll are measured with the window maximized, with a wheel step of {} every refresh for {} s.\n",
             options.launches,
             options.wheel_delta,
             options.scroll.as_secs()
         );
         let _ = writeln!(
             text,
-            "| App | Window | First rows | Private bytes | Working set | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+            "| App | Window | First rows | Private bytes | Working set | Maximized | Refresh | Swap chains | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
         );
-        let _ = writeln!(text, "|---|---|---|---|---|---|---|---|---|---|---|---|");
+        let _ = writeln!(
+            text,
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+        );
         for (name, report) in reports {
             let scroll = &report.scroll;
             let _ = writeln!(
                 text,
-                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {:.2} ms | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
+                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
                 report.window_ms,
                 report.rows_ms,
                 report.private_bytes as f64 / 1e6,
                 report.working_set as f64 / 1e6,
+                report.size.0,
+                report.size.1,
                 report.refresh_ms,
+                scroll.swap_chains,
                 scroll.displayed,
                 scroll.missed,
                 scroll.missed_share() * 100.,

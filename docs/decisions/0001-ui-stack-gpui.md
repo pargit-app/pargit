@@ -62,6 +62,10 @@ Facts as of 2026-12-21:
    It tells when the first rows show by the window's pixels, the same way for both apps (decided by the user on 2026-12-27):
    it captures the window every 10 ms, and the rows count as shown once 3% of the commit list's area differs from its background color.
    Fork offers no hook for its own rows, and a pixel rule needs no change to either app.
+   Startup is measured at each app's own window size.
+   The bench then maximizes the window, and measures memory and the scroll maximized, so that both apps draw the same area (decided by the user on 2026-12-28).
+   Fork's WPF window presents to two D3D9 swap chains at once, each with its own display intervals,
+   so the bench scores each swap chain apart and reports the one that displayed the most frames, the more generous choice for Fork.
    On other platforms it builds to a stub, so that the workspace still builds and tests there.
    PresentMon reads ETW events, which needs administrator rights or the Performance Log Users group;
    the benchmark account joins the group, so that runs need no UAC prompt.
@@ -89,6 +93,22 @@ Facts as of 2026-12-21:
      Narrowing lanes down to 5 px on wide histories was mocked up and turned down for consistency.
    - Lines are straight, and every commit dot is filled.
    Capping and clipping the graph column, scrolling the graph column on its own, and shortening long lines to stubs as gitk does were the other options.
+
+## Results So Far
+
+The first full run against Fork, on 2026-12-28, used rust-lang/rust, Fork 2.25.0, and the 143 Hz display of the benchmark laptop.
+Both windows were maximized at 1936×1048 for memory and the scroll.
+
+| App | Window | First rows | Private bytes | Working set | Missed refreshes | p50 frame | p99 frame |
+|---|---|---|---|---|---|---|---|
+| Pargit | 229 ms | 532 ms | 222 MB | 166 MB | 2.4% | 6.94 ms | 13.89 ms |
+| Fork | 1628 ms | 2014 ms | 270 MB | 217 MB | 62.3% | 13.88 ms | 20.92 ms |
+
+In this run Pargit is ahead of Fork on every number, and it meets the bar's two comparisons with Fork.
+It misses the third: its p99 frame comes one refresh late, and Fork's comes two late.
+Fork shows a new frame on about every second refresh while it scrolls.
+An earlier run of Pargit missed 3.9% of refreshes, so a single run moves by a point or two.
+Time to the whole history is not measured yet.
 
 ## Consequences
 
