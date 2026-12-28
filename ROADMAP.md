@@ -35,10 +35,11 @@ Findings from the first CI runs, 2026-12-21:
   Opening that PR with `GITHUB_TOKEN` also needs "Allow GitHub Actions to create and approve pull requests" turned on in the repository's Actions settings (off as of 2026-12-27).
 - [x] Install dev tools locally: lefthook, typos, cargo-nextest, git-cliff, actionlint (`CONTRIBUTING.md`).
 - [x] Add the benchmark account to the Windows "Performance Log Users" group, so that PresentMon can run without elevation (ADR 0001, decision 6).
-- [ ] Answer the GPUI maintainers on zed-industries/gpui#1212, the fix for the missed refreshes; GPUI's rules let an agent open a PR but not hold its conversation.
   Run `whoami` in a normal PowerShell to get the account's name.
   Then, in an administrator PowerShell, run `Add-LocalGroupMember -SID S-1-5-32-559 -Member "<that name>"`, and sign out and back in.
   The SID names the group on any Windows language, and an elevated shell may run as a different account than the benchmark one.
+- [ ] Answer the GPUI maintainers on zed-industries/gpui#1212, the fix for the missed refreshes.
+  GPUI's [contributing guide](https://github.com/zed-industries/gpui/blob/main/CONTRIBUTING.md) lets an agent write the code, open the PR and push fixes until CI passes, but not hold the conversation with reviewers.
 
 ## Milestone 0: Foundations
 
@@ -91,7 +92,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] Pargit's own frame timing, behind the opt-in `frame-timing` feature
   - [ ] Find and fix the frames that miss a refresh during the scroll:
     GPUI blends opaque windows into the desktop on every frame, and its frames wait behind that work on the GPU (ADR 0001, Results So Far).
-    The fix is open upstream as zed-industries/gpui#1212, and took Pargit's scroll from about 5% of refreshes missed to about 1%.
+    The fix is open upstream as zed-industries/gpui#1212, posted with the user's approval of its text (2026-12-28).
+    In builds alternated in one session, it cut the refreshes Pargit's scroll missed about fivefold.
     Take it with the first GPUI rev bump after it merges.
 - [ ] Measure incremental build time after a UI edit, and the speed of a headless GPUI test
 - [ ] Write the results into ADR 0001 and present a go or no-go to the user

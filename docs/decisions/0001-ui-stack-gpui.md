@@ -169,7 +169,7 @@ A bare GPUI list of 358,438 plain text rows, with no Pargit code, scrolled maxim
 missed 1.6% to 2.9% of refreshes over three runs, in the range of Pargit's runs.
 This points to GPUI on Windows together with the driver's clock policy; a run with the clock held high has not been tried yet.
 
-A separate agent session then found the likely cause in GPUI and opened a fix upstream, zed-industries/gpui#1212 (2026-12-28).
+A separate agent session then found a likelier cause than the clock policy, in GPUI, and opened a fix upstream, zed-industries/gpui#1212 (2026-12-28).
 GPUI gives every window's swap chain premultiplied alpha,
 so the compositor (DWM) blends even an opaque window into the desktop on every frame.
 DWM's GPU work took 2.5 ms per frame (median) and 6.3 ms (p99), against 0.5 ms for GPUI's own frame.
