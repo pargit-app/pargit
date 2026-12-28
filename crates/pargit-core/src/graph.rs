@@ -359,7 +359,29 @@ pub struct LoadingHistory {
     /// Dropping it stops the thread at its next part.
     pub messages: UnboundedReceiver<HistoryMessage>,
     /// Lift it once the first rows are drawn, so that the rest loads on all reader threads.
+    /// The load lifts it itself [`LIFT_DEADLINE`] after its first part, in case no frame is drawn,
+    /// as when the window is minimized.
     pub reader_limit: ReaderLimit,
+}
+
+/// How long after its first part [`load_history`] lifts its reader limit if the view has not.
+/// The first rows are drawn about 300 ms after the first part on rust-lang/rust.
+pub const LIFT_DEADLINE: Duration = Duration::from_secs(1);
+
+/// Lifts a reader limit once `after` has passed since the first part.
+struct LiftDeadline {
+    reader_limit: ReaderLimit,
+    after: Duration,
+    first_part_at: Option<Instant>,
+}
+
+impl LiftDeadline {
+    fn part_delivered(&mut self) {
+        let first_part_at = *self.first_part_at.get_or_insert_with(Instant::now);
+        if first_part_at.elapsed() >= self.after {
+            self.reader_limit.lift();
+        }
+    }
 }
 
 /// Lays out the history of the repository that `path` is in on a thread of its own, with [`lay_out_history`].
@@ -367,11 +389,17 @@ pub fn load_history(path: PathBuf) -> std::io::Result<LoadingHistory> {
     let (sender, messages) = mpsc::unbounded();
     let reader_limit = ReaderLimit::one_reader();
     let walk_reader_limit = reader_limit.clone();
+    let mut deadline = LiftDeadline {
+        reader_limit: reader_limit.clone(),
+        after: LIFT_DEADLINE,
+        first_part_at: None,
+    };
     std::thread::Builder::new()
         .name("history".into())
         .spawn(move || {
             let result = Repository::discover(&path).and_then(|repo| {
                 lay_out_history(&repo, &walk_reader_limit, |part| {
+                    deadline.part_delivered();
                     match sender.unbounded_send(HistoryMessage::Part(part)) {
                         Ok(()) => ControlFlow::Continue(()),
                         Err(_) => ControlFlow::Break(()),
@@ -512,6 +540,23 @@ impl GraphBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_load_lifts_its_reader_limit_once_the_deadline_has_passed_since_its_first_part() {
+        let reader_limit = ReaderLimit::one_reader();
+        let mut deadline = LiftDeadline {
+            reader_limit: reader_limit.clone(),
+            after: Duration::from_secs(3600),
+            first_part_at: None,
+        };
+        deadline.part_delivered();
+        deadline.part_delivered();
+        assert!(!reader_limit.is_lifted());
+
+        deadline.after = Duration::ZERO;
+        deadline.part_delivered();
+        assert!(reader_limit.is_lifted());
+    }
 
     fn id(name: u32) -> CommitId {
         CommitId::from_hex(&format!("{name:040x}")).unwrap()

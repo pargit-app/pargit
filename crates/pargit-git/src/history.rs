@@ -68,24 +68,22 @@ const MAX_READERS: usize = 8;
 type ReadBatch = (Vec<Commit>, Option<anyhow::Error>);
 
 /// Whether a history walk may read commits on all of its reader threads, or on one.
-/// With many cores busy, the CPU lowers the clock of every core, the UI thread's too:
-/// on rust-lang/rust, 8 readers drew Pargit's first rows 313 ms after its window, and 1 reader 267 ms.
+/// Busy readers slow the UI's first frames, likely because the CPU lowers every core's clock when many are busy:
+/// on rust-lang/rust, 8 readers drew Pargit's first rows 315 ms after its window, and 1 reader 267 ms.
 /// So a view keeps the walk to one reader until it has drawn its first screen, then lifts the limit.
 /// Clones share the limit.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ReaderLimit(Arc<AtomicBool>);
 
 impl ReaderLimit {
     /// One reader, until [`Self::lift`] is called.
     pub fn one_reader() -> Self {
-        Self::default()
+        Self(Arc::new(AtomicBool::new(false)))
     }
 
     /// All readers from the start, for a walk that no view waits on.
     pub fn lifted() -> Self {
-        let limit = Self::default();
-        limit.lift();
-        limit
+        Self(Arc::new(AtomicBool::new(true)))
     }
 
     /// Lets the walk read on all of its readers from its next batch on.
@@ -222,6 +220,8 @@ fn walk_in_batches(
         let visited = (|| {
             // The order ends once the walk has ended.
             for reader in order_receiver {
+                #[cfg(test)]
+                tests::BATCH_READERS.with_borrow_mut(|readers| readers.push(reader));
                 // A reader's results end early only if it panicked, which the scope then raises.
                 let Ok((commits, error)) = results[reader].recv() else {
                     return Ok(ControlFlow::Continue(()));
@@ -311,6 +311,7 @@ fn tips(repo: &gix::Repository) -> Result<Vec<gix::ObjectId>> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::fmt::Write as _;
     use std::fs;
     use std::io::Write as _;
@@ -318,6 +319,11 @@ mod tests {
     use std::process::{Command, Stdio};
 
     use super::*;
+
+    thread_local! {
+        /// The reader of each batch, in walk order, as the thread that runs `visit` takes them back.
+        pub(super) static BATCH_READERS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    }
 
     /// 60 commits on three branches that merge back into `main` now and then, with dates out of step with the order they were made in,
     /// imported with `git fast-import` in one process.
@@ -463,6 +469,7 @@ mod tests {
         for lift_after in [None, Some(0), Some(10)] {
             let reader_limit = ReaderLimit::one_reader();
             let mut ids = Vec::new();
+            BATCH_READERS.with_borrow_mut(Vec::clear);
             walk_in_batches(&repo, 4, 1, 7, &reader_limit, |commit| {
                 if Some(ids.len()) == lift_after {
                     reader_limit.lift();
@@ -472,6 +479,17 @@ mod tests {
             })
             .unwrap();
             assert_eq!(ids, git_order, "lifted after {lift_after:?} commits");
+            // Batches of 1, 2 and 4 hold the first 7 commits, and every batch after holds 7.
+            let readers = BATCH_READERS.take();
+            assert_eq!(readers.len(), 3 + 53_usize.div_ceil(7));
+            match lift_after {
+                None => assert!(readers.iter().all(|&reader| reader == 0), "{readers:?}"),
+                // The walker runs ahead of `visit`, so batches it handed out before the lift went to the first reader.
+                Some(_) => {
+                    assert_eq!(readers[0], 0);
+                    assert!(readers.iter().any(|&reader| reader != 0), "{readers:?}");
+                }
+            }
         }
     }
 
