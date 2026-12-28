@@ -116,6 +116,15 @@ Fork shows a new frame on about every second refresh while it scrolls.
 The two runs scored the same way differ by about a point for Pargit (2.4% and 3.3% missed) and seven for Fork (62% and 69%).
 Time to the whole history is not measured yet.
 
+The frames Pargit shows late are not late on its CPU (measured on 2026-12-28).
+Its own frame timing puts the work from the vsync signal to the present at 1.5 ms (median) and 2.1 ms (p99), against a 6.94 ms refresh.
+PresentMon shows that the dropped presents kept the GPU busy about 5 ms (median), against 1.5 ms for the frames shown,
+so their rendering finished after the compositor took the frame, and the next present replaced them.
+Through the scroll the NVIDIA driver held the RTX 4070 between 240 and 810 MHz, since the load looked light, and a frame's GPU work grows as the clock falls.
+A bare GPUI list of plain text rows, with no Pargit code, misses refreshes the same way (1.6% to 2.9%),
+so the cause is GPUI on Windows together with the driver's clock policy.
+A separate investigation is building a reproduction and a fix for GPUI.
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.
