@@ -7,7 +7,7 @@ use std::mem::{size_of, zeroed};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result, bail};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{
     DWM_TIMING_INFO, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetCompositionTimingInfo,
@@ -25,7 +25,9 @@ use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerf
 use windows_sys::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
-use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows_sys::Win32::System::Threading::{
+    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -34,10 +36,12 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    IsWindowVisible, IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindowAsync,
-    WindowFromPoint,
+    IsWindowVisible, IsZoomed, MONITORINFOF_PRIMARY, SW_MAXIMIZE, SetCursorPos,
+    SetForegroundWindow, ShowWindowAsync, WindowFromPoint,
 };
 use windows_sys::core::BOOL;
+
+use crate::stats::{next_step, rates_match};
 
 /// `PW_RENDERFULLCONTENT`: capture what DirectComposition draws, as GPUI and WPF windows do.
 const RENDER_FULL_CONTENT: PRINT_WINDOW_FLAGS = 2;
@@ -209,6 +213,9 @@ pub fn focus_and_point(window: Hwnd, x: f64, y: f64) -> Result<()> {
         SetCursorPos(pointer.x, pointer.y);
         GetAncestor(WindowFromPoint(pointer), GA_ROOT)
     };
+    if under_pointer.is_null() {
+        bail!("no window is under the pointer where the scroll points");
+    }
     if under_pointer != window.get() {
         let mut title = [0u16; 256];
         let mut owner = 0;
@@ -218,7 +225,8 @@ pub fn focus_and_point(window: Hwnd, x: f64, y: f64) -> Result<()> {
             GetWindowTextW(under_pointer, title.as_mut_ptr(), title.len() as i32)
         };
         bail!(
-            "a window of process {owner}, titled {:?}, covers the app where the scroll points, so the wheel would go there",
+            "a window of {} (process {owner}), titled {:?}, covers the app where the scroll points, so the wheel would go there",
+            image_name(owner).unwrap_or_else(|| "an unknown program".to_owned()),
             String::from_utf16_lossy(&title[..length.max(0) as usize])
         );
     }
@@ -247,29 +255,35 @@ pub fn scroll(delta: i32, duration: Duration) -> Result<(u64, u64)> {
             },
         },
     };
-    let timing = compositor_timing()?;
-    let period = timing.qpcRefreshPeriod;
     let end = performance_counter()
         + (duration.as_secs_f64() * performance_counter_frequency() as f64) as u64;
-    // The first step after now, half a period past a vertical blank.
-    let mut step = timing.qpcVBlank + period / 2;
-    while step < performance_counter() {
-        step += period;
-    }
     // SAFETY: raises the timer resolution for the scroll and restores it below.
     unsafe { timeBeginPeriod(1) };
-    let first = step;
-    let mut last = step;
-    while step < end {
+    let mut steps = None;
+    let result = loop {
+        // Read the clock before every step, so that the steps follow it however long the scroll.
+        let timing = match compositor_timing() {
+            Ok(timing) => timing,
+            Err(error) => break Err(error),
+        };
+        let step = next_step(
+            timing.qpcVBlank,
+            timing.qpcRefreshPeriod,
+            performance_counter(),
+        );
+        if step >= end {
+            break Ok(());
+        }
         wait_until(step);
         // SAFETY: `input` is a valid mouse input that outlives the call.
         unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) };
-        last = step;
-        step += period;
-    }
+        let sent = performance_counter();
+        steps = Some((steps.map_or(sent, |(first, _)| first), sent));
+    };
     // SAFETY: pairs with `timeBeginPeriod` above.
     unsafe { timeEndPeriod(1) };
-    Ok((first, last))
+    result?;
+    steps.context("the scroll was too short for a single step")
 }
 
 /// Sleeps until about two milliseconds before the performance counter reaches `deadline`, then spins,
@@ -304,7 +318,7 @@ pub fn performance_counter_frequency() -> u64 {
 
 /// The refresh interval in milliseconds of the display that shows most of `window`, as the desktop compositor counts it.
 /// The display settings give the rate in whole hertz, so 143.98 Hz reads as 143,
-/// and only the compositor, which runs at the primary display's rate, gives the exact interval.
+/// and only the compositor gives the exact interval.
 pub fn refresh_interval_ms(window: Hwnd) -> Result<f64> {
     // SAFETY: MONITORINFOEXW is plain data; `cbSize` tells the call which version it is.
     let mut monitor: MONITORINFOEXW = unsafe { zeroed() };
@@ -325,12 +339,17 @@ pub fn refresh_interval_ms(window: Hwnd) -> Result<f64> {
     if !read || mode.dmDisplayFrequency <= 1 {
         bail!("could not read the display's refresh rate");
     }
+    // The scroll's steps follow the compositor's vertical blanks, which are the primary display's.
+    if monitor.monitorInfo.dwFlags & MONITORINFOF_PRIMARY == 0 {
+        bail!(
+            "the app's window is not on the primary display; move it there and run the bench again"
+        );
+    }
     let compositor = compositor_refresh_interval_ms()?;
     let display_hertz = f64::from(mode.dmDisplayFrequency);
-    // The whole hertz of the display settings may be rounded down by up to one.
-    if !(0. ..1.).contains(&(1000. / compositor - display_hertz)) {
+    if !rates_match(1000. / compositor, display_hertz) {
         bail!(
-            "the app's display runs at {display_hertz} Hz, but the compositor at {:.2} Hz; run the bench on the primary display",
+            "the primary display runs at {display_hertz} Hz, but the compositor at {:.2} Hz",
             1000. / compositor
         );
     }
@@ -354,6 +373,22 @@ fn compositor_timing() -> Result<DWM_TIMING_INFO> {
         bail!("could not read the compositor's refresh timing");
     }
     Ok(timing)
+}
+
+/// The path of the program that process `pid` runs.
+fn image_name(pid: u32) -> Option<String> {
+    // SAFETY: the handle is checked and closed below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let mut path = [0u16; 1024];
+    let mut length = path.len() as u32;
+    // SAFETY: `path` and `length` outlive the call, and `length` gives the buffer's size.
+    let read = unsafe { QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut length) };
+    // SAFETY: `process` is a handle opened above.
+    unsafe { CloseHandle(process) };
+    (read != 0).then(|| String::from_utf16_lossy(&path[..length as usize]))
 }
 
 /// Memory of process `pid`: private bytes, and the working set.

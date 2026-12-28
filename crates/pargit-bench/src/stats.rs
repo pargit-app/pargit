@@ -39,6 +39,22 @@ impl ScrollStats {
     }
 }
 
+/// Whether the compositor's exact rate is the display's, which the display settings give in whole hertz:
+/// rounded down by up to one, and measured by the compositor a hair either side of a whole rate.
+pub fn rates_match(compositor_hertz: f64, display_hertz: f64) -> bool {
+    (-0.05..1.).contains(&(compositor_hertz - display_hertz))
+}
+
+/// The first point after `now` that lies half a refresh `period` past a vertical blank at `vertical_blank`,
+/// all in performance-counter ticks.
+pub fn next_step(vertical_blank: u64, period: u64, now: u64) -> u64 {
+    let first = vertical_blank + period / 2;
+    if now < first {
+        return first;
+    }
+    first + ((now - first) / period + 1) * period
+}
+
 pub fn missed_refresh_threshold(refresh_ms: f64) -> f64 {
     refresh_ms * 1.5
 }
@@ -185,6 +201,25 @@ mod tests {
             .collect();
         assert_eq!(counts, [(3, 3), (1, 0)]);
         assert!(scroll_stats(&frames, 50, 100, 7.).is_empty());
+    }
+
+    #[test]
+    fn a_rate_rounded_down_to_whole_hertz_matches_and_another_display_does_not() {
+        assert!(rates_match(143.98, 143.));
+        assert!(rates_match(59.94, 59.));
+        assert!(rates_match(59.9999, 60.));
+        assert!(rates_match(60.0001, 60.));
+        assert!(!rates_match(144., 60.));
+        assert!(!rates_match(59.94, 60.));
+    }
+
+    #[test]
+    fn steps_fall_half_a_period_past_a_vertical_blank_and_always_after_now() {
+        assert_eq!(next_step(1000, 100, 900), 1050);
+        assert_eq!(next_step(1000, 100, 1050), 1150);
+        assert_eq!(next_step(1000, 100, 1149), 1150);
+        // A late wake skips the steps it missed instead of sending them at once.
+        assert_eq!(next_step(1000, 100, 1420), 1450);
     }
 
     #[test]
