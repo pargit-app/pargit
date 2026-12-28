@@ -90,6 +90,8 @@ Facts as of 2026-12-21:
    in date order: newest first, but never a parent above its children (`git log --date-order`).
    Fork offers topological order only as an option (`docs/parity/fork.md`).
    Rows stream in while gix walks the history, so the first screen does not wait for the whole walk.
+   One thread walks the commit ids in date order, and up to 8 threads read the commits it finds, in batches of 256.
+   On rust-lang/rust, reading the commits on the walk's own thread took 5.2 s, and the walk alone 1.1 s.
    Streaming in date order needs the generation numbers in git's commit-graph file,
    so when a repository has none, Pargit first writes one with `git commit-graph write --reachable` (ADR 0002 routes writes through the git CLI).
    It is the file `git gc` writes, and git and Fork read it too, so the benchmark clone gets it before either app is measured.
@@ -134,9 +136,19 @@ Pargit loads the whole history about 1.2 s before Fork, a far smaller lead than 
 Fork shows its first rows only once it has nearly finished: it settles 0.1 s to 1 s after them.
 Pargit streams its rows and keeps walking for about 3 s after the first screen.
 Both apps opened more than twice as slowly in this run as in the run above, on the same repository.
-Fork's build did not change, so the cause is likely the machine's state at the time,
-and the run above stays the reference for the window and the first rows.
+Fork's build did not change, so the cause is likely the machine's state at the time:
+another agent session was building and measuring GPUI on the same machine that day.
+The run above stays the reference for the window and the first rows.
 This run's scroll matched the run above: 2.3% of refreshes missed for Pargit and 64% for Fork.
+
+Reading the commits on several threads (#35) brought Pargit's whole history from 3.65 s to 1.46 s,
+in builds before and after that alternated on an otherwise idle machine, 10 warm launches each.
+The first rows came about 40 ms later, 315 ms after the window against 273 ms, in every launch;
+the walk gives its first commits at the same time in both builds,
+so the reader threads likely slow the UI's first frames.
+The user chose to merge it and look into the 40 ms next (2026-12-28).
+The rest of the whole history is the date-order walk in gix, about 1.1 s on its own, and the lane layout, about 0.3 s.
+gix also takes about 500 ms to start that walk before it gives the first commit.
 
 Pargit's missed refreshes do not come from its CPU work (measured on 2026-12-28, on the 143.98 Hz display, whose refresh is 6.94 ms).
 Its own frame timing puts the work from the vsync signal to the start of the present call at 1.5 ms (median) and 2.1 ms (p99),

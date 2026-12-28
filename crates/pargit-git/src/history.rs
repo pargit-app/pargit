@@ -1,7 +1,10 @@
-//! The commit history walk behind the commit graph.
+﻿//! The commit history walk behind the commit graph.
 
 use std::fmt;
+use std::num::NonZero;
 use std::ops::ControlFlow;
+use std::sync::mpsc;
+use std::thread;
 
 use anyhow::{Context as _, Result};
 use gix::revision::walk::Sorting;
@@ -51,43 +54,172 @@ pub struct Commit {
     pub author_time: Option<i64>,
 }
 
+/// Commits in the first batch a reader reads.
+/// Batches double from here, so that the first screen of rows waits for few reads.
+const FIRST_BATCH_COMMITS: usize = 32;
+const MAX_BATCH_COMMITS: usize = 256;
+/// Reader threads at most.
+/// On rust-lang/rust, reading the commits on one thread took 5.2 s, against 1.1 s for the walk alone.
+/// With 8 readers the whole walk took 1.24 s, and 12 readers were no faster, since the walk itself is then the limit.
+const MAX_READERS: usize = 8;
+
+/// A batch of commits a reader has read, and the error that ended it early, if one did.
+type ReadBatch = (Vec<Commit>, Option<anyhow::Error>);
+
 /// Calls `visit` with each commit reachable from any `HEAD`, ref or stash, in date order,
 /// until the history ends or `visit` breaks.
 pub(crate) fn walk(
-    repo: &gix::Repository,
+    repo: &gix::ThreadSafeRepository,
+    visit: impl FnMut(Commit) -> ControlFlow<()>,
+) -> Result<()> {
+    // The walker and the thread that calls `visit` are busy too, and the UI needs a core.
+    let readers = thread::available_parallelism()
+        .map_or(1, NonZero::get)
+        .saturating_sub(2);
+    walk_in_batches(
+        repo,
+        readers.clamp(1, MAX_READERS),
+        FIRST_BATCH_COMMITS,
+        MAX_BATCH_COMMITS,
+        visit,
+    )
+}
+
+/// One thread walks the commit ids in date order, which a commit-graph file answers without reading commits,
+/// and hands them out in batches to `readers` threads, which read the commits.
+/// Batch `n` goes to reader `n % readers`, so this thread takes the results back in order from each reader in turn.
+/// The first batch has `first_batch_commits`, and each one after has twice as many, up to `max_batch_commits`.
+fn walk_in_batches(
+    repo: &gix::ThreadSafeRepository,
+    readers: usize,
+    first_batch_commits: usize,
+    max_batch_commits: usize,
     mut visit: impl FnMut(Commit) -> ControlFlow<()>,
 ) -> Result<()> {
-    // No object cache, although gix suggests one for looking up each commit after yielding it:
-    // a 4 MiB cache made the walk of rust-lang/rust 55% slower (3.82 s against 2.46 s).
-    let walk = repo
-        .rev_walk(tips(repo)?)
-        .sorting(Sorting::DateOrder)
-        .all()
-        .context("starting the history walk")?;
-    for info in walk {
-        let info = info.context("walking the history")?;
-        let parents = info.parent_ids().map(|id| CommitId(id.detach())).collect();
-        let commit = info
-            .object()
-            .with_context(|| format!("reading commit {}", info.id))?;
-        let author = commit
-            .author()
-            .with_context(|| format!("reading the author of {}", info.id))?;
-        let message = commit
-            .message()
-            .with_context(|| format!("reading the message of {}", info.id))?;
-        let commit = Commit {
-            id: CommitId(info.id),
-            parents,
-            subject: message.summary().to_string(),
-            author_name: author.name.to_string(),
-            author_time: author.time().ok().map(|time| time.seconds),
-        };
-        if visit(commit).is_break() {
-            break;
+    let walker_repo = repo.to_thread_local();
+    let tips = tips(&walker_repo)?;
+    thread::scope(|scope| {
+        let mut jobs = Vec::with_capacity(readers);
+        let mut results = Vec::with_capacity(readers);
+        for _ in 0..readers {
+            // A reader holds at most two batches in each direction,
+            // so that neither a fast walk nor a slow `visit` piles up the history in a queue.
+            // The reader that this thread waits on always has room for its result, so the queues cannot deadlock.
+            let (job_sender, job_receiver) =
+                mpsc::sync_channel::<Vec<(gix::ObjectId, Vec<CommitId>)>>(2);
+            let (result_sender, result_receiver) = mpsc::sync_channel::<ReadBatch>(2);
+            jobs.push(job_sender);
+            results.push(result_receiver);
+            scope.spawn(move || {
+                // No object cache, although gix suggests one for looking up each commit after the walk yields it:
+                // a 4 MiB cache made the walk of rust-lang/rust 55% slower (3.82 s against 2.46 s),
+                // measured when one thread both walked and read.
+                let repo = repo.to_thread_local();
+                for ids in job_receiver {
+                    let mut commits = Vec::with_capacity(ids.len());
+                    let mut error = None;
+                    for (id, parents) in ids {
+                        match read(&repo, id, parents) {
+                            Ok(commit) => commits.push(commit),
+                            Err(read_error) => {
+                                error = Some(read_error);
+                                break;
+                            }
+                        }
+                    }
+                    let failed = error.is_some();
+                    // The receiver is gone once `visit` breaks or a read fails.
+                    if result_sender.send((commits, error)).is_err() || failed {
+                        break;
+                    }
+                }
+            });
         }
-    }
-    Ok(())
+        let walker = scope.spawn(move || -> Result<()> {
+            let walk = walker_repo
+                .rev_walk(tips)
+                .sorting(Sorting::DateOrder)
+                .all()
+                .context("starting the history walk")?;
+            let mut commits_per_batch = first_batch_commits;
+            let mut pending = Vec::with_capacity(commits_per_batch);
+            let mut sent = 0;
+            for info in walk {
+                let info = match info.context("walking the history") {
+                    Ok(info) => info,
+                    Err(error) => {
+                        // The commits found before the failure are still read and visited.
+                        if !pending.is_empty() {
+                            let _ = jobs[sent % readers].send(pending);
+                        }
+                        return Err(error);
+                    }
+                };
+                let parents = info.parent_ids().map(|id| CommitId(id.detach())).collect();
+                pending.push((info.id, parents));
+                if pending.len() == commits_per_batch {
+                    commits_per_batch = (commits_per_batch * 2).min(max_batch_commits);
+                    let ids =
+                        std::mem::replace(&mut pending, Vec::with_capacity(commits_per_batch));
+                    // The reader is gone once `visit` breaks or a read fails.
+                    if jobs[sent % readers].send(ids).is_err() {
+                        return Ok(());
+                    }
+                    sent += 1;
+                }
+            }
+            if !pending.is_empty() {
+                let _ = jobs[sent % readers].send(pending);
+            }
+            Ok(())
+        });
+        let visited = (|| {
+            for reader in (0..readers).cycle() {
+                // A reader's results end once the walk has ended and it has read its last batch.
+                let Ok((commits, error)) = results[reader].recv() else {
+                    return Ok(ControlFlow::Continue(()));
+                };
+                for commit in commits {
+                    if visit(commit).is_break() {
+                        return Ok(ControlFlow::Break(()));
+                    }
+                }
+                if let Some(error) = error {
+                    return Err(error);
+                }
+            }
+            Ok(ControlFlow::Continue(()))
+        })();
+        // The readers stop at their next batch, and then the walker at its next one.
+        drop(results);
+        let walked = walker
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        match visited? {
+            // An error the walker met after `visit` stopped it is not the caller's.
+            ControlFlow::Break(()) => Ok(()),
+            ControlFlow::Continue(()) => walked,
+        }
+    })
+}
+
+fn read(repo: &gix::Repository, id: gix::ObjectId, parents: Vec<CommitId>) -> Result<Commit> {
+    let commit = repo
+        .find_commit(id)
+        .with_context(|| format!("reading commit {id}"))?;
+    let author = commit
+        .author()
+        .with_context(|| format!("reading the author of {id}"))?;
+    let message = commit
+        .message()
+        .with_context(|| format!("reading the message of {id}"))?;
+    Ok(Commit {
+        id: CommitId(id),
+        parents,
+        subject: message.summary().to_string(),
+        author_name: author.name.to_string(),
+        author_time: author.time().ok().map(|time| time.seconds),
+    })
 }
 
 /// The commits that `git log --all` starts from, plus every stash, not only the latest.
@@ -128,4 +260,181 @@ fn tips(repo: &gix::Repository) -> Result<Vec<gix::ObjectId>> {
         }
     }
     Ok(tips)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::Write as _;
+    use std::fs;
+    use std::io::Write as _;
+    use std::path::Path;
+    use std::process::{Command, Stdio};
+
+    use super::*;
+
+    /// 60 commits on three branches that merge back into `main` now and then, with dates out of step with the order they were made in,
+    /// imported with `git fast-import` in one process.
+    fn repository() -> tempfile::TempDir {
+        let dir = tempfile::TempDir::new().unwrap();
+        let git = |args: &[&str]| {
+            Command::new("git")
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+        };
+        git(&["init", "-q", "-b", "main"]);
+        let mut stream = String::new();
+        let mut tip_of = [None::<usize>; 3];
+        for mark in 1..=60_usize {
+            let branch = mark % 3;
+            let name = ["main", "one", "two"][branch];
+            // Dates go back and forth, so that date order differs from the order of the marks.
+            let time = 1_700_000_000 + (mark * 37 % 61) * 100;
+            let _ = writeln!(stream, "commit refs/heads/{name}\nmark :{mark}");
+            let _ = writeln!(stream, "author Ada <ada@example.com> {time} +0000");
+            let _ = writeln!(stream, "committer Ada <ada@example.com> {time} +0000");
+            let message = format!("commit {mark}");
+            let _ = writeln!(stream, "data {}\n{message}", message.len());
+            match tip_of[branch] {
+                Some(parent) => {
+                    let _ = writeln!(stream, "from :{parent}");
+                }
+                None if mark > 1 => {
+                    let _ = writeln!(stream, "from :1");
+                }
+                None => {}
+            }
+            if branch == 0 && mark % 9 == 0 {
+                for other in tip_of[1..].iter().flatten() {
+                    let _ = writeln!(stream, "merge :{other}");
+                }
+            }
+            tip_of[branch] = Some(mark);
+            stream.push('\n');
+        }
+        let mut import = Command::new("git")
+            // Every object in its own file, as fast-import leaves imports under this many objects anyway,
+            // so that a test can delete one.
+            .args([
+                "-c",
+                "fastimport.unpackLimit=1000",
+                "fast-import",
+                "--quiet",
+            ])
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        import
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(stream.as_bytes())
+            .unwrap();
+        assert!(import.wait().unwrap().success());
+        assert!(
+            git(&["commit-graph", "write", "--reachable"])
+                .status
+                .success()
+        );
+        dir
+    }
+
+    /// The order `git rev-list --date-order --all` gives.
+    fn git_date_order(dir: &Path) -> Vec<String> {
+        let output = Command::new("git")
+            .args(["rev-list", "--date-order", "--all"])
+            .current_dir(dir)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Deletes a file that git made read-only, which Windows refuses to delete as it is.
+    fn remove(path: &Path) {
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(path, permissions).unwrap();
+        fs::remove_file(path).unwrap();
+    }
+
+    fn remove_object(dir: &Path, id: &str) {
+        remove(&dir.join(".git/objects").join(&id[..2]).join(&id[2..]));
+    }
+
+    /// The ids that the walk gives `visit`, and the error it ends with, if any.
+    fn walk_ids(
+        repo: &gix::ThreadSafeRepository,
+        readers: usize,
+        first_batch_commits: usize,
+        max_batch_commits: usize,
+    ) -> (Vec<String>, Result<()>) {
+        let mut ids = Vec::new();
+        let walked = walk_in_batches(
+            repo,
+            readers,
+            first_batch_commits,
+            max_batch_commits,
+            |commit| {
+                ids.push(commit.id.to_string());
+                ControlFlow::Continue(())
+            },
+        );
+        (ids, walked)
+    }
+
+    #[test]
+    fn batches_come_back_in_walk_order() {
+        let dir = repository();
+        let repo = gix::open(dir.path()).unwrap().into_sync();
+        let git_order = git_date_order(dir.path());
+        assert_eq!(git_order.len(), 60);
+        // One batch; batches of 1, 2, 4 and then 7, which leave a short last batch over 4 readers; and batches of 1.
+        for (readers, first, max) in [(1, 64, 64), (4, 1, 7), (8, 1, 1)] {
+            let (ids, walked) = walk_ids(&repo, readers, first, max);
+            walked.unwrap();
+            assert_eq!(
+                ids, git_order,
+                "{readers} readers, batches of {first} to {max}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_break_in_the_middle_of_a_batch_stops_the_walk() {
+        let dir = repository();
+        let repo = gix::open(dir.path()).unwrap().into_sync();
+        let mut visited = 0;
+        walk_in_batches(&repo, 3, 4, 4, |_| {
+            visited += 1;
+            if visited == 10 {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .unwrap();
+        assert_eq!(visited, 10);
+    }
+
+    #[test]
+    fn a_commit_a_reader_cannot_read_ends_the_walk_after_the_commits_before_it() {
+        let dir = repository();
+        let git_order = git_date_order(dir.path());
+        remove_object(dir.path(), &git_order[30]);
+        let repo = gix::open(dir.path()).unwrap().into_sync();
+        for (readers, first, max) in [(1, 64, 64), (4, 1, 7)] {
+            let (ids, walked) = walk_ids(&repo, readers, first, max);
+            let error = format!("{:#}", walked.unwrap_err());
+            assert!(error.contains(&git_order[30]), "{error}");
+            assert_eq!(ids, git_order[..30]);
+        }
+    }
 }

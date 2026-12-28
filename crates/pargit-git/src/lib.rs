@@ -91,9 +91,12 @@ impl Repository {
     /// in date order: newest first, but never a parent before all of its children (`git log --date-order`).
     /// The walk stops early when `visit` returns [`ControlFlow::Break`].
     ///
-    /// With a commit-graph (see [`Self::ensure_commit_graph`]), commits arrive as the walk finds them,
-    /// so run this on a background thread and pass them on from `visit`.
+    /// With a commit-graph (see [`Self::ensure_commit_graph`]), commits arrive while the walk goes on,
+    /// in batches of up to 256 as reader threads read them, so run this on a background thread and pass them on from `visit`.
+    /// The walk and the reads take up to 9 threads of their own, for as long as this call runs;
+    /// `visit` runs on the calling thread.
+    /// When the walk fails, `visit` still gets every commit found before the failure.
     pub fn walk_history(&self, visit: impl FnMut(Commit) -> ControlFlow<()>) -> Result<()> {
-        history::walk(&self.inner.to_thread_local(), visit)
+        history::walk(&self.inner, visit)
     }
 }
