@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleBitmap, CreateCompatibleDC, DEVMODEW,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetDC,
@@ -30,7 +31,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GA_ROOT, GetAncestor, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
-    IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindow, WindowFromPoint,
+    IsZoomed, SW_MAXIMIZE, SetCursorPos, SetForegroundWindow, ShowWindowAsync, WindowFromPoint,
 };
 use windows_sys::core::BOOL;
 
@@ -114,10 +115,12 @@ pub struct Capture {
     pub pixels: Vec<u32>,
 }
 
-/// Maximizes `window`, so that every app draws the same area (ADR 0001, decision 6), and returns its size.
+/// Maximizes `window`, so that every app draws the same area (ADR 0001, decision 6),
+/// and returns the size it shows, without the invisible resize borders.
 pub fn maximize(window: Hwnd, timeout: Duration) -> Result<(i32, i32)> {
+    // The plain call waits for the app's UI thread, which may be busy or hung.
     // SAFETY: a plain call; a stale handle only makes it fail.
-    unsafe { ShowWindow(window.get(), SW_MAXIMIZE) };
+    unsafe { ShowWindowAsync(window.get(), SW_MAXIMIZE) };
     let start = Instant::now();
     // SAFETY: as above.
     while unsafe { IsZoomed(window.get()) } == 0 {
@@ -126,7 +129,20 @@ pub fn maximize(window: Hwnd, timeout: Duration) -> Result<(i32, i32)> {
         }
         thread::sleep(Duration::from_millis(5));
     }
-    let rect = window_rect(window);
+    // SAFETY: RECT is plain data, and the call fills it.
+    let mut rect: RECT = unsafe { zeroed() };
+    // SAFETY: `rect` outlives the call, and the size given is its own.
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            window.get(),
+            DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+            (&mut rect as *mut RECT).cast(),
+            size_of::<RECT>() as u32,
+        )
+    };
+    if read != 0 {
+        bail!("could not read the window's visible size");
+    }
     Ok((rect.right - rect.left, rect.bottom - rect.top))
 }
 

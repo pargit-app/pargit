@@ -38,7 +38,7 @@ mod windows_main {
 
     use crate::rows::Region;
     use crate::run::{App, Options, Report, measure};
-    use crate::stats::missed_refresh_threshold;
+    use crate::stats::{ScrollStats, missed_refresh_threshold};
     use crate::win;
 
     const USAGE: &str = "usage: pargit-bench --repo <path> --pargit <exe> --fork <exe> --presentmon <exe> \
@@ -79,6 +79,11 @@ mod windows_main {
                 "--out" => options.out = PathBuf::from(given),
                 other => bail!("unknown option {other}\n{USAGE}"),
             }
+        }
+        if options.settle < Duration::from_secs(1) {
+            bail!(
+                "--settle-seconds must be at least 1, so that the app lays out at its maximized size first"
+            );
         }
         if options.launches == 0 {
             bail!("--launches must be at least 1, since the first launch is discarded");
@@ -145,6 +150,23 @@ mod windows_main {
         std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))
     }
 
+    fn scroll_cells(scroll: &ScrollStats, refresh_ms: f64) -> String {
+        format!(
+            "{} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {}",
+            scroll.displayed,
+            scroll.missed,
+            scroll.missed_share() * 100.,
+            scroll.dropped,
+            scroll.p50_ms,
+            scroll.p99_ms,
+            if scroll.p99_on_time(refresh_ms) {
+                "yes"
+            } else {
+                "no"
+            },
+        )
+    }
+
     fn summary(reports: &[(&str, Report)], options: &Options) -> String {
         let mut text = String::new();
         let _ = writeln!(
@@ -162,17 +184,16 @@ mod windows_main {
         );
         let _ = writeln!(
             text,
-            "| App | Window | First rows | Private bytes | Working set | Maximized | Refresh | Swap chains | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+            "| App | Window | First rows | Private bytes | Working set | Maximized | Refresh | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
         );
         let _ = writeln!(
             text,
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         );
         for (name, report) in reports {
-            let scroll = &report.scroll;
             let _ = writeln!(
                 text,
-                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} | {} | {} ({:.1}%) | {} | {:.2} ms | {:.2} ms | {} |",
+                "| {name} | {:.0} ms | {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} |",
                 report.window_ms,
                 report.rows_ms,
                 report.private_bytes as f64 / 1e6,
@@ -180,19 +201,28 @@ mod windows_main {
                 report.size.0,
                 report.size.1,
                 report.refresh_ms,
-                scroll.swap_chains,
-                scroll.displayed,
-                scroll.missed,
-                scroll.missed_share() * 100.,
-                scroll.dropped,
-                scroll.p50_ms,
-                scroll.p99_ms,
-                if scroll.p99_on_time(report.refresh_ms) {
-                    "yes"
-                } else {
-                    "no"
-                },
+                scroll_cells(&report.scroll[0], report.refresh_ms),
             );
+        }
+        let _ = writeln!(
+            text,
+            "\nThe scroll columns above come from each app's swap chain 1, the one that displayed the most frames.\n\
+             Every swap chain that presented during the scroll:\n"
+        );
+        let _ = writeln!(
+            text,
+            "| App | Swap chain | Frames | Missed | Dropped | p50 | p99 | p99 on time |"
+        );
+        let _ = writeln!(text, "|---|---|---|---|---|---|---|---|");
+        for (name, report) in reports {
+            for (number, chain) in report.scroll.iter().enumerate() {
+                let _ = writeln!(
+                    text,
+                    "| {name} | {} | {} |",
+                    number + 1,
+                    scroll_cells(chain, report.refresh_ms)
+                );
+            }
         }
         text
     }
