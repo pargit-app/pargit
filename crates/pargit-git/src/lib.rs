@@ -94,6 +94,6 @@ impl Repository {
     /// With a commit-graph (see [`Self::ensure_commit_graph`]), commits arrive as the walk finds them,
     /// so run this on a background thread and pass them on from `visit`.
     pub fn walk_history(&self, visit: impl FnMut(Commit) -> ControlFlow<()>) -> Result<()> {
-        history::walk(&self.inner.to_thread_local(), visit)
+        history::walk(&self.inner, visit)
     }
 }
