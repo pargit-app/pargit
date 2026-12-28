@@ -104,6 +104,22 @@ It writes a summary to the terminal and to `bench-results/summary.md`,
 with each app's PresentMon trace and a capture of the moment its rows counted as shown.
 Look at the captures: they should show commit rows, not a dialog or an empty list.
 
+To see where Pargit's own frames go, build it with the `frame-timing` feature,
+and name a CSV file in `PARGIT_FRAME_TIMES`, which the bench passes on to the app:
+
+```powershell
+cargo build --release -p pargit --features frame-timing
+Copy-Item target\release\pargit.exe $env:TEMP\pargit-frame-timing.exe
+$env:PARGIT_FRAME_TIMES = "$env:TEMP\frames.csv"
+target\release\pargit-bench --only pargit --pargit $env:TEMP\pargit-frame-timing.exe --repo <repository> --presentmon <PresentMon-2.6.1-x64.exe>
+```
+
+Each row is one frame, in milliseconds since the app started recording:
+when GPUI's vsync signal fired, when the window first changed, how long layout, prepaint and paint took,
+and when the present started and ended.
+Copy the binary out of `target`, since the next plain build overwrites it,
+and keep the PresentMon numbers of this build apart from the comparison with Fork.
+
 ## Speed Budgets
 
 | Stage | Budget | Runs |
