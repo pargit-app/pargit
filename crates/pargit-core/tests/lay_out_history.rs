@@ -6,6 +6,7 @@ use std::io::Write as _;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 use pargit_core::graph::{
     CommitGraph, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history, load_history,
@@ -14,14 +15,51 @@ use pargit_git::{ReaderLimit, Repository};
 
 const COMMITS: usize = 250;
 
+/// Git in `dir`, without the variables that point git at a repository (`git rev-parse --local-env-vars`).
+/// Git sets `GIT_DIR` for the hooks it runs,
+/// so under the pre-push hook these commands would otherwise run on Pargit's own repository.
+/// It reads no system or global configuration either.
 fn git(dir: &Path) -> Command {
+    static REPOSITORY_VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
+    let variables = REPOSITORY_VARIABLES.get_or_init(|| {
+        let output = Command::new("git")
+            .args(["rev-parse", "--local-env-vars"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "git rev-parse --local-env-vars failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    });
     let mut command = Command::new("git");
-    command.current_dir(dir).env("GIT_CONFIG_NOSYSTEM", "1");
+    command.current_dir(dir);
+    for variable in variables {
+        command.env_remove(variable);
+    }
+    command.env("GIT_CONFIG_NOSYSTEM", "1");
     command.env(
         "GIT_CONFIG_GLOBAL",
         if cfg!(windows) { "NUL" } else { "/dev/null" },
     );
     command
+}
+
+/// Under the pre-push hook, `GIT_DIR` names Pargit's own repository.
+#[test]
+fn git_drops_the_repository_that_a_hook_names() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let command = git(dir.path());
+    assert!(
+        command
+            .get_envs()
+            .any(|(name, value)| name == "GIT_DIR" && value.is_none())
+    );
 }
 
 /// A main line of `COMMITS` commits, one a second, with a side branch merged in near the top.
