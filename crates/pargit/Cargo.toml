@@ -11,5 +11,9 @@ publish.workspace = true
 [dependencies]
 pargit-ui.workspace = true
 
+[features]
+# See `crates/pargit-ui/Cargo.toml`.
+frame-timing = ["pargit-ui/frame-timing"]
+
 [lints]
 workspace = true
