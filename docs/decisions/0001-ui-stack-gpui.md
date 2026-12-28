@@ -136,8 +136,9 @@ Pargit loads the whole history about 1.2 s before Fork, a far smaller lead than 
 Fork shows its first rows only once it has nearly finished: it settles 0.1 s to 1 s after them.
 Pargit streams its rows and keeps walking for about 3 s after the first screen.
 Both apps opened more than twice as slowly in this run as in the run above, on the same repository.
-Fork's build did not change, so the cause is likely the machine's state at the time,
-and the run above stays the reference for the window and the first rows.
+Fork's build did not change, so the cause is likely the machine's state at the time:
+another agent session was building and measuring GPUI on the same machine that day.
+The run above stays the reference for the window and the first rows.
 This run's scroll matched the run above: 2.3% of refreshes missed for Pargit and 64% for Fork.
 
 Reading the commits on several threads (#35) cut the time from Pargit's first rows to its whole history from about 2.9 s to 0.6 s,
