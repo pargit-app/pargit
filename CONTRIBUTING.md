@@ -119,6 +119,10 @@ when GPUI's vsync signal fired, when the window first changed, how long layout, 
 and when the present started and ended.
 Copy the binary out of `target`, since the next plain build overwrites it,
 and keep the PresentMon numbers of this build apart from the comparison with Fork.
+Build the binary for that comparison with `cargo build --release -p pargit` alone:
+a build that also builds tests, such as one with `--all-targets`, turns on GPUI's profiler for every crate.
+The bench hides the app's error output, so check that the CSV file was written.
+Frames from the last quarter of a second before the app closes are not written.
 
 ## Speed Budgets
 

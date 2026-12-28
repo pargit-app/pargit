@@ -38,21 +38,25 @@ pub fn start(cx: &mut App) {
     let mut collector = FrameTimingCollector::new();
     gpui::set_trace_enabled(true);
     let mut joiner = FrameJoiner::new(Instant::now());
-    cx.spawn(async move |cx| {
-        loop {
-            cx.background_executor().timer(WRITE_INTERVAL).await;
-            for event in collector.collect_unseen() {
-                if let Some(row) = joiner.push(event) {
-                    let _ = writeln!(file, "{row}");
+    let executor = cx.background_executor().clone();
+    // Off the UI thread, so that writing the file never delays a frame.
+    cx.background_executor()
+        .spawn(async move {
+            loop {
+                executor.timer(WRITE_INTERVAL).await;
+                for event in collector.collect_unseen() {
+                    if let Some(row) = joiner.push(event) {
+                        let _ = writeln!(file, "{row}");
+                    }
+                }
+                if let Err(error) = file.flush() {
+                    eprintln!("Pargit stopped recording frame times: {error}");
+                    gpui::set_trace_enabled(false);
+                    return;
                 }
             }
-            if let Err(error) = file.flush() {
-                eprintln!("Pargit stopped recording frame times: {error}");
-                return;
-            }
-        }
-    })
-    .detach();
+        })
+        .detach();
 }
 
 /// Pairs each drawn frame with its present, which the profiler records as two events,
