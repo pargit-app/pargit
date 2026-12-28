@@ -187,9 +187,8 @@ fn measure_running(
         .spawn()
         .with_context(|| format!("starting {}", options.presentmon.display()))?;
     thread::sleep(PRESENTMON_START);
-    let refresh = Duration::from_secs_f64(refresh_ms / 1000.);
     // A negative step scrolls down, through the history.
-    let (first, last) = win::scroll(-options.wheel_delta.abs(), refresh, options.scroll);
+    let (first, last) = win::scroll(-options.wheel_delta.abs(), options.scroll)?;
     let status = presentmon.wait()?;
     if !status.success() {
         bail!(

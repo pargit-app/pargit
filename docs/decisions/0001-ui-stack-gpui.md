@@ -50,6 +50,10 @@ Facts as of 2026-12-21:
    The scripted scroll sends a small mouse-wheel step on every refresh for several seconds,
    so that each app has a frame to show on every refresh,
    and only frames from the first input to shortly after the last count.
+   Each step comes halfway between two refreshes, timed by the compositor's own clock: its last vertical blank and its exact refresh period.
+   Steps timed by the display settings drifted against the refreshes, since those give the rate in whole hertz (143 for 143.98 Hz),
+   and steps timed by `DwmFlush` slipped whenever the measured app's frame did;
+   either way some refreshes got no step, and the app had nothing new to show for them.
    Both apps get identical input, though each scrolls its own distance per step.
    A frame misses a refresh when it reaches the screen more than one and a half refresh intervals after the frame before it.
    The pass bar is twofold.
