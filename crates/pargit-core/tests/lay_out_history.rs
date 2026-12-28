@@ -26,7 +26,11 @@ fn git(dir: &Path) -> Command {
             .args(["rev-parse", "--local-env-vars"])
             .output()
             .unwrap();
-        assert!(output.status.success());
+        assert!(
+            output.status.success(),
+            "git rev-parse --local-env-vars failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         String::from_utf8(output.stdout)
             .unwrap()
             .lines()

@@ -1,4 +1,4 @@
-﻿//! The commit history walk behind the commit graph.
+//! The commit history walk behind the commit graph.
 
 use std::fmt;
 use std::num::NonZero;
@@ -399,7 +399,11 @@ mod tests {
                 .args(["rev-parse", "--local-env-vars"])
                 .output()
                 .unwrap();
-            assert!(output.status.success());
+            assert!(
+                output.status.success(),
+                "git rev-parse --local-env-vars failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
             String::from_utf8(output.stdout)
                 .unwrap()
                 .lines()
