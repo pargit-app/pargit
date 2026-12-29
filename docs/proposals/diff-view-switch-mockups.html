@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Pargit: Diff View Header Icons and Layout Switch</title>
+<title>Pargit: Diff View Layout Switch, Two Icons</title>
 <style>
   /* The app colors are fixed here: they show the app, not the page around it. */
   body { margin: 16px; }
@@ -30,6 +30,19 @@
   .pill span { width: 24px; height: 18px; display: flex; align-items: center; justify-content: center; color: #8b919c; position: relative; z-index: 1; }
   .pill span.on { color: #fff; }
   .pill b { position: absolute; top: 2px; width: 24px; height: 18px; border-radius: 9px; background: #4f6488; }
+  /* Two-icon switches. */
+  .two { display: flex; flex: none; }
+  .two span { width: 24px; height: 20px; display: flex; align-items: center; justify-content: center; color: #8b919c; }
+  .seg { border: 1px solid #3a404b; border-radius: 5px; overflow: hidden; }
+  .seg span + span { border-left: 1px solid #3a404b; }
+  .seg span.on { background: #3a4a66; color: #fff; }
+  .under span { height: 22px; border-bottom: 2px solid transparent; box-sizing: border-box; }
+  .under span.on { color: #fff; border-bottom-color: #6aa1ff; }
+  .dim span.on { color: #fff; } .dim span { color: #5f6672; }
+  .ring { gap: 2px; } .ring span { border-radius: 4px; border: 1px solid transparent; box-sizing: border-box; }
+  .ring span.on { border-color: #6aa1ff; color: #fff; }
+  .tray { background: #2a2e36; border-radius: 5px; padding: 2px; gap: 2px; }
+  .tray span { border-radius: 3px; height: 18px; } .tray span.on { background: #1c1e23; color: #fff; box-shadow: 0 0 0 1px #3a404b; }
 </style>
 </head>
 <body>
@@ -51,26 +64,34 @@ const common = `<span class="ico">${ICON.fewer}</span><span class="ico">${ICON.m
 
 const header = (layoutSwitch) => `<div class="fhead">${path}${common}${layoutSwitch}</div>`;
 
-const knob = (on) => `<div class="switch"><span class="track${on ? " on" : ""}"><i></i></span>Side by side</div>`;
+const two = (cls, split) => `<div class="two ${cls}"><span class="${split ? "" : "on"}">${ICON.unified}</span><span class="${split ? "on" : ""}">${ICON.split}</span></div>`;
 const pill = (split) => `<div class="pill"><b style="left:${split ? 26 : 2}px"></b><span class="${split ? "" : "on"}">${ICON.unified}</span><span class="${split ? "on" : ""}">${ICON.split}</span></div>`;
-const flip = (split) => `<span class="ico">${split ? ICON.split : ICON.unified}</span>`;
 
 const OPTIONS = [
-  { title: "1. A switch labeled \"Side by side\"",
-    text: "A track and a knob, with the label beside it: off is one column, on is side by side. Off on the first row, on on the second.",
-    rows: [header(knob(false)), header(knob(true))] },
-  { title: "2. A sliding pill between two icons",
-    text: "One rounded control with a thumb that slides from the one-column icon to the side-by-side icon. A click anywhere on it flips the layout.",
+  { title: "A. Sliding pill (the earlier option 2, for comparison)",
+    text: "A rounded track whose thumb moves to the chosen layout's icon.",
     rows: [header(pill(false)), header(pill(true))] },
-  { title: "3. One icon that flips",
-    text: "A single button that shows the current layout's icon and switches to the other on click, with a tooltip naming the layout it switches to.",
-    rows: [header(flip(false)), header(flip(true))] },
+  { title: "B. Joined square buttons",
+    text: "Two icon cells in one bordered box, with a line between them; the chosen cell is filled. No movement.",
+    rows: [header(two("seg", false)), header(two("seg", true))] },
+  { title: "C. Inset tray",
+    text: "A dark tray holding both icons; the chosen one sits raised on the header's color.",
+    rows: [header(two("tray", false)), header(two("tray", true))] },
+  { title: "D. Underline",
+    text: "Both icons plain, with an accent line under the chosen one, like tabs.",
+    rows: [header(two("under", false)), header(two("under", true))] },
+  { title: "E. Outline",
+    text: "Both icons plain, with a thin accent outline around the chosen one.",
+    rows: [header(two("ring", false)), header(two("ring", true))] },
+  { title: "F. Brightness only",
+    text: "Both icons plain; the chosen one is bright and the other dimmed. The quietest, and the easiest to misread.",
+    rows: [header(two("dim", false)), header(two("dim", true))] },
 ];
 
 document.getElementById("options").innerHTML = OPTIONS.map(o =>
   `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="app">${o.rows.join('<div style="height:1px;background:#2c3038"></div>')}</div></section>`).join("")
   + `<section class="option"><h2>The icons, left to right</h2><p>Fewer lines around each change, more lines, the entire file, hide whitespace changes (on), and the layout switch.
-     The context icons pair a minus or a plus with a stack of lines; the count of lines shows in their tooltips.</p></section>`;
+     Each option shows one column chosen on the first row and side by side on the second.</p></section>`;
 </script>
 </body>
 </html>
