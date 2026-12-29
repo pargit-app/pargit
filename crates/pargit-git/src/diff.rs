@@ -83,20 +83,60 @@ pub(crate) fn commit_diff(
     let changes = repo
         .diff_tree_to_tree(parent_tree.as_ref(), &tree, None)
         .with_context(|| format!("comparing {id} with its parent"))?;
+    // Text conversion filters apply, as they do for `git diff`.
     let mut blobs = repo
-        .diff_resource_cache_for_tree_diff()
+        .diff_resource_cache(
+            gix::diff::blob::pipeline::Mode::ToGitUnlessBinaryToTextIsPresent,
+            Default::default(),
+        )
         .context("preparing to compare files")?;
 
     let mut files = Vec::new();
-    for change in &changes {
+    for change in changes.into_iter().flat_map(split_type_change) {
         if change.entry_mode().is_tree() {
             continue;
         }
-        files.extend(file_diff(&repo, &mut blobs, change, options)?);
+        files.extend(file_diff(&repo, &mut blobs, &change, options)?);
         blobs.clear_resource_cache_keep_allocation();
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
+}
+
+/// A path that turns from a file into a symlink or a submodule, or back, as git shows it:
+/// the old entry deleted, then the new one added.
+fn split_type_change(change: Change) -> Vec<Change> {
+    match change {
+        Change::Modification {
+            location,
+            previous_entry_mode,
+            previous_id,
+            entry_mode,
+            id,
+        } if entry_type(previous_entry_mode) != entry_type(entry_mode) => vec![
+            Change::Deletion {
+                location: location.clone(),
+                relation: None,
+                entry_mode: previous_entry_mode,
+                id: previous_id,
+            },
+            Change::Addition {
+                location,
+                relation: None,
+                entry_mode,
+                id,
+            },
+        ],
+        change => vec![change],
+    }
+}
+
+/// What an entry is, apart from its executable bit, which git shows as a mode change instead.
+fn entry_type(mode: gix::object::tree::EntryMode) -> EntryKind {
+    match mode.kind() {
+        EntryKind::BlobExecutable => EntryKind::Blob,
+        kind => kind,
+    }
 }
 
 fn file_diff(
@@ -105,24 +145,28 @@ fn file_diff(
     change: &Change,
     options: &DiffOptions,
 ) -> Result<Option<FileDiff>> {
-    let side = Side::of(change);
+    let sides = ChangeSides::of(change);
     let mut file = FileDiff {
-        change: side.change,
-        path: side.path(),
-        previous_path: side.previous_path(),
+        change: sides.change,
+        path: sides.path(),
+        previous_path: sides.previous_path(),
         lines_added: 0,
         lines_removed: 0,
         binary: false,
-        patch: side.header(),
+        patch: sides.header(),
     };
+    // A rename or a mode change alone, which git shows without comparing the contents.
+    if sides.old_id == sides.new_id {
+        return Ok(Some(file));
+    }
 
-    let (old, new, algorithm) = if side.is_submodule() {
+    let (old, new, algorithm) = if sides.is_submodule() {
         // Git shows a submodule as the commit it points at.
         let text = |id: Option<gix::ObjectId>| {
             id.map(|id| format!("Subproject commit {id}\n").into_bytes())
                 .unwrap_or_default()
         };
-        (text(side.old_id), text(side.new_id), Algorithm::Myers)
+        (text(sides.old_id), text(sides.new_id), Algorithm::Myers)
     } else {
         blobs
             .set_resource_by_change(change.to_ref(), &repo.objects)
@@ -135,7 +179,7 @@ fn file_diff(
                 let (old, new) = change.patch_data();
                 (old.to_vec(), new.to_vec(), algorithm)
             }
-            // Git also shows its own diff for a file that has an external diff program configured.
+            // Pargit shows its own diff, as `git diff --no-ext-diff` does.
             Operation::ExternalCommand { change, .. } => {
                 let (old, new) = change.patch_data();
                 (old.to_vec(), new.to_vec(), Algorithm::Myers)
@@ -145,8 +189,8 @@ fn file_diff(
                 let _ = writeln!(
                     file.patch,
                     "Binary files {} and {} differ",
-                    side.old_name(),
-                    side.new_name()
+                    sides.old_name(),
+                    sides.new_name()
                 );
                 return Ok(Some(file));
             }
@@ -161,16 +205,16 @@ fn file_diff(
         // As with `git diff -w`, a file whose only changes were in whitespace is left out,
         // unless its path or mode changed too.
         let only_whitespace = options.ignore_whitespace
-            && side.change == FileChange::Modified
-            && side.old_mode == side.new_mode;
+            && sides.change == FileChange::Modified
+            && sides.old_mode == sides.new_mode;
         return Ok((!only_whitespace).then_some(file));
     }
     for hunk in &hunks {
         file.lines_removed += hunk.before.len() as u32;
         file.lines_added += hunk.after.len() as u32;
     }
-    let _ = writeln!(file.patch, "--- {}", side.old_name());
-    let _ = writeln!(file.patch, "+++ {}", side.new_name());
+    let _ = writeln!(file.patch, "--- {}", sides.old_name());
+    let _ = writeln!(file.patch, "+++ {}", sides.new_name());
     let context = if options.entire_file {
         old_lines.len().max(new_lines.len()) as u32
     } else {
@@ -181,7 +225,7 @@ fn file_diff(
 }
 
 /// The paths, ids and modes of a change's two sides.
-struct Side<'a> {
+struct ChangeSides<'a> {
     change: FileChange,
     old_path: Option<&'a BStr>,
     new_path: Option<&'a BStr>,
@@ -193,7 +237,7 @@ struct Side<'a> {
     similarity_score: Option<u16>,
 }
 
-impl<'a> Side<'a> {
+impl<'a> ChangeSides<'a> {
     fn of(change: &'a Change) -> Self {
         match change {
             Change::Addition {
@@ -369,10 +413,11 @@ fn changed_ranges(
     ignore_whitespace: bool,
 ) -> Vec<gix::diff::blob::Hunk> {
     let diff = if ignore_whitespace {
+        // Git's whitespace: form feed and vertical tab are not part of it.
         let without_whitespace = |line: &&[u8]| -> Vec<u8> {
             line.iter()
                 .copied()
-                .filter(|byte| !byte.is_ascii_whitespace())
+                .filter(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | b'\r'))
                 .collect()
         };
         let mut input = InternedInput::default();
@@ -405,7 +450,7 @@ fn write_hunks(
     while start < changes.len() {
         let mut end = start + 1;
         while end < changes.len()
-            && changes[end].before.start - changes[end - 1].before.end <= 2 * context
+            && changes[end].before.start - changes[end - 1].before.end <= context.saturating_mul(2)
         {
             end += 1;
         }
@@ -476,7 +521,7 @@ fn function_line(old: &[&[u8]], hunk_start: u32) -> Option<String> {
         })
         .map(|line| {
             let line = &line[..line.len().min(80)];
-            line.trim_end().to_str_lossy().into_owned()
+            line.trim_ascii_end().to_str_lossy().into_owned()
         })
 }
 

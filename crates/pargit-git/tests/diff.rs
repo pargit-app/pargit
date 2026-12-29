@@ -312,3 +312,128 @@ fn names_the_enclosing_function_as_git_does_without_a_diff_driver() {
         git_patch(&repo, &commit, &["-U1"])
     );
 }
+
+/// Commits the index as it stands, for changes written with `git update-index`.
+fn commit_index(repo: &Fixture, message: &str) -> String {
+    repo.git(&["commit", "-q", "-m", message]);
+    repo.git(&["rev-parse", "HEAD"])
+}
+
+/// Puts an entry with `mode` at `path` in the index, pointing at `id`.
+fn set_index_entry(repo: &Fixture, mode: &str, id: &str, path: &str) {
+    repo.git(&[
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        &format!("{mode},{id},{path}"),
+    ]);
+}
+
+#[test]
+fn shows_a_file_that_becomes_a_symlink_or_a_submodule_as_deleted_and_added() {
+    let repo = Fixture::new();
+    let pointed_at = commit_files(
+        &repo,
+        &[
+            ("becomes-link", Some(b"target\n")),
+            ("becomes-submodule", Some(b"hello\n")),
+        ],
+        "first",
+    );
+    let target = {
+        std::fs::write(repo.path().join("target-text"), "target").unwrap();
+        repo.git(&["hash-object", "-w", "target-text"])
+    };
+    std::fs::remove_file(repo.path().join("target-text")).unwrap();
+    repo.git(&["rm", "-q", "--cached", "becomes-link", "becomes-submodule"]);
+    set_index_entry(&repo, "120000", &target, "becomes-link");
+    set_index_entry(&repo, "160000", &pointed_at, "becomes-submodule");
+    let commit = commit_index(&repo, "change types");
+
+    let files = diff(&repo, &commit, &DiffOptions::default());
+    assert_eq!(patch(&files), git_patch(&repo, &commit, &[]));
+    let changes: Vec<_> = files
+        .iter()
+        .map(|file| (file.path.as_str(), file.change))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            ("becomes-link", FileChange::Deleted),
+            ("becomes-link", FileChange::Added),
+            ("becomes-submodule", FileChange::Deleted),
+            ("becomes-submodule", FileChange::Added),
+        ]
+    );
+}
+
+#[test]
+fn leaves_the_contents_out_of_a_binary_file_that_is_only_renamed_or_made_executable() {
+    let repo = Fixture::new();
+    commit_files(
+        &repo,
+        &[
+            ("logo.png", Some(b"\x89PNG\x00\x01")),
+            ("tool.bin", Some(b"\x7fELF\x00\x02")),
+        ],
+        "first",
+    );
+    repo.git(&["mv", "logo.png", "logo-moved.png"]);
+    repo.git(&["update-index", "--chmod=+x", "tool.bin"]);
+    let commit = commit_index(&repo, "rename and chmod");
+    let files = diff(&repo, &commit, &DiffOptions::default());
+    assert_eq!(patch(&files), git_patch(&repo, &commit, &[]));
+    assert!(files.iter().all(|file| !file.binary));
+}
+
+#[test]
+fn joins_nearby_changes_under_a_context_too_large_to_double() {
+    let (repo, commit) = three_changes();
+    let files = diff(&repo, &commit, &with_context(u32::MAX));
+    assert_eq!(files[0].patch.matches("\n@@ ").count(), 1);
+    assert_eq!(patch(&files), git_patch(&repo, &commit, &["-U1000"]));
+}
+
+#[test]
+fn converts_files_with_a_textconv_filter_as_git_diff_does() {
+    let repo = Fixture::new();
+    std::fs::write(repo.path().join(".gitattributes"), "*.up diff=upper\n").unwrap();
+    repo.git(&["config", "diff.upper.textconv", "tr a-z A-Z <"]);
+    // Text conversion reads the file as the working tree would hold it.
+    // The tests' git skips the system configuration, where Git for Windows turns `core.autocrlf` on, but gix reads it.
+    repo.git(&["config", "core.autocrlf", "false"]);
+    commit_files(&repo, &[("note.up", Some(b"quiet\n"))], "first");
+    let commit = commit_files(&repo, &[("note.up", Some(b"louder\n"))], "second");
+    let files = diff(&repo, &commit, &DiffOptions::default());
+    assert!(files[0].patch.contains("+LOUDER\n"), "{}", files[0].patch);
+    assert_eq!(patch(&files), git_patch(&repo, &commit, &[]));
+}
+
+#[test]
+fn counts_only_the_whitespace_git_counts_when_ignoring_it() {
+    let repo = Fixture::new();
+    commit_files(
+        &repo,
+        &[
+            ("feed.txt", Some(b"a\nb\n")),
+            ("vertical.txt", Some(b"a\nb\n")),
+        ],
+        "first",
+    );
+    let commit = commit_files(
+        &repo,
+        &[
+            ("feed.txt", Some(b"a\x0c\nb\n")),
+            ("vertical.txt", Some(b"a\x0b\nb\n")),
+        ],
+        "second",
+    );
+    let options = DiffOptions {
+        ignore_whitespace: true,
+        ..DiffOptions::default()
+    };
+    assert_eq!(
+        patch(&diff(&repo, &commit, &options)),
+        git_patch(&repo, &commit, &["-w"])
+    );
+}
