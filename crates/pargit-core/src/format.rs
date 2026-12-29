@@ -1,4 +1,4 @@
-//! Text that views show for commit fields.
+//! Text that views show for commit fields and diffs.
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -25,9 +25,32 @@ pub fn short_hash(id: CommitId) -> String {
     id.short(SHORT_HASH_LEN)
 }
 
+/// A count with its thousands grouped, as `12,098`.
+pub fn line_count(count: u32) -> String {
+    let digits = count.to_string();
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_counts_group_thousands() {
+        assert_eq!(line_count(0), "0");
+        assert_eq!(line_count(999), "999");
+        assert_eq!(line_count(1_000), "1,000");
+        assert_eq!(line_count(12_098), "12,098");
+        assert_eq!(line_count(97_065), "97,065");
+        assert_eq!(line_count(u32::MAX), "4,294,967,295");
+    }
 
     #[test]
     fn dates_read_day_month_year_and_time() {

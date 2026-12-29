@@ -112,6 +112,12 @@ impl Repository {
     pub fn commit_diff(&self, commit: CommitId, options: &DiffOptions) -> Result<Vec<FileDiff>> {
         diff::commit_diff(&self.inner, commit, options)
     }
+
+    /// The commit that `revision` names, as `git rev-parse <revision>^{commit}` finds it:
+    /// a full or abbreviated id, a branch or tag, or an expression such as `HEAD~2`.
+    pub fn find_commit(&self, revision: &str) -> Result<Commit> {
+        history::find(&self.inner, revision)
+    }
 }
 
 /// The variables that move a repository's parts: its git directory, objects, index or working tree.
