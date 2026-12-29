@@ -86,7 +86,10 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 - [ ] Render a large syntax-highlighted diff: rust-lang/rust commit `f53c07b3ffd`, with `3b93df83b2b` as the stress case,
   in GPUI Kit's diff component with tree-sitter (ADR 0001, decision 6; `docs/proposals/diff-view.md`), in these PRs:
   - [x] Proposal and mockups, with the user's choices
-  - [ ] `pargit-git`: a commit's diff against its first parent as unified patches, with a context size, the entire file, and whitespace ignored
+  - [x] `pargit-git`: a commit's diff against its first parent as unified patches, with a context size, the entire file, and whitespace ignored (#43)
+  - [ ] `pargit-git`: name the enclosing function after `@@` with git's built-in patterns for the diff drivers that `.gitattributes` names, such as rust-lang/rust's `*.rs diff=rust`;
+    only git's default rule is in place, so those headers differ from git's
+  - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
   - [ ] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread
   - [ ] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons
   - [ ] `pargit-bench`: time to the first screen of the diff, its scroll smoothness, and memory with it open, against Fork where it applies

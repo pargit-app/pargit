@@ -7,6 +7,7 @@
 //!
 //! This crate never depends on UI code.
 
+mod diff;
 mod history;
 
 use std::ops::ControlFlow;
@@ -15,6 +16,7 @@ use std::process::Command;
 
 use anyhow::{Context as _, Result, bail};
 
+pub use diff::{DiffOptions, FileChange, FileDiff};
 pub use history::{Commit, CommitId, ReaderLimit};
 
 /// A repository opened for reading.
@@ -100,6 +102,15 @@ impl Repository {
         visit: impl FnMut(Commit) -> ControlFlow<()>,
     ) -> Result<()> {
         history::walk(&self.inner, reader_limit, visit)
+    }
+
+    /// The changes `commit` made to its first parent, or to an empty tree for a root commit, one entry per file in path order.
+    /// Each patch is the file's part of `git diff --full-index <first parent> <commit>`,
+    /// with renames found as the repository's configuration asks.
+    /// In long, repetitive files the diff can pair lines differently from git's own:
+    /// on the 2.9 MB generated file of rust-lang/rust commit `3b93df83b2b`, it marked 1,371 fewer lines on each side.
+    pub fn commit_diff(&self, commit: CommitId, options: &DiffOptions) -> Result<Vec<FileDiff>> {
+        diff::commit_diff(&self.inner, commit, options)
     }
 }
 

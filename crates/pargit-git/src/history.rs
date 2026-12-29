@@ -12,7 +12,7 @@ use gix::revision::walk::Sorting;
 
 /// A commit's object id. Displays as full hexadecimal.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct CommitId(gix::ObjectId);
+pub struct CommitId(pub(crate) gix::ObjectId);
 
 impl CommitId {
     /// Parses a full hexadecimal commit id.
