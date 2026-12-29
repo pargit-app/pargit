@@ -68,13 +68,13 @@ const two = (cls, split) => `<div class="two ${cls}"><span class="${split ? "" :
 const pill = (split) => `<div class="pill"><b style="left:${split ? 26 : 2}px"></b><span class="${split ? "" : "on"}">${ICON.unified}</span><span class="${split ? "on" : ""}">${ICON.split}</span></div>`;
 
 const OPTIONS = [
-  { title: "A. Sliding pill (the earlier option 2, for comparison)",
+  { title: "A. Sliding Pill (The Earlier Option 2, for Comparison)",
     text: "A rounded track whose thumb moves to the chosen layout's icon.",
     rows: [header(pill(false)), header(pill(true))] },
-  { title: "B. Joined square buttons",
+  { title: "B. Joined Square Buttons",
     text: "Two icon cells in one bordered box, with a line between them; the chosen cell is filled. No movement.",
     rows: [header(two("seg", false)), header(two("seg", true))] },
-  { title: "C. Inset tray",
+  { title: "C. Inset Tray",
     text: "A dark tray holding both icons; the chosen one sits raised on the header's color.",
     rows: [header(two("tray", false)), header(two("tray", true))] },
   { title: "D. Underline",
@@ -83,14 +83,14 @@ const OPTIONS = [
   { title: "E. Outline",
     text: "Both icons plain, with a thin accent outline around the chosen one.",
     rows: [header(two("ring", false)), header(two("ring", true))] },
-  { title: "F. Brightness only",
+  { title: "F. Brightness Only",
     text: "Both icons plain; the chosen one is bright and the other dimmed. The quietest, and the easiest to misread.",
     rows: [header(two("dim", false)), header(two("dim", true))] },
 ];
 
 document.getElementById("options").innerHTML = OPTIONS.map(o =>
   `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="app">${o.rows.join('<div style="height:1px;background:#2c3038"></div>')}</div></section>`).join("")
-  + `<section class="option"><h2>The icons, left to right</h2><p>Fewer lines around each change, more lines, the entire file, hide whitespace changes (on), and the layout switch.
+  + `<section class="option"><h2>The Icons, Left to Right</h2><p>Fewer lines around each change, more lines, the entire file, hide whitespace changes (on), and the layout switch.
      Each option shows one column chosen on the first row and side by side on the second.</p></section>`;
 </script>
 </body>

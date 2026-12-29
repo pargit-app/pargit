@@ -14,14 +14,15 @@ This proposal asks four things: which diff to render, which view renders it, whi
 
 The user chose on 2026-12-29:
 
-1. **View:** A, GPUI Kit's diff component.
-2. **Highlighter:** A, tree-sitter.
-3. **Layout:** the file list of A and B, with a switch between one column (A) and side by side (B).
+1. **Diff:** the two commits below, as proposed; the user raised no objection.
+2. **View:** A, GPUI Kit's diff component.
+3. **Highlighter:** A, tree-sitter.
+4. **Layout:** the file list of A and B, with a switch between one column (A) and side by side (B).
    The view also gets Fork's controls:
    two buttons that show more and fewer lines of context around each change,
    a toggle that shows the entire file,
    and a toggle that hides changes in whitespace.
-4. **Controls:** B of the controls mockups, icons with tooltips at the right end of the selected file's header, in this order:
+5. **Controls:** B of the controls mockups, icons with tooltips at the right end of the selected file's header, in this order:
    fewer lines, more lines, entire file, hide whitespace, and the layout switch.
    The user asked for context icons with a minus and a plus, as Fork's have;
    they pair a minus or a plus with a stack of lines, and their tooltips give the number of context lines.
@@ -85,7 +86,7 @@ driving each highlighter the way the Kit does (release builds, median of 5 runs)
 
 Macro bodies in Rust need a second tree-sitter pass, which added 0.2 to 0.6 s in a simple version of the Kit's.
 
-- **A. tree-sitter (recommended).** 8 to 11 times faster, so a large file is colored in about a second instead of eight.
+- **A. tree-sitter (recommended).** 7 to 11 times faster, so the 4.4 MB stress case is colored in about a second instead of eight.
   - Pro: also what Zed uses, and its syntax trees can later drive folding and structure-aware features.
   - Con: one C grammar crate per language, and several times syntect's memory while a large file is open.
     The spike needs only Rust; which languages Pargit ships is a later decision.

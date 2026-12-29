@@ -62,6 +62,7 @@
   /* Drawn as a 1,000 px wide app, scaled down to fit a narrow page. */
   .app { width: 1000px; }
   @media (max-width: 1060px) { .app { zoom: .68; } }
+  .muted { color: #8b919c; }
   .k { color: #c678dd; } .f { color: #61afef; } .t { color: #e5c07b; } .str { color: #98c379; }
   .num { color: #d19a66; } .at { color: #8f98a8; } .mac { color: #56b6c2; } .c { color: #7f848e; font-style: italic; }
 </style>
@@ -69,7 +70,7 @@
 <body>
 <div id="options"></div>
 <script>
-// The first three hunks of avx512f.rs in rust-lang/rust commit f53c07b3ffd, a 16-file commit with about 21,800 lines added and 18,400 removed.
+// The first three hunks of avx512f.rs in rust-lang/rust commit f53c07b3ffd, a 16-file commit with 21,802 lines added and 18,456 removed.
 const PATCH = "@@ -17,10 +17,12 @@\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n-    let a = a.as_i32x16();\n-    let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n-    transmute(r)\n+pub fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n+    unsafe {\n+        let a = a.as_i32x16();\n+        let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n+        transmute(r)\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -32,9 +34,11 @@ pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+pub fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n+    unsafe {\n+        let abs = _mm512_abs_epi32(a).as_i32x16();\n+        transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -46,9 +50,11 @@ pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> _\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, i32x16::ZERO))\n+pub fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n";
 const FILES = [
   ["x86/avx512bf16.rs", 174, 137], ["x86/avx512bitalg.rs", 120, 96], ["x86/avx512bw.rs", 3957, 3364],
@@ -81,10 +82,10 @@ const FILES = [
 function parse(patch) {
   const hunks = [];
   let old = 0, now = 0, hunk = null;
-  for (const raw of patch.split("\n")) {
+  for (const raw of patch.replace(/\n$/, "").split("\n")) {
     const m = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
     if (m) { old = +m[1]; now = +m[2]; hunk = { header: raw, scope: m[3].trim(), old, now, lines: [] }; hunks.push(hunk); continue; }
-    if (!hunk || raw === "" && false) continue;
+    if (!hunk) continue;
     const kind = raw[0], text = raw.slice(1);
     if (kind === "-") hunk.lines.push({ kind: "d", old: old++, text });
     else if (kind === "+") hunk.lines.push({ kind: "a", now: now++, text });
@@ -265,15 +266,15 @@ const textToolbar = `<div class="toolbar"><span class="muted">Diff</span><span c
   <div class="seg ctl"><span class="on">Unified</span><span>Side by side</span></div></div>`;
 
 const OPTIONS = [
-  { title: "A. Labeled controls in the file header",
+  { title: "A. Labeled Controls in the File Header",
     text: "The controls sit at the right end of the selected file's header, with words on them: the layout switch, the number of context lines between a − and a + button, and the two toggles. "
         + "A toggle that is on is filled; here whitespace changes are hidden.",
     body: () => `${graphStrip()}<div class="split">${fileList()}<div class="diff"><div class="fhead"><span class="path">${path}</span>${labeledControls}</div>${unified({ signs: true, separator: "header" })}</div></div>` },
-  { title: "B. Icons in the file header",
+  { title: "B. Icons in the File Header",
     text: "The same controls as small icons, each with a tooltip, so the header keeps room for long paths. "
         + "The pointer is over the button that shows more lines; the context count appears only in its tooltip.",
     body: () => `${graphStrip()}<div class="split">${fileList()}<div class="diff"><div class="fhead"><span class="path">${path}</span>${iconControls}</div>${unified({ signs: true, separator: "header" })}</div></div>` },
-  { title: "C. A toolbar across the diff pane",
+  { title: "C. A Toolbar Across the Diff Pane",
     text: "A row of labeled buttons above both the file list and the diff, which stays in place while files change. "
         + "The file header below it shows only the path and the counts.",
     body: () => `${graphStrip()}${textToolbar}<div class="split">${fileList()}<div class="diff"><div class="fhead"><span class="path">${path}</span></div>${unified({ signs: true, separator: "header" })}</div></div>` },
