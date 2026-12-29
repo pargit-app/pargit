@@ -1,11 +1,31 @@
 # Proposal: Syntax-Highlighted Diff View
 
-- Status: open, 2026-12-29.
+- Status: decisions 1 to 3 taken on 2026-12-29 (see Outcome); the placement of the view's controls is open.
 - Mockups: [diff-view-mockups.html](diff-view-mockups.html), drawn from the first hunks of `avx512f.rs` in rust-lang/rust commit `f53c07b3ffd`.
 
 Milestone 1 ends with a large syntax-highlighted diff (ADR 0001, decision 6):
 the spike must show that GPUI renders one quickly and scrolls it smoothly, measured against Fork where it applies.
 This proposal asks four things: which diff to render, which view renders it, which highlighter colors it, and how the view looks.
+
+## Outcome
+
+The user chose on 2026-12-29:
+
+1. **View:** A, GPUI Kit's diff component.
+2. **Highlighter:** A, tree-sitter.
+3. **Layout:** the file list of A and B, with a switch between one column (A) and side by side (B).
+   The view also gets Fork's controls:
+   two buttons that show more and fewer lines of context around each change,
+   a toggle that shows the entire file,
+   and a toggle that hides changes in whitespace.
+   Where these controls go is drawn in [diff-view-controls-mockups.html](diff-view-controls-mockups.html), for the user to choose.
+
+Showing the entire file means asking gix for a patch whose context covers the whole file,
+so the Kit's component then colors every line from the whole text.
+gix's diff has no option to ignore whitespace;
+`pargit-git` can diff lines by their text without whitespace and still show the original lines.
+
+The rest of this document is kept as written when the choices were presented.
 
 ## 1. Which Diff
 
