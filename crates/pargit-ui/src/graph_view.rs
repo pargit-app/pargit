@@ -2,17 +2,22 @@
 //! laid out as the user chose from `docs/proposals/graph-view-scroll-mockups.html`:
 //! each subject starts right after its row's lanes, lanes and subjects scroll sideways together,
 //! and Author, Commit and Date are fixed columns on the right.
+//! A click selects a commit, colored as in `docs/proposals/diff-view-mockups.html`,
+//! and the view sends [`CommitSelected`] for the diff pane to show it.
 
 use std::ops::Range;
 use std::path::PathBuf;
 
 use futures::StreamExt as _;
 use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use pargit_core::format::{commit_date, short_hash};
 use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
-use pargit_git::ReaderLimit;
+use pargit_git::{CommitId, ReaderLimit};
+
+use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
 
 const ROW_HEIGHT: Pixels = px(24.);
 const LANE_WIDTH: Pixels = px(12.);
@@ -32,10 +37,6 @@ const MONOSPACE_FONT: &str = if cfg!(windows) {
 };
 
 // The mockup's colors; theming comes later through a proposal.
-const BACKGROUND: u32 = 0x1c1e23;
-const TEXT: u32 = 0xd5d8de;
-const MUTED_TEXT: u32 = 0x8b919c;
-const BORDER: u32 = 0x2c3038;
 const SCROLLBAR_TRACK: u32 = 0x2a2e36;
 const SCROLLBAR_THUMB: u32 = 0x4b5260;
 const LANE_COLORS: [u32; 8] = [
@@ -48,6 +49,13 @@ fn lane_color(color: u32) -> Rgba {
 
 fn lanes_width(lanes: u32) -> Pixels {
     LANE_WIDTH * lanes as f32
+}
+
+/// The user clicked a commit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitSelected {
+    pub id: CommitId,
+    pub subject: String,
 }
 
 enum Status {
@@ -66,7 +74,10 @@ pub struct GraphView {
     time_zone: TimeZone,
     /// Lifted once the first rows are drawn, so that the history loads on all reader threads only then.
     reader_limit: Option<ReaderLimit>,
+    selected: Option<CommitId>,
 }
+
+impl EventEmitter<CommitSelected> for GraphView {}
 
 impl GraphView {
     /// A view of a graph laid out already, as in tests.
@@ -78,6 +89,7 @@ impl GraphView {
             list: UniformListScrollHandle::new(),
             time_zone: TimeZone::system(),
             reader_limit: None,
+            selected: None,
         }
     }
 
@@ -139,6 +151,30 @@ impl GraphView {
         matches!(self.status, Status::Loading)
     }
 
+    pub fn selected(&self) -> Option<CommitId> {
+        self.selected
+    }
+
+    /// Selects `id` without sending [`CommitSelected`], as when the command line names the commit.
+    pub fn select(&mut self, id: CommitId, cx: &mut Context<Self>) {
+        if self.selected != Some(id) {
+            self.selected = Some(id);
+            cx.notify();
+        }
+    }
+
+    fn click_row(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(commit) = self.graph.commit(index) else {
+            return;
+        };
+        let selected = CommitSelected {
+            id: commit.id,
+            subject: commit.subject.clone(),
+        };
+        self.select(selected.id, cx);
+        cx.emit(selected);
+    }
+
     /// How far lanes and subjects can scroll: until the widest graph has scrolled out of view.
     fn max_scroll_x(&self) -> Pixels {
         lanes_width(self.graph.lane_count())
@@ -152,7 +188,7 @@ impl GraphView {
         }
     }
 
-    fn render_rows(&self, range: Range<usize>) -> Vec<AnyElement> {
+    fn render_rows(&self, range: Range<usize>, view: &Entity<Self>) -> Vec<AnyElement> {
         let mut rows = self.graph.rows(range.clone());
         let mut elements = Vec::with_capacity(range.len());
         let mut index = range.start;
@@ -188,6 +224,7 @@ impl GraphView {
                         .whitespace_nowrap()
                         .child(SharedString::from(commit.subject.clone())),
                 );
+            let view = view.clone();
             elements.push(
                 div()
                     .id(("commit", index))
@@ -195,6 +232,11 @@ impl GraphView {
                     .h(ROW_HEIGHT)
                     .w_full()
                     .flex()
+                    .when(self.selected == Some(commit.id), |row| {
+                        row.bg(rgb(SELECTED_BACKGROUND))
+                            .text_color(rgb(STRONG_TEXT))
+                    })
+                    .on_click(move |_, _, cx| view.update(cx, |view, cx| view.click_row(index, cx)))
                     .child(
                         div()
                             .flex_1()
@@ -299,7 +341,7 @@ impl Render for GraphView {
                 .into_any_element(),
             Status::Loading | Status::Loaded | Status::Failed(_) => {
                 let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
-                    view.read(cx).render_rows(range)
+                    view.read(cx).render_rows(range, &view)
                 })
                 .track_scroll(&self.list)
                 .flex_1();
@@ -399,7 +441,10 @@ fn paint_line(from: Point<Pixels>, to: Point<Pixels>, color: Rgba, window: &mut 
 mod tests {
     // No `use super::*`: it would bring in `gpui_kit::*`,
     // whose `test` macro then captures the plain `#[test]` that `#[gpui::test]` expands to.
-    use super::{GraphView, LANE_WIDTH};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::{CommitSelected, GraphView, LANE_WIDTH};
     use gpui_kit::base::Root;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{AppContext, Entity, ScrollDelta, TestAppContext, WindowHandle, point, px};
@@ -551,5 +596,32 @@ mod tests {
             assert!(window.try_find("error").is_none());
         })
         .unwrap();
+    }
+
+    #[gpui::test]
+    fn a_click_selects_the_commit_and_reports_it(cx: &mut TestAppContext) {
+        let (window, view) = open(cx, GraphView::new(merge_graph()));
+        let selected = Rc::new(RefCell::new(Vec::new()));
+        cx.update(|cx| {
+            let selected = selected.clone();
+            cx.subscribe(&view, move |_, event: &CommitSelected, _| {
+                selected.borrow_mut().push(event.clone())
+            })
+            .detach();
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("commit", 1usize), cx);
+        })
+        .unwrap();
+        let id = CommitId::from_hex(&format!("{:040x}", 2)).unwrap();
+        assert_eq!(
+            *selected.borrow(),
+            [CommitSelected {
+                id,
+                subject: "commit 2".into()
+            }]
+        );
+        view.read_with(cx, |view, _| assert_eq!(view.selected(), Some(id)));
     }
 }

@@ -341,3 +341,21 @@ fn falls_back_to_objects_when_the_commit_graph_is_damaged() {
         repo.git_date_order(&[&first_stash])
     );
 }
+
+#[test]
+fn finds_a_commit_by_any_name_git_accepts() {
+    let repo = Fixture::new();
+    let root = repo.commit(100, "a", "root");
+    let tip = repo.commit(200, "a", "second\n\nwith a body");
+    repo.git(&["tag", "-a", "-m", "annotated", "v1"]);
+    let opened = pargit_git::Repository::open(repo.path()).unwrap();
+    for revision in [tip.as_str(), &tip[..7], "main", "HEAD", "v1"] {
+        let commit = opened.find_commit(revision).unwrap();
+        assert_eq!(commit.id.to_string(), tip, "{revision}");
+        assert_eq!(commit.subject, "second");
+        assert_eq!(commit.parents.len(), 1);
+    }
+    assert_eq!(opened.find_commit("HEAD~1").unwrap().id.to_string(), root);
+    let error = opened.find_commit("no-such-branch").unwrap_err();
+    assert!(format!("{error:#}").contains("no-such-branch"), "{error:#}");
+}

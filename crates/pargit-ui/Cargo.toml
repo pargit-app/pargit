@@ -11,7 +11,8 @@ publish.workspace = true
 [dependencies]
 pargit-core.workspace = true
 pargit-git.workspace = true
-gpui-kit.workspace = true
+# Highlights Rust only for the spike, whose diffs are rust-lang/rust commits (ADR 0001, decision 6).
+gpui-kit = { workspace = true, features = ["tree-sitter-rust"] }
 futures.workspace = true
 jiff.workspace = true
 gpui = { workspace = true, optional = true }
@@ -24,6 +25,7 @@ frame-timing = ["dep:gpui", "gpui/profiler"]
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support", "profiler"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

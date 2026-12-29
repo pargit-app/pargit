@@ -91,7 +91,11 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     only git's default rule is in place, so those headers differ from git's
   - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
-  - [ ] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons
+  - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,
+    with a click on a commit or `--commit <revision>` to open one (#45)
+  - [ ] `pargit-ui`: the diff's colors; it uses GPUI Kit's dark theme, whose syntax colors have less contrast than the mockups' and need a theme proposal
+  - [ ] `pargit-ui`: a divider to resize the graph and the diff pane, which now split the window 40 to 60; it needs a mockup
+  - [ ] `pargit-ui`: grammars for languages other than Rust, the only one the spike builds in, with their effect on build time and binary size
   - [ ] `pargit-bench`: time to the first screen of the diff, its scroll smoothness, and memory with it open, against Fork where it applies
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,

@@ -250,6 +250,20 @@ fn walk_in_batches(
     })
 }
 
+pub(crate) fn find(repo: &gix::ThreadSafeRepository, revision: &str) -> Result<Commit> {
+    let repo = repo.to_thread_local();
+    let commit = repo
+        .rev_parse_single(revision)
+        .map_err(anyhow::Error::from)
+        .and_then(|id| Ok(id.object()?.peel_to_commit()?))
+        .with_context(|| format!("finding the commit {revision}"))?;
+    let parents = commit
+        .parent_ids()
+        .map(|id| CommitId(id.detach()))
+        .collect();
+    read(&repo, commit.id, parents)
+}
+
 fn read(repo: &gix::Repository, id: gix::ObjectId, parents: Vec<CommitId>) -> Result<Commit> {
     let commit = repo
         .find_commit(id)
