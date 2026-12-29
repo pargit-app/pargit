@@ -12,6 +12,7 @@ mod history;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
+use std::sync::OnceLock;
 
 use anyhow::{Context as _, Result, bail};
 
@@ -70,10 +71,7 @@ impl Repository {
         if disabled || repo.is_shallow().unwrap_or(false) {
             return Ok(false);
         }
-        let git_dir = repo.git_dir().to_owned();
-        let output = Command::new("git")
-            .arg("--git-dir")
-            .arg(&git_dir)
+        let output = git(repo.git_dir())?
             .args(["commit-graph", "write", "--reachable"])
             .output()
             .context("running git commit-graph write")?;
@@ -104,4 +102,39 @@ impl Repository {
     ) -> Result<()> {
         history::walk(&self.inner, reader_limit, visit)
     }
+}
+
+/// Git for the repository at `git_dir`, without the variables that point git at a repository (`git rev-parse --local-env-vars`).
+/// Git sets some of them, such as `GIT_DIR` and `GIT_INDEX_FILE`, for the hooks it runs,
+/// and `--git-dir` replaces only `GIT_DIR`:
+/// a `GIT_OBJECT_DIRECTORY` left in place would send the command to another repository's objects.
+fn git(git_dir: &Path) -> Result<Command> {
+    let mut command = Command::new("git");
+    command.arg("--git-dir").arg(git_dir);
+    for variable in repository_variables()? {
+        command.env_remove(variable);
+    }
+    Ok(command)
+}
+
+fn repository_variables() -> Result<&'static [String]> {
+    static VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
+    if let Some(variables) = VARIABLES.get() {
+        return Ok(variables);
+    }
+    let output = Command::new("git")
+        .args(["rev-parse", "--local-env-vars"])
+        .output()
+        .context("running git rev-parse --local-env-vars")?;
+    if !output.status.success() {
+        bail!(
+            "git rev-parse --local-env-vars failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    let variables = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    Ok(VARIABLES.get_or_init(|| variables))
 }
