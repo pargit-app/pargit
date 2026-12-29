@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Diff View Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  .option { margin: 0 0 32px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; max-width: 900px; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; }
+  .graph-strip { border-bottom: 1px solid #2c3038; }
+  .grow-row { display: flex; align-items: center; height: 22px; padding: 0 10px; white-space: nowrap; color: #8b919c; }
+  .grow-row.selected { background: #2b3a55; color: #e6e9ef; }
+  .grow-row .dot { width: 8px; height: 8px; border-radius: 50%; background: #6aa1ff; margin-right: 10px; flex: none; }
+  .grow-row .s { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .grow-row .m { width: 90px; text-align: right; }
+  .split { display: flex; height: 430px; }
+  .files { width: 250px; flex: none; border-right: 1px solid #2c3038; overflow: hidden; }
+  .files .meta { padding: 8px 10px; border-bottom: 1px solid #2c3038; }
+  .files .meta b { display: block; font-weight: 600; color: #e6e9ef; margin-bottom: 2px; }
+  .file { display: flex; height: 22px; align-items: center; padding: 0 10px; white-space: nowrap; }
+  .file.selected { background: #2b3a55; }
+  .file .n { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .add { color: #57b26a; } .del { color: #e0605a; }
+  .counts { font-size: 11px; margin-left: 6px; }
+  .diff { flex: 1; overflow: hidden; min-width: 0; font: 12px "Cascadia Mono", Consolas, monospace; }
+  .fhead { display: flex; align-items: center; height: 28px; padding: 0 10px; background: #23262c; border-bottom: 1px solid #2c3038;
+           font: 600 12px "Segoe UI", system-ui, sans-serif; color: #e6e9ef; white-space: nowrap; }
+  .fhead .counts { font-weight: 400; }
+  .fhead.sticky { box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+  .hunk { height: 22px; line-height: 22px; padding-left: 10px; color: #7d8aa3; background: #20242c; white-space: pre; overflow: hidden; }
+  .fold { height: 20px; line-height: 20px; color: #7d8aa3; background: #20242c; padding-left: 10px; font: 11.5px "Segoe UI", system-ui, sans-serif; }
+  .thin { height: 1px; background: #343a46; margin: 5px 0; }
+  .line { display: flex; height: 19px; line-height: 19px; white-space: pre; }
+  .ln { width: 44px; flex: none; text-align: right; padding-right: 8px; color: #5f6672; user-select: none; }
+  .sign { width: 16px; flex: none; text-align: center; color: #8b919c; }
+  .bar { width: 3px; flex: none; margin-right: 8px; }
+  .code { flex: 1; overflow: hidden; }
+  .line.a { background: rgba(46,160,67,.14); } .line.a .sign { color: #57b26a; } .line.a .bar { background: #3fa556; }
+  .line.d { background: rgba(248,81,73,.13); } .line.d .sign { color: #e0605a; } .line.d .bar { background: #d9544d; }
+  .line.e { background: #1f2227; }
+  .a .em { background: rgba(46,160,67,.42); border-radius: 2px; }
+  .d .em { background: rgba(248,81,73,.42); border-radius: 2px; }
+  .cols { display: flex; } .cols > div { flex: 1; min-width: 0; } .cols > div + div { border-left: 1px solid #2c3038; }
+  .k { color: #c678dd; } .f { color: #61afef; } .t { color: #e5c07b; } .str { color: #98c379; }
+  .num { color: #d19a66; } .at { color: #8f98a8; } .mac { color: #56b6c2; } .c { color: #7f848e; font-style: italic; }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+// The first three hunks of avx512f.rs in rust-lang/rust commit f53c07b3ffd, a 16-file commit with about 21,800 lines added and 18,400 removed.
+const PATCH = "@@ -17,10 +17,12 @@\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n-    let a = a.as_i32x16();\n-    let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n-    transmute(r)\n+pub fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n+    unsafe {\n+        let a = a.as_i32x16();\n+        let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n+        transmute(r)\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -32,9 +34,11 @@ pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+pub fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n+    unsafe {\n+        let abs = _mm512_abs_epi32(a).as_i32x16();\n+        transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -46,9 +50,11 @@ pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> _\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, i32x16::ZERO))\n+pub fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n";
+const FILES = [
+  ["x86/avx512bf16.rs", 174, 137], ["x86/avx512bitalg.rs", 120, 96], ["x86/avx512bw.rs", 3957, 3364],
+  ["x86/avx512cd.rs", 150, 102], ["x86/avx512dq.rs", 1530, 1212], ["x86/avx512f.rs", 12098, 10108],
+  ["x86/avx512fp16.rs", 2578, 2308], ["x86/avx512ifma.rs", 44, 84], ["x86/avx512vbmi.rs", 123, 101],
+  ["x86/avx512vbmi2.rs", 498, 456], ["x86/avx512vnni.rs", 208, 250], ["x86/avx512vpopcntdq.rs", 108, 84],
+  ["x86/avxneconvert.rs", 22, 18], ["x86_64/avx512bw.rs", 2, 2], ["x86_64/avx512f.rs", 148, 104], ["x86_64/avx512fp16.rs", 42, 30]];
+
+function parse(patch) {
+  const hunks = [];
+  let old = 0, now = 0, hunk = null;
+  for (const raw of patch.split("\n")) {
+    const m = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+    if (m) { old = +m[1]; now = +m[2]; hunk = { header: raw, scope: m[3].trim(), old, now, lines: [] }; hunks.push(hunk); continue; }
+    if (!hunk || raw === "" && false) continue;
+    const kind = raw[0], text = raw.slice(1);
+    if (kind === "-") hunk.lines.push({ kind: "d", old: old++, text });
+    else if (kind === "+") hunk.lines.push({ kind: "a", now: now++, text });
+    else if (kind === " " || raw === "") hunk.lines.push({ kind: "e", old: old++, now: now++, text });
+  }
+  return hunks;
+}
+
+const KEYWORDS = new Set("pub fn let unsafe mut const struct impl use mod for in if else match return as where self Self".split(" "));
+function tokens(text) {
+  const out = [];
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(#\[[^\]]*(?:\][^\]]*)*\])|([A-Za-z_][A-Za-z0-9_]*!?)|(\d[\w.]*)|(\s+)|(.)/g;
+  let m;
+  while ((m = re.exec(text))) {
+    let cls = "";
+    if (m[1]) cls = "c"; else if (m[2]) cls = "str"; else if (m[3]) cls = "at";
+    else if (m[4]) {
+      const w = m[4];
+      if (w.endsWith("!")) cls = "mac";
+      else if (KEYWORDS.has(w)) cls = "k";
+      else if (/^__m|^i\d+x\d+$|^[A-Z]/.test(w)) cls = "t";
+      else if (text.slice(re.lastIndex).match(/^\s*(::<[^>]*>)?\s*\(/)) cls = "f";
+    } else if (m[5]) cls = "num";
+    out.push({ text: m[0], cls });
+  }
+  return out;
+}
+
+// Marks the tokens of `a` that are not in a longest common subsequence with `b`.
+function changed(a, b) {
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i][j] = a[i].text === b[j].text ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const marks = new Array(n).fill(true);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i].text === b[j].text) { marks[i] = false; i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  return marks;
+}
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function code(line, partner) {
+  const own = tokens(line.text);
+  const marks = partner ? changed(own, tokens(partner.text)) : own.map(() => false);
+  return own.map((t, i) => {
+    const em = marks[i] && t.text.trim() ? " em" : "";
+    return `<span class="${t.cls}${em}">${esc(t.text)}</span>`;
+  }).join("");
+}
+
+// The share of non-space tokens two lines have in common.
+function similarity(x, y) {
+  const a = tokens(x.text).filter(t => t.text.trim()), b = tokens(y.text).filter(t => t.text.trim());
+  if (!a.length || !b.length) return 0;
+  const same = changed(a, b).filter(mark => !mark).length;
+  return 2 * same / (a.length + b.length);
+}
+
+// Pairs each removed line with the most similar added line after the previous pair, for word emphasis.
+// Lines less than half alike get no pair, and so no word emphasis.
+function pair(lines) {
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].kind === "e") { i++; continue; }
+    const d = [], a = [];
+    while (i < lines.length && lines[i].kind === "d") d.push(lines[i++]);
+    while (i < lines.length && lines[i].kind === "a") a.push(lines[i++]);
+    let next = 0;
+    for (const line of d) {
+      let best = -1, score = 0.5;
+      for (let k = next; k < a.length; k++) {
+        const s = similarity(line, a[k]);
+        if (s > score) { score = s; best = k; }
+      }
+      if (best >= 0) { line.partner = a[best]; a[best].partner = line; next = best + 1; }
+    }
+  }
+  return lines;
+}
+
+const HUNKS = parse(PATCH).map(h => ({ ...h, lines: pair(h.lines) }));
+
+function unifiedLine(line, style) {
+  const sign = style.signs ? `<span class="sign">${line.kind === "a" ? "+" : line.kind === "d" ? "−" : ""}</span>` : `<span class="bar"></span>`;
+  const nums = style.oneNumber
+    ? `<span class="ln">${line.kind === "d" ? "" : line.now}</span>`
+    : `<span class="ln">${line.old ?? ""}</span><span class="ln">${line.now ?? ""}</span>`;
+  return `<div class="line ${line.kind}">${nums}${sign}<span class="code">${code(line, line.partner)}</span></div>`;
+}
+
+function separator(h, style, previousEnd) {
+  if (style.separator === "header") return `<div class="hunk">${esc(h.header)}</div>`;
+  if (style.separator === "fold") {
+    const hidden = h.old - previousEnd;
+    return hidden > 0 ? `<div class="fold">⋯ ${hidden} unchanged lines</div>` : "";
+  }
+  return `<div class="thin"></div>`;
+}
+
+function unified(style) {
+  let previousEnd = 1, out = "";
+  for (const h of HUNKS) {
+    out += separator(h, style, previousEnd);
+    out += h.lines.map(l => unifiedLine(l, style)).join("");
+    previousEnd = h.old + h.lines.filter(l => l.kind !== "a").length;
+  }
+  return out;
+}
+
+function splitView(style) {
+  let left = "", right = "", previousEnd = 1;
+  for (const h of HUNKS) {
+    const sep = separator(h, style, previousEnd);
+    left += sep; right += sep;
+    const lines = h.lines;
+    for (let i = 0; i < lines.length;) {
+      if (lines[i].kind === "e") {
+        const l = lines[i++];
+        const row = `<div class="line e"><span class="ln">%n</span><span class="bar"></span><span class="code">${code(l)}</span></div>`;
+        left += row.replace("%n", l.old); right += row.replace("%n", l.now);
+        continue;
+      }
+      const d = [], a = [];
+      while (i < lines.length && lines[i].kind === "d") d.push(lines[i++]);
+      while (i < lines.length && lines[i].kind === "a") a.push(lines[i++]);
+      for (let k = 0; k < Math.max(d.length, a.length); k++) {
+        left += d[k] ? `<div class="line d"><span class="ln">${d[k].old}</span><span class="bar"></span><span class="code">${code(d[k], d[k].partner)}</span></div>`
+                     : `<div class="line" style="background:#191b1f"></div>`;
+        right += a[k] ? `<div class="line a"><span class="ln">${a[k].now}</span><span class="bar"></span><span class="code">${code(a[k], a[k].partner)}</span></div>`
+                      : `<div class="line" style="background:#191b1f"></div>`;
+      }
+    }
+    previousEnd = h.old + h.lines.filter(l => l.kind !== "a").length;
+  }
+  return `<div class="cols"><div>${left}</div><div>${right}</div></div>`;
+}
+
+function graphStrip() {
+  const rows = [["fix doctest for __m128d", "usamoi", false, "e5969976ddc"],
+                ["mark AVX512 & AVXNECONVERT intrinsics as safe", "usamoi", true, "f53c07b3ffd"],
+                ["mark PCLMULQDQ intrinsics as safe", "usamoi", false, "2348f153aec"]];
+  return `<div class="graph-strip">` + rows.map(([s, a, sel, id]) =>
+    `<div class="grow-row${sel ? " selected" : ""}"><span class="dot"></span><span class="s">${s}</span><span class="m">${a}</span><span class="m">${id}</span></div>`).join("") + `</div>`;
+}
+
+function fileList() {
+  return `<div class="files"><div class="meta"><b>mark AVX512 & AVXNECONVERT intrinsics as safe</b>
+    <span class="add">+21,802</span> <span class="del">−18,456</span> in 16 files</div>` +
+    FILES.map(([n, a, d]) => `<div class="file${n === "x86/avx512f.rs" ? " selected" : ""}"><span class="n">${n}</span>
+      <span class="counts add">+${a.toLocaleString("en")}</span><span class="counts del">−${d.toLocaleString("en")}</span></div>`).join("") + `</div>`;
+}
+
+const fileHead = (name, a, d, sticky) =>
+  `<div class="fhead${sticky ? " sticky" : ""}">library/stdarch/crates/core_arch/src/${name}&nbsp;<span class="counts add">+${a.toLocaleString("en")}</span><span class="counts del">−${d.toLocaleString("en")}</span></div>`;
+
+const OPTIONS = [
+  { title: "A. Unified, beside a file list",
+    text: "The commit's files on the left with their line counts, and the selected file's diff on the right in one column. "
+        + "Two line-number columns (old, new), + and − signs, the @@ header with the enclosing function, and changed words emphasized within changed lines.",
+    body: () => `${graphStrip()}<div class="split">${fileList()}<div class="diff">${fileHead("x86/avx512f.rs", 12098, 10108)}${unified({ signs: true, separator: "header" })}</div></div>` },
+  { title: "B. Side by side, beside a file list",
+    text: "The same file list, with the old file on the left of the diff and the new one on the right. "
+        + "Colored bars instead of signs, one line number per side, and a thin divider between hunks; rows that have no counterpart stay blank.",
+    body: () => `${graphStrip()}<div class="split">${fileList()}<div class="diff">${fileHead("x86/avx512f.rs", 12098, 10108)}${splitView({ separator: "thin" })}</div></div>` },
+  { title: "C. One scroll through every file",
+    text: "No file list: all 16 files follow each other in one unified scroll, and the current file's header sticks to the top. "
+        + "Colored bars, one line-number column, and a fold that counts the unchanged lines between hunks.",
+    body: () => `${graphStrip()}<div class="split"><div class="diff">${fileHead("x86/avx512f.rs", 12098, 10108, true)}${unified({ signs: false, oneNumber: true, separator: "fold" })}</div></div>` },
+];
+
+document.getElementById("options").innerHTML = OPTIONS.map(o =>
+  `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="app">${o.body()}</div></section>`).join("");
+</script>
+</body>
+</html>
