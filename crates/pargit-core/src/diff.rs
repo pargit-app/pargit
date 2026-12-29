@@ -1,7 +1,9 @@
 //! The diff pane: a commit's changed files, the selected one, and how its diff is shown.
 //!
 //! The pane decides what to load and keeps what arrives;
-//! [`load_diff`] computes a diff on a thread of its own.
+//! a [`DiffLoader`] computes the diffs on a thread of its own.
+
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use futures::channel::oneshot;
 use pargit_git::{CommitId, DiffOptions, FileChange, FileDiff, Repository};
@@ -66,8 +68,8 @@ impl ChangedFiles {
     }
 
     /// The name the file list shows: the path without the directory all the files share.
-    pub fn list_name(&self, index: usize) -> &str {
-        &self.files[index].path[self.common_directory_len..]
+    pub fn list_name(&self, index: usize) -> Option<&str> {
+        Some(&self.files.get(index)?.path[self.common_directory_len..])
     }
 
     pub fn lines_added(&self) -> u32 {
@@ -154,8 +156,9 @@ impl DiffPane {
     }
 
     /// Shows `commit`, starting with its first file once it loads.
+    /// Showing the commit again after its load failed tries again.
     pub fn show_commit(&mut self, commit: CommitId) -> Option<DiffRequest> {
-        if self.commit == Some(commit) {
+        if self.commit == Some(commit) && !matches!(self.content, DiffContent::Failed(_)) {
             return None;
         }
         self.commit = Some(commit);
@@ -188,6 +191,13 @@ impl DiffPane {
         };
     }
 
+    /// Shows no commit, as when none is selected.
+    pub fn clear(&mut self) {
+        self.commit = None;
+        self.selected = None;
+        self.content = DiffContent::Empty;
+    }
+
     pub fn select_file(&mut self, index: usize) {
         if let DiffContent::Loaded(files) = &self.content
             && index < files.len()
@@ -197,7 +207,11 @@ impl DiffPane {
     }
 
     /// One line less around each change, down to none.
+    /// While the entire file shows, the context size changes nothing.
     pub fn fewer_lines(&mut self) -> Option<DiffRequest> {
+        if self.options.entire_file {
+            return None;
+        }
         let context_lines = self.options.context_lines.checked_sub(1)?;
         self.set_options(DiffOptions {
             context_lines,
@@ -207,6 +221,9 @@ impl DiffPane {
 
     /// One line more around each change.
     pub fn more_lines(&mut self) -> Option<DiffRequest> {
+        if self.options.entire_file {
+            return None;
+        }
         self.set_options(DiffOptions {
             context_lines: self.options.context_lines.saturating_add(1),
             ..self.options
@@ -251,22 +268,90 @@ impl DiffPane {
     }
 }
 
-/// Computes the diff that `request` asks for on a thread of its own.
-/// Dropping the receiver leaves the result unsent.
-pub fn load_diff(
-    repo: Repository,
-    request: DiffRequest,
-) -> std::io::Result<oneshot::Receiver<Result<Vec<FileDiff>, String>>> {
-    let (sender, receiver) = oneshot::channel();
-    std::thread::Builder::new()
-        .name("diff".into())
-        .spawn(move || {
-            let result = repo
-                .commit_diff(request.commit, &request.options)
-                .map_err(|error| format!("{error:#}"));
-            let _ = sender.send(result);
-        })?;
-    Ok(receiver)
+type DiffResult = Result<Vec<FileDiff>, String>;
+
+/// Computes diffs on one thread, the latest request first.
+/// A request that waits when a newer one comes is dropped unanswered:
+/// its receiver yields [`oneshot::Canceled`].
+/// So clicking through commits runs at most one diff besides the one the pane waits for.
+pub struct DiffLoader {
+    queue: Arc<Queue>,
+}
+
+#[derive(Default)]
+struct Queue {
+    state: Mutex<QueueState>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct QueueState {
+    waiting: Option<(DiffRequest, oneshot::Sender<DiffResult>)>,
+    closed: bool,
+}
+
+impl DiffLoader {
+    /// Starts the thread, which ends when the loader is dropped.
+    pub fn new(repo: Repository) -> std::io::Result<Self> {
+        let queue = Arc::new(Queue::default());
+        let worker_queue = Arc::clone(&queue);
+        std::thread::Builder::new()
+            .name("diff".into())
+            .spawn(move || {
+                while let Some((request, sender)) = worker_queue.next() {
+                    // The pane no longer waits for it.
+                    if sender.is_canceled() {
+                        continue;
+                    }
+                    let result = repo
+                        .commit_diff(request.commit, &request.options)
+                        .map_err(|error| format!("{error:#}"));
+                    let _ = sender.send(result);
+                }
+            })?;
+        Ok(Self { queue })
+    }
+
+    /// Asks for the diff of `request`, in place of any request still waiting.
+    pub fn load(&self, request: DiffRequest) -> oneshot::Receiver<DiffResult> {
+        let (sender, receiver) = oneshot::channel();
+        self.queue.lock().waiting = Some((request, sender));
+        self.queue.changed.notify_one();
+        receiver
+    }
+}
+
+impl Drop for DiffLoader {
+    fn drop(&mut self) {
+        let mut state = self.queue.lock();
+        state.closed = true;
+        state.waiting = None;
+        drop(state);
+        self.queue.changed.notify_one();
+    }
+}
+
+impl Queue {
+    fn lock(&self) -> std::sync::MutexGuard<'_, QueueState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The next request to compute, or `None` once the loader is dropped.
+    fn next(&self) -> Option<(DiffRequest, oneshot::Sender<DiffResult>)> {
+        let mut state = self.lock();
+        loop {
+            if state.closed {
+                return None;
+            }
+            if let Some(waiting) = state.waiting.take() {
+                return Some(waiting);
+            }
+            state = self
+                .changed
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -392,6 +477,42 @@ mod tests {
     }
 
     #[test]
+    fn showing_a_commit_whose_load_failed_tries_again() {
+        let mut pane = DiffPane::default();
+        let request = pane.show_commit(commit('a')).unwrap();
+        pane.finish(request, Err("out of memory".to_owned()));
+        assert_eq!(pane.show_commit(commit('a')), Some(request));
+        assert!(matches!(pane.content(), DiffContent::Loading));
+    }
+
+    #[test]
+    fn the_context_size_waits_while_the_entire_file_shows() {
+        let mut pane = DiffPane::default();
+        pane.show_commit(commit('a'));
+        assert!(pane.toggle_entire_file().unwrap().options.entire_file);
+        assert_eq!(pane.more_lines(), None);
+        assert_eq!(pane.fewer_lines(), None);
+        assert_eq!(pane.options().context_lines, 3);
+    }
+
+    #[test]
+    fn clearing_shows_no_commit_and_keeps_the_options() {
+        let mut pane = DiffPane::default();
+        let request = pane.show_commit(commit('a')).unwrap();
+        pane.finish(request, Ok(vec![file("a.rs", FileChange::Added, 1, 0)]));
+        pane.toggle_ignore_whitespace();
+        pane.clear();
+        assert!(matches!(pane.content(), DiffContent::Empty));
+        assert_eq!(pane.commit(), None);
+        assert_eq!(pane.selected_file(), None);
+        assert!(pane.options().ignore_whitespace);
+        assert!(
+            pane.show_commit(commit('a')).is_some(),
+            "the cleared commit loads again"
+        );
+    }
+
+    #[test]
     fn keeps_the_error_of_a_failed_load() {
         let mut pane = DiffPane::default();
         let request = pane.show_commit(commit('a')).unwrap();
@@ -418,8 +539,9 @@ mod tests {
                 1,
             ),
         ]);
-        assert_eq!(files.list_name(0), "x86/avx512f.rs");
-        assert_eq!(files.list_name(1), "x86_64/avx512f.rs");
+        assert_eq!(files.list_name(0), Some("x86/avx512f.rs"));
+        assert_eq!(files.list_name(1), Some("x86_64/avx512f.rs"));
+        assert_eq!(files.list_name(2), None);
     }
 
     #[test]
