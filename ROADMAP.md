@@ -42,6 +42,11 @@ Findings from the first CI runs, 2026-12-21:
   Then answer the GPUI maintainers on it (done 2026-12-29).
   GPUI's [contributing guide](https://github.com/zed-industries/gpui/blob/main/CONTRIBUTING.md) lets an agent write the code, open the PR and push fixes until CI passes, but not hold the conversation with reviewers.
 
+- [ ] Run the diff bench at the desk, with the screen on and unlocked, so that its scroll can send wheel input:
+  `target\release\pargit-bench --repo <rust-lang/rust clone> --pargit target\release\pargit.exe --presentmon <PresentMon-2.6.1-x64.exe> --only pargit --diff f53c07b3ffd`,
+  then again with `--diff 3b93df83b2b` and a different `--out`.
+  While the user was away, an Explorer window covered the screen and stopped the scroll (ADR 0001, Results So Far).
+
 ## Milestone 0: Foundations
 
 - [x] Foundational decisions recorded as ADRs 0001-0007
@@ -93,10 +98,16 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,
     with a click on a commit or `--commit <revision>` to open one (#45)
-  - [ ] `pargit-ui`: the diff's colors; it uses GPUI Kit's dark theme, whose syntax colors have less contrast than the mockups' and need a theme proposal
+  - [ ] `pargit-ui`: the diff's colors; it uses GPUI Kit's dark theme, whose syntax colors have less contrast than the mockups' and need a theme proposal;
+    a new theme needs the bench's colored-text rule checked on its captures (`pargit-bench/src/rows.rs`)
   - [ ] `pargit-ui`: a divider to resize the graph and the diff pane, which now split the window 40 to 60; it needs a mockup
   - [ ] `pargit-ui`: grammars for languages other than Rust, the only one the spike builds in, with their effect on build time and binary size
   - [ ] `pargit-bench`: time to the first screen of the diff, its scroll smoothness, and memory with it open, against Fork where it applies
+    - [x] `--diff <revision>`: time to the first screen of the diff and to its syntax colors (#46; ADR 0001, Results So Far)
+    - [ ] Memory with the diff open and the scroll through it, from a run at the desk (Pending User Actions)
+    - [ ] Fork's side, timed with the commit opened by hand, since Fork's command line cannot open a commit
+  - [ ] GPUI Kit's diff: show each hunk's syntax colors as soon as they are ready;
+    on `3b93df83b2b` the colors come 1.3 s after the text, since the Kit highlights every hunk of the file first
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)

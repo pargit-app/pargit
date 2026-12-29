@@ -211,6 +211,28 @@ Builds before and after the fix, alternated in one session, missed these shares 
 The runs before the fix missed more than the runs above, so the size of the gain varies between sessions.
 Pargit gets the fix with the first GPUI rev bump after it merges.
 
+The diff spike opens a commit's diff from `pargit <repository> --commit <revision>`,
+and `pargit-bench --diff <revision>` times it (2026-12-30).
+The bench counts the diff as shown once 3% of its code area differs from the background, as for the graph's rows.
+It counts the code as colored once 0.2% of that area is light, saturated text,
+leaving out the yellow and cyan fringes that ClearType's antialiasing puts on plain text.
+Ranges over three warm launches each on rust-lang/rust, at Pargit's own window size:
+
+| Commit | Window | First screen of diff | Syntax colors |
+|---|---|---|---|
+| `f53c07b3ffd` | 205-228 ms | 319-348 ms | 344-372 ms |
+| `3b93df83b2b` (stress case) | about 215 ms | 427-433 ms | 1,723-1,776 ms |
+
+On the stress case the colors come 1.3 s after the text,
+because GPUI Kit's diff prepares the highlighting of every hunk of a file before it shows any of it.
+Memory with the diff open and the scroll through the diff are not measured yet:
+in these runs an Explorer window covered the screen, as it does while the user is away,
+so the bench stopped before the scroll, which sends real wheel input.
+Fork is not measured on the diff.
+Its command line takes a repository's path, it registers no URL scheme,
+and its binaries name no argument that opens a commit,
+so its side has to be timed with the commit opened by hand.
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.

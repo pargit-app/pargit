@@ -1,5 +1,5 @@
-//! Telling when a window shows its commit rows, by its pixels, with the same rule for every app
-//! (ADR 0001, decision 6).
+//! Telling when a window shows its commit rows, or its diff and the diff's syntax colors, by its pixels,
+//! with the same rule for every app (ADR 0001, decision 6).
 
 use std::collections::HashMap;
 
@@ -74,6 +74,62 @@ pub fn drawn_share(pixels: &[u32], width: usize, region: Region) -> f64 {
     drawn as f64 / inside.len() as f64
 }
 
+/// Syntax counts as colored once this share of the region is colored text.
+/// The first screen of rust-lang/rust commit `f53c07b3ffd` in Pargit is 0.5% to 0.8% colored text once highlighted,
+/// and under 0.05% before.
+pub const COLORED_SHARE: f64 = 0.002;
+
+/// A pixel of colored text is fairly light and saturated.
+/// Plain text is gray or nearly white, and the backgrounds that mark added and removed lines, or the changed words in them, are dark.
+const COLORED_LIGHTNESS: std::ops::RangeInclusive<f64> = 0.5..=0.9;
+const COLORED_SATURATION: f64 = 0.4;
+/// Hues, in degrees, of the fringes that ClearType's subpixel antialiasing leaves on the edges of light text on a dark background,
+/// read from Pargit's captures: yellow to orange on one side of each stem, cyan on the other.
+/// Colored text in them does not count, so plain text is not taken for highlighted.
+/// That leaves out orange, yellow and cyan tokens too:
+/// the first screens measured reach `COLORED_SHARE` on their blue and violet tokens,
+/// but a new syntax theme needs these bands and the share checked again on its captures.
+const FRINGE_HUES: [std::ops::RangeInclusive<f64>; 2] = [15.0..=75.0, 165.0..=212.0];
+
+/// The share of `region` that is colored text.
+/// `pixels` are rows of `width` 32-bit pixels with blue in the low byte.
+pub fn colored_share(pixels: &[u32], width: usize, region: Region) -> f64 {
+    let height = pixels.len() / width.max(1);
+    let x = (region.left * width as f64) as usize..(region.right * width as f64) as usize;
+    let y = (region.top * height as f64) as usize..(region.bottom * height as f64) as usize;
+    let area = x.len() * y.len();
+    if area == 0 {
+        return 0.;
+    }
+    let colored = y
+        .flat_map(|row| pixels[row * width..(row + 1) * width][x.clone()].iter())
+        .filter(|&&pixel| is_colored_text(pixel))
+        .count();
+    colored as f64 / area as f64
+}
+
+fn is_colored_text(pixel: u32) -> bool {
+    let [red, green, blue] =
+        [pixel >> 16, pixel >> 8, pixel].map(|channel| f64::from(channel as u8) / 255.);
+    let max = red.max(green).max(blue);
+    let min = red.min(green).min(blue);
+    let lightness = (max + min) / 2.;
+    if max == min || !COLORED_LIGHTNESS.contains(&lightness) {
+        return false;
+    }
+    let chroma = max - min;
+    let saturation = chroma / (1. - (2. * lightness - 1.).abs());
+    let hue = 60.
+        * if max == red {
+            ((green - blue) / chroma).rem_euclid(6.)
+        } else if max == green {
+            (blue - red) / chroma + 2.
+        } else {
+            (red - green) / chroma + 4.
+        };
+    saturation >= COLORED_SATURATION && !FRINGE_HUES.iter().any(|fringe| fringe.contains(&hue))
+}
+
 fn close(a: u32, b: u32) -> bool {
     (0..3).all(|channel| {
         let (a, b) = ((a >> (channel * 8)) as u8, (b >> (channel * 8)) as u8);
@@ -124,6 +180,28 @@ mod tests {
         let share = drawn_share(&pixels, 100, WHOLE);
         assert!((share - 0.1).abs() < 0.001, "{share}");
         assert!(share >= ROWS_SHOWN_SHARE);
+    }
+
+    #[test]
+    fn colored_text_counts_and_plain_text_and_line_backgrounds_do_not() {
+        // A keyword in the Kit's dark theme, violet, as Pargit's captures show it.
+        let keyword = 0x00cba6f7;
+        // Plain text, an added line's green background, a changed word's stronger green, the background,
+        // and ClearType's fringes on white text, from the same captures.
+        for plain in [
+            0x00d5d8de, 0x00203a28, 0x00285a32, 0x001c1e23, 0x00fafad7, 0x0074c2e8, 0x00e8c56a,
+            0x00a6d7fa, 0x00e9fae8,
+        ] {
+            let pixels = vec![plain; 100 * 50];
+            assert_eq!(colored_share(&pixels, 100, WHOLE), 0., "{plain:06x}");
+        }
+        let mut pixels = vec![0x00203a28; 100 * 50];
+        for pixel in pixels.iter_mut().step_by(50) {
+            *pixel = keyword;
+        }
+        let share = colored_share(&pixels, 100, WHOLE);
+        assert!((share - 0.02).abs() < 0.001, "{share}");
+        assert!(share >= COLORED_SHARE);
     }
 
     #[test]

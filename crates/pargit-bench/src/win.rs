@@ -126,6 +126,7 @@ fn window_rect(window: Hwnd) -> RECT {
 }
 
 /// A capture of a window: rows of `width` pixels, blue in the low byte.
+#[derive(Clone)]
 pub struct Capture {
     pub width: usize,
     pub pixels: Vec<u32>,
