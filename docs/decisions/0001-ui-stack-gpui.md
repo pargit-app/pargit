@@ -154,7 +154,14 @@ Waiting three frames or 100 ms longer before using all readers made no differenc
 and cost 40 to 70 ms of the whole history.
 If the view draws no frame, as when the window is minimized, the load uses all readers 1 s after its first part.
 The rest of the whole history is the date-order walk in gix, about 1.1 s on its own, and the lane layout, about 0.3 s.
-gix also takes about 500 ms to start that walk before it gives the first commit.
+
+gix's date-order walk counts the children of every commit from its starting refs down to the oldest of them before it gives the first commit, as `git rev-list --date-order` does.
+On rust-lang/rust the oldest are the release tags `0.1` to `0.3` from 2012,
+so on 2026-12-29, with a warm cache, the first commit came after 190 ms of a walk that took 425 ms in all in that run (215 ms for `git rev-list --date-order --all -n 1`).
+A throwaway build that started from only the newest refs, and so walked in the wrong order, drew the first rows about 210 ms sooner
+(241 to 288 ms after launch instead of 446 to 525 ms, over 10 launches each), and the whole history about 90 ms sooner.
+A fix would hold old starting refs back until the walk reaches their date, inside gix's walker.
+The user chose not to make it for now: the gain is small, and the complete git in Rust that ROADMAP.md plans will have its own walk.
 
 Pargit's missed refreshes do not come from its CPU work (measured on 2026-12-28, on the 143.98 Hz display, whose refresh is 6.94 ms).
 Its own frame timing puts the work from the vsync signal to the start of the present call at 1.5 ms (median) and 2.1 ms (p99),
