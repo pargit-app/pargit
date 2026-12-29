@@ -90,7 +90,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [ ] `pargit-git`: name the enclosing function after `@@` with git's built-in patterns for the diff drivers that `.gitattributes` names, such as rust-lang/rust's `*.rs diff=rust`;
     only git's default rule is in place, so those headers differ from git's
   - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
-  - [ ] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread
+  - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [ ] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons
   - [ ] `pargit-bench`: time to the first screen of the diff, its scroll smoothness, and memory with it open, against Fork where it applies
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
@@ -126,6 +126,11 @@ UI design work (layout, theme, navigation) comes to the user as proposals with m
 - **Packaging and distribution:** its own ADR (installer, code signing, auto-update, bundled git).
   Release pipeline builds binaries for all platforms.
 - **Full Fork parity:** work through `docs/parity/fork.md`.
+
+Ideas the user noted for later, not scheduled:
+
+- **Typed context size:** holding the diff's fewer- or more-lines button for about a second opens a tooltip
+  that shows the number of context lines and lets the user type a new one (the user, 2026-12-29).
 
 ## Long-Term Tracks
 

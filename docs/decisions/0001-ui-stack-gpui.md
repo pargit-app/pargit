@@ -118,6 +118,7 @@ Facts as of 2026-12-21:
    - tree-sitter colors the code: it highlighted a 3 MB Rust file in 0.5 s, where syntect took 5.5 s, at three to five times syntect's peak memory.
    - The diff sits beside a list of the commit's files, and switches between one column and side by side.
    - Icons at the right end of the file's header show fewer or more lines around each change, show the entire file, and hide whitespace changes.
+     Each click on the context icons changes the context by one line.
      The layout switch joins its two icons in one bordered box, with the chosen one filled.
 
 ## Results So Far
