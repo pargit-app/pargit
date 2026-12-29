@@ -115,7 +115,7 @@ Facts as of 2026-12-21:
    The user chose its design from mockups on 2026-12-29 (`docs/proposals/diff-view.md`):
    - It is GPUI Kit's read-only diff component, fed a unified patch that `pargit-git` writes with gix.
      Writing Pargit's own view was the other option; it could color whole files instead of only the lines in the patch.
-   - tree-sitter colors the code: it highlighted a 3 MB Rust file in 0.5 s, where syntect took 5.5 s, at two to five times syntect's memory.
+   - tree-sitter colors the code: it highlighted a 3 MB Rust file in 0.5 s, where syntect took 5.5 s, at three to five times syntect's peak memory.
    - The diff sits beside a list of the commit's files, and switches between one column and side by side.
    - Icons at the right end of the file's header show fewer or more lines around each change, show the entire file, and hide whitespace changes.
      The layout switch joins its two icons in one bordered box, with the chosen one filled.
