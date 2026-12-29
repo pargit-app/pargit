@@ -26,6 +26,7 @@ The user chose on 2026-12-29:
    fewer lines, more lines, entire file, hide whitespace, and the layout switch.
    The user asked for context icons with a minus and a plus, as Fork's have;
    they pair a minus or a plus with a stack of lines, and their tooltips give the number of context lines.
+   Each click changes the context by one line, down to none (the user, 2026-12-29, over steps that grow and over doubling).
    The layout switch is B of the switch mockups:
    the one-column and side-by-side icons joined in one bordered box, with the chosen one filled.
 
