@@ -1,7 +1,10 @@
 # Proposal: Syntax-Highlighted Diff View
 
-- Status: decisions 1 to 3 taken on 2026-12-29 (see Outcome); the placement of the view's controls is open.
-- Mockups: [diff-view-mockups.html](diff-view-mockups.html), drawn from the first hunks of `avx512f.rs` in rust-lang/rust commit `f53c07b3ffd`.
+- Status: accepted on 2026-12-29; see Outcome.
+- Mockups, drawn from the first hunks of `avx512f.rs` in rust-lang/rust commit `f53c07b3ffd`:
+  [diff-view-mockups.html](diff-view-mockups.html) (layouts),
+  [diff-view-controls-mockups.html](diff-view-controls-mockups.html) (where the controls go),
+  and [diff-view-switch-mockups.html](diff-view-switch-mockups.html) (the header's icons and layout switch).
 
 Milestone 1 ends with a large syntax-highlighted diff (ADR 0001, decision 6):
 the spike must show that GPUI renders one quickly and scrolls it smoothly, measured against Fork where it applies.
@@ -18,7 +21,12 @@ The user chose on 2026-12-29:
    two buttons that show more and fewer lines of context around each change,
    a toggle that shows the entire file,
    and a toggle that hides changes in whitespace.
-   Where these controls go is drawn in [diff-view-controls-mockups.html](diff-view-controls-mockups.html), for the user to choose.
+4. **Controls:** B of the controls mockups, icons with tooltips at the right end of the selected file's header, in this order:
+   fewer lines, more lines, entire file, hide whitespace, and the layout switch.
+   The user asked for context icons with a minus and a plus, as Fork's have;
+   they pair a minus or a plus with a stack of lines, and their tooltips give the number of context lines.
+   The layout switch is B of the switch mockups:
+   the one-column and side-by-side icons joined in one bordered box, with the chosen one filled.
 
 Showing the entire file means asking gix for a patch whose context covers the whole file,
 so the Kit's component then colors every line from the whole text.

@@ -3,7 +3,8 @@
 - Status: Accepted, gated by the milestone 1 spike
 - Date: 2026-12-21
 - Decided by: the user, in [proposal 0001](../proposals/0001-foundations.md), decision 1 and its follow-up;
-  the graph view in decision 6 from [the graph view proposal](../proposals/graph-view.md) (2026-12-27)
+  the graph view in decision 6 from [the graph view proposal](../proposals/graph-view.md) (2026-12-27),
+  and the diff view in decision 6 from [the diff view proposal](../proposals/diff-view.md) (2026-12-29)
 
 ## Context
 
@@ -109,6 +110,15 @@ Facts as of 2026-12-21:
      Narrowing lanes down to 5 px on wide histories was mocked up and turned down for consistency.
    - Lines are straight, and every commit dot is filled.
    Capping and clipping the graph column, scrolling the graph column on its own, and shortening long lines to stubs as gitk does were the other options.
+   The large diff is rust-lang/rust commit `f53c07b3ffd` (16 files, 21,802 lines added and 18,456 removed),
+   with `3b93df83b2b` (121,589 changed lines in one generated file) as the stress case.
+   The user chose its design from mockups on 2026-12-29 (`docs/proposals/diff-view.md`):
+   - It is GPUI Kit's read-only diff component, fed a unified patch that `pargit-git` writes with gix.
+     Writing Pargit's own view was the other option; it could color whole files instead of only the lines in the patch.
+   - tree-sitter colors the code: it highlighted a 3 MB Rust file in 0.5 s, where syntect took 5.5 s, at two to five times syntect's memory.
+   - The diff sits beside a list of the commit's files, and switches between one column and side by side.
+   - Icons at the right end of the file's header show fewer or more lines around each change, show the entire file, and hide whitespace changes.
+     The layout switch joins its two icons in one bordered box, with the chosen one filled.
 
 ## Results So Far
 
