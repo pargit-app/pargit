@@ -17,6 +17,8 @@ use pargit_core::format::{commit_date, short_hash};
 use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
 use pargit_git::{CommitId, ReaderLimit};
 
+use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
+
 const ROW_HEIGHT: Pixels = px(24.);
 const LANE_WIDTH: Pixels = px(12.);
 const LINE_WIDTH: Pixels = px(1.75);
@@ -35,12 +37,6 @@ const MONOSPACE_FONT: &str = if cfg!(windows) {
 };
 
 // The mockup's colors; theming comes later through a proposal.
-const BACKGROUND: u32 = 0x1c1e23;
-const TEXT: u32 = 0xd5d8de;
-const SELECTED_BACKGROUND: u32 = 0x2b3a55;
-const SELECTED_TEXT: u32 = 0xe6e9ef;
-const MUTED_TEXT: u32 = 0x8b919c;
-const BORDER: u32 = 0x2c3038;
 const SCROLLBAR_TRACK: u32 = 0x2a2e36;
 const SCROLLBAR_THUMB: u32 = 0x4b5260;
 const LANE_COLORS: [u32; 8] = [
@@ -238,7 +234,7 @@ impl GraphView {
                     .flex()
                     .when(self.selected == Some(commit.id), |row| {
                         row.bg(rgb(SELECTED_BACKGROUND))
-                            .text_color(rgb(SELECTED_TEXT))
+                            .text_color(rgb(STRONG_TEXT))
                     })
                     .on_click(move |_, _, cx| view.update(cx, |view, cx| view.click_row(index, cx)))
                     .child(

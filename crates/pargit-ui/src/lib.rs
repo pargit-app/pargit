@@ -3,6 +3,7 @@
 //! Views render state from `pargit-core` and forward input to it.
 //! GPUI and GPUI Kit come from `vendor/gpui-kit` (see `docs/decisions/0001-ui-stack-gpui.md`).
 
+mod colors;
 pub mod diff_view;
 #[cfg(any(feature = "frame-timing", test))]
 pub mod frame_timing;
@@ -32,11 +33,10 @@ impl RepositoryView {
     /// in any form that `git rev-parse` accepts.
     pub fn open(path: PathBuf, commit: Option<String>, cx: &mut Context<Self>) -> Self {
         let repo = Repository::discover(&path);
-        let commit = commit.map(|revision| match &repo {
-            Ok(repo) => repo
-                .find_commit(&revision)
-                .map_err(|error| format!("{error:#}")),
-            Err(_) => Err(format!("could not open the commit {revision}")),
+        // Without a repository, the diff pane already says why, and no commit can be found.
+        let commit = commit.zip(repo.as_ref().ok()).map(|(revision, repo)| {
+            repo.find_commit(&revision)
+                .map_err(|error| format!("{error:#}"))
         });
         let graph = cx.new(|cx| GraphView::open(path, cx));
         let diff = cx.new(|cx| DiffView::new(repo.map_err(|error| format!("{error:#}")), cx));
@@ -89,7 +89,7 @@ impl Render for RepositoryView {
                     .flex_1()
                     .min_h_0()
                     .border_t_1()
-                    .border_color(rgb(0x2c3038))
+                    .border_color(rgb(colors::BORDER))
                     .child(self.diff.clone()),
             )
     }

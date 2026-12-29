@@ -8,13 +8,17 @@ use std::ops::Range;
 
 use gpui_kit::base::{ObservedElement, TestSupportExt as _};
 use gpui_kit::component::Icon;
-use gpui_kit::component::diff::{Diff, DiffChangeIndicator, DiffFile, DiffMode, DiffState};
+use gpui_kit::component::diff::{
+    Diff, DiffChangeIndicator, DiffFile, DiffMode, DiffSide, DiffState,
+};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pargit_core::diff::{DiffContent, DiffLayout, DiffLoader, DiffPane, DiffRequest};
 use pargit_core::format::line_count;
 use pargit_git::{CommitId, DiffOptions, FileDiff, Repository};
+
+use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
 
 const FILE_LIST_WIDTH: Pixels = px(250.);
 const FILE_ROW_HEIGHT: Pixels = px(22.);
@@ -23,12 +27,6 @@ const CONTROL_WIDTH: Pixels = px(24.);
 const CONTROL_HEIGHT: Pixels = px(22.);
 const SWITCH_CELL_HEIGHT: Pixels = px(20.);
 
-const BACKGROUND: u32 = 0x1c1e23;
-const TEXT: u32 = 0xd5d8de;
-const STRONG_TEXT: u32 = 0xe6e9ef;
-const MUTED_TEXT: u32 = 0x8b919c;
-const BORDER: u32 = 0x2c3038;
-const SELECTED_BACKGROUND: u32 = 0x2b3a55;
 const ADDED: u32 = 0x57b26a;
 const REMOVED: u32 = 0xe0605a;
 const CONTROL_TEXT: u32 = 0xaab0bb;
@@ -48,16 +46,22 @@ type ParsedFile = Result<DiffFile, String>;
 
 pub struct DiffView {
     pane: DiffPane,
-    /// `None` when the repository could not be opened; `notice` then says why.
+    /// `None` when the repository could not be opened; `repository_error` then says why.
     loader: Option<DiffLoader>,
+    repository_error: Option<String>,
+    /// Why the commit named on the command line could not be found, until another commit is shown.
     notice: Option<String>,
     subject: Option<String>,
-    /// The patches of the files in `pane`, in the same order.
-    parsed: Vec<ParsedFile>,
+    /// Each file's parsed patch once it has been selected, in the order of the pane's files.
+    /// Only the files the user looks at are parsed, so the first file shows without waiting for the others.
+    parsed: Vec<Option<ParsedFile>>,
     state: Entity<DiffState>,
+    /// The commit whose file the Kit's state holds, to keep the scroll position only within one commit.
+    shown_commit: Option<CommitId>,
     files: UniformListScrollHandle,
     /// Dropping it drops the receiver, so the loader skips a request that is still waiting.
     loading: Task<()>,
+    parsing: Task<()>,
 }
 
 impl DiffView {
@@ -68,19 +72,22 @@ impl DiffView {
             DiffLoader::new(repo)
                 .map_err(|error| format!("could not start the diff thread: {error}"))
         });
-        let (loader, notice) = match loader {
+        let (loader, repository_error) = match loader {
             Ok(loader) => (Some(loader), None),
             Err(error) => (None, Some(error)),
         };
         Self {
             pane: DiffPane::default(),
             loader,
-            notice,
+            repository_error,
+            notice: None,
             subject: None,
             parsed: Vec::new(),
             state,
+            shown_commit: None,
             files: UniformListScrollHandle::new(),
             loading: Task::ready(()),
+            parsing: Task::ready(()),
         }
     }
 
@@ -89,8 +96,12 @@ impl DiffView {
     }
 
     pub fn show_commit(&mut self, commit: CommitId, subject: String, cx: &mut Context<Self>) {
+        self.notice = None;
         self.subject = Some(subject);
         let request = self.pane.show_commit(commit);
+        if request.is_some() {
+            self.files.scroll_to_item(0, ScrollStrategy::Top);
+        }
         self.load(request, cx);
     }
 
@@ -101,6 +112,9 @@ impl DiffView {
     }
 
     pub fn select_file(&mut self, index: usize, cx: &mut Context<Self>) {
+        if self.pane.selected() == Some(index) {
+            return;
+        }
         self.pane.select_file(index);
         self.show_selected_file(cx);
     }
@@ -135,8 +149,7 @@ impl DiffView {
         cx.notify();
     }
 
-    /// Computes the diff on the loader's thread, then parses each file's patch on the background executor,
-    /// so that neither blocks a frame.
+    /// Computes the diff on the loader's thread, so that it never blocks a frame.
     fn load(&mut self, request: Option<DiffRequest>, cx: &mut Context<Self>) {
         cx.notify();
         let (Some(request), Some(loader)) = (request, &self.loader) else {
@@ -148,43 +161,100 @@ impl DiffView {
             let Ok(result) = receiver.await else {
                 return;
             };
-            let (result, parsed) = cx
-                .background_spawn(async move {
-                    let parsed = match &result {
-                        Ok(files) => files.iter().map(parse).collect(),
-                        Err(_) => Vec::new(),
-                    };
-                    (result, parsed)
-                })
-                .await;
-            let _ = view.update(cx, |view, cx| view.finish(request, result, parsed, cx));
+            let _ = view.update(cx, |view, cx| view.finish(request, result, cx));
         });
+    }
+
+    fn is_current(&self, request: DiffRequest) -> bool {
+        self.pane.commit() == Some(request.commit) && self.pane.options() == request.options
     }
 
     fn finish(
         &mut self,
         request: DiffRequest,
         result: Result<Vec<FileDiff>, String>,
-        parsed: Vec<ParsedFile>,
         cx: &mut Context<Self>,
     ) {
-        if self.pane.commit() != Some(request.commit) || self.pane.options() != request.options {
+        if !self.is_current(request) {
             return;
         }
         self.pane.finish(request, result);
-        self.parsed = parsed;
+        let files = match self.pane.content() {
+            DiffContent::Loaded(files) => files.len(),
+            _ => 0,
+        };
+        self.parsed = vec![None; files];
         self.show_selected_file(cx);
     }
 
+    /// Hands the selected file to the Kit, parsing its patch on the background executor first if it has not been.
+    /// Until then the Kit keeps the file it shows.
     fn show_selected_file(&mut self, cx: &mut Context<Self>) {
-        let file = self
-            .pane
-            .selected()
-            .and_then(|index| self.parsed.get(index))
-            .and_then(|parsed| parsed.as_ref().ok())
-            .cloned();
-        self.state.update(cx, |state, cx| state.set_files(file, cx));
         cx.notify();
+        let Some(index) = self.pane.selected() else {
+            self.show_parsed(None, cx);
+            return;
+        };
+        match self.parsed.get(index) {
+            Some(Some(parsed)) => {
+                let file = parsed.as_ref().ok().cloned();
+                self.show_parsed(file, cx);
+            }
+            Some(None) => {
+                let (Some(file), Some(commit)) = (self.pane.selected_file(), self.pane.commit())
+                else {
+                    return;
+                };
+                let patch = file.patch.clone();
+                let request = DiffRequest {
+                    commit,
+                    options: self.pane.options(),
+                };
+                self.parsing = cx.spawn(async move |view, cx| {
+                    let parsed = cx.background_spawn(async move { parse(&patch) }).await;
+                    let _ = view.update(cx, |view, cx| {
+                        if !view.is_current(request) {
+                            return;
+                        }
+                        if let Some(slot) = view.parsed.get_mut(index) {
+                            *slot = Some(parsed);
+                        }
+                        if view.pane.selected() == Some(index) {
+                            view.show_selected_file(cx);
+                        }
+                    });
+                });
+            }
+            None => {}
+        }
+    }
+
+    /// Replaces the Kit's file.
+    /// The new diff of the file on screen, as after a change of the options, opens where the old one was scrolled to,
+    /// less the height of the pinned file header:
+    /// `scroll_to_line` scrolls up by that height so the line is not hidden under it,
+    /// and the Kit keeps its exact restore, `rebuild_at_anchor`, to itself.
+    fn show_parsed(&mut self, file: Option<DiffFile>, cx: &mut Context<Self>) {
+        let commit = self.pane.commit();
+        let same_commit = self.shown_commit == commit;
+        self.shown_commit = commit;
+        self.state.update(cx, |state, cx| {
+            let same_file = same_commit
+                && matches!((&file, state.files().first()), (Some(new), Some(old)) if new.path() == old.path());
+            let top = same_file
+                .then(|| {
+                    state
+                        .top_visible_line(DiffSide::Modified)
+                        .or_else(|| state.top_visible_line(DiffSide::Original))
+                })
+                .flatten();
+            state.set_files(file, cx);
+            if let Some(top) = top
+                && state.has_line(&top)
+            {
+                state.scroll_to_line(top, cx);
+            }
+        });
     }
 
     fn render_file_rows(&self, range: Range<usize>, view: &Entity<Self>) -> Vec<AnyElement> {
@@ -227,17 +297,16 @@ impl DiffView {
             .collect()
     }
 
+    /// The column stays while a commit loads, so that the diff beside it does not move.
     fn render_file_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let DiffContent::Loaded(files) = self.pane.content() else {
-            return div().into_any_element();
+        let files = match self.pane.content() {
+            DiffContent::Loaded(files) => Some(files),
+            _ => None,
         };
-        let summary = format!(
-            " in {} {}",
-            files.len(),
-            if files.len() == 1 { "file" } else { "files" }
-        );
         let view = cx.entity();
         div()
+            .id("file-list")
+            .test_support()
             .w(FILE_LIST_WIDTH)
             .flex_none()
             .h_full()
@@ -245,50 +314,61 @@ impl DiffView {
             .flex_col()
             .border_r_1()
             .border_color(rgb(BORDER))
-            .child(
-                div()
-                    .px(px(10.))
-                    .py(px(8.))
-                    .border_b_1()
-                    .border_color(rgb(BORDER))
-                    .when_some(self.subject.clone(), |meta, subject| {
-                        meta.child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(STRONG_TEXT))
-                                .mb(px(2.))
-                                .child(SharedString::from(subject)),
-                        )
+            .when(self.pane.commit().is_some(), |column| {
+                column.child(
+                    div()
+                        .px(px(10.))
+                        .py(px(8.))
+                        .border_b_1()
+                        .border_color(rgb(BORDER))
+                        .when_some(self.subject.clone(), |meta, subject| {
+                            meta.child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(STRONG_TEXT))
+                                    .mb(px(2.))
+                                    .child(SharedString::from(subject)),
+                            )
+                        })
+                        .when_some(files, |meta, files| {
+                            meta.child(
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .text_color(rgb(ADDED))
+                                            .child(format!("+{}", line_count(files.lines_added()))),
+                                    )
+                                    .child(
+                                        div().text_color(rgb(REMOVED)).child(format!(
+                                            "−{}",
+                                            line_count(files.lines_removed())
+                                        )),
+                                    )
+                                    .child(format!(
+                                        " in {} {}",
+                                        files.len(),
+                                        if files.len() == 1 { "file" } else { "files" }
+                                    )),
+                            )
+                        }),
+                )
+            })
+            .when_some(files, |column, files| {
+                column.child(
+                    uniform_list("files", files.len(), move |range, _, cx| {
+                        view.read(cx).render_file_rows(range, &view)
                     })
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_color(rgb(ADDED))
-                                    .child(format!("+{}", line_count(files.lines_added()))),
-                            )
-                            .child(
-                                div()
-                                    .text_color(rgb(REMOVED))
-                                    .child(format!("−{}", line_count(files.lines_removed()))),
-                            )
-                            .child(summary),
-                    ),
-            )
-            .child(
-                uniform_list("files", files.len(), move |range, _, cx| {
-                    view.read(cx).render_file_rows(range, &view)
-                })
-                .track_scroll(&self.files)
-                .flex_1(),
-            )
-            .into_any_element()
+                    .track_scroll(&self.files)
+                    .flex_1(),
+                )
+            })
     }
 
     fn render_diff(&self, cx: &mut Context<Self>) -> AnyElement {
-        let message = match (&self.notice, self.pane.content()) {
+        let notice = self.repository_error.as_ref().or(self.notice.as_ref());
+        let message = match (notice, self.pane.content()) {
             (Some(notice), _) => Some(notice.clone()),
             (None, DiffContent::Empty) => Some("Select a commit to see its changes.".to_owned()),
             (None, DiffContent::Loading) => Some("Loading the changes…".to_owned()),
@@ -304,16 +384,23 @@ impl DiffView {
         let Some(file) = self.pane.selected_file() else {
             return div().into_any_element();
         };
-        let parsed = self
+        match self
             .pane
             .selected()
-            .and_then(|index| self.parsed.get(index));
-        if let Some(Err(error)) = parsed {
-            return centered(format!(
-                "The patch of {} could not be read: {error}",
-                file.path
-            ))
-            .into_any_element();
+            .and_then(|index| self.parsed.get(index))
+        {
+            Some(Some(Err(error))) => {
+                return centered(format!(
+                    "The patch of {} could not be read: {error}",
+                    file.path
+                ))
+                .into_any_element();
+            }
+            // Parsing; the Kit's file stays on screen if it is this one, as after a change of the options.
+            Some(None) if !self.kit_shows(file, cx) => {
+                return centered("Loading the changes…".to_owned()).into_any_element();
+            }
+            _ => {}
         }
         let header = Header {
             name: match &file.previous_path {
@@ -337,6 +424,19 @@ impl DiffView {
             .flex_1()
             .min_w_0()
             .into_any_element()
+    }
+}
+
+impl DiffView {
+    /// Whether the Kit holds a diff of `file` from the commit on screen.
+    fn kit_shows(&self, file: &FileDiff, cx: &App) -> bool {
+        self.shown_commit == self.pane.commit()
+            && self
+                .state
+                .read(cx)
+                .files()
+                .first()
+                .is_some_and(|shown| shown.path().as_ref() == file.path)
     }
 }
 
@@ -388,6 +488,13 @@ impl Header {
         } = self.clone();
         let context = options.context_lines;
         let context_changes = !options.entire_file;
+        let context_tooltip = |more_or_fewer: &str| {
+            if context_changes {
+                format!("Show {more_or_fewer} lines around each change (now {context})")
+            } else {
+                "The entire file shows, so the lines around each change do not apply".to_owned()
+            }
+        };
         let action = |handler: fn(&mut DiffView, &mut Context<DiffView>)| {
             let view = view.clone();
             move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
@@ -426,26 +533,26 @@ impl Header {
                     .children(line_counts(lines_added, lines_removed)),
             )
             .child(
-                control("fewer-lines", FEWER_LINES_ICON, px(16.), false)
-                    .tooltip_text(format!(
-                        "Show fewer lines around each change (now {context})"
-                    ))
-                    .when(context_changes && context > 0, |control| {
-                        control.on_click(action(DiffView::fewer_lines))
-                    })
-                    .when(!context_changes || context == 0, |control| {
-                        control.opacity(0.4)
-                    }),
+                control(
+                    "fewer-lines",
+                    FEWER_LINES_ICON,
+                    px(16.),
+                    Toggle::Off,
+                    context_changes && context > 0,
+                )
+                .tooltip_text(context_tooltip("fewer"))
+                .on_click(action(DiffView::fewer_lines)),
             )
             .child(
-                control("more-lines", MORE_LINES_ICON, px(16.), false)
-                    .tooltip_text(format!(
-                        "Show more lines around each change (now {context})"
-                    ))
-                    .when(context_changes, |control| {
-                        control.on_click(action(DiffView::more_lines))
-                    })
-                    .when(!context_changes, |control| control.opacity(0.4)),
+                control(
+                    "more-lines",
+                    MORE_LINES_ICON,
+                    px(16.),
+                    Toggle::Off,
+                    context_changes,
+                )
+                .tooltip_text(context_tooltip("more"))
+                .on_click(action(DiffView::more_lines)),
             )
             .child(separator())
             .child(
@@ -453,7 +560,8 @@ impl Header {
                     "entire-file",
                     ENTIRE_FILE_ICON,
                     px(14.),
-                    options.entire_file,
+                    Toggle::from(options.entire_file),
+                    true,
                 )
                 .tooltip_text("Show the entire file")
                 .on_click(action(DiffView::toggle_entire_file)),
@@ -463,7 +571,8 @@ impl Header {
                     "ignore-whitespace",
                     WHITESPACE_ICON,
                     px(14.),
-                    options.ignore_whitespace,
+                    Toggle::from(options.ignore_whitespace),
+                    true,
                 )
                 .tooltip_text("Hide changes in whitespace")
                 .on_click(action(DiffView::toggle_ignore_whitespace)),
@@ -498,8 +607,8 @@ impl Header {
     }
 }
 
-fn parse(file: &FileDiff) -> ParsedFile {
-    let mut files = DiffFile::parse(&file.patch).map_err(|error| error.to_string())?;
+fn parse(patch: &str) -> ParsedFile {
+    let mut files = DiffFile::parse(patch).map_err(|error| error.to_string())?;
     if files.is_empty() {
         return Err("it holds no file".to_owned());
     }
@@ -537,12 +646,26 @@ fn icon(svg: &'static [u8], width: Pixels) -> Icon {
     Icon::default().data(svg).w(width).h(px(14.))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Toggle {
+    On,
+    Off,
+}
+
+impl From<bool> for Toggle {
+    fn from(on: bool) -> Self {
+        if on { Self::On } else { Self::Off }
+    }
+}
+
 /// A header control: an icon in a square that is filled while its toggle is on.
+/// A disabled control is faded, and its clicks do nothing; its tooltip says why.
 fn control(
     id: &'static str,
     svg: &'static [u8],
     width: Pixels,
-    on: bool,
+    toggle: Toggle,
+    enabled: bool,
 ) -> ObservedElement<Stateful<Div>> {
     div()
         .id(id)
@@ -555,12 +678,10 @@ fn control(
         .justify_center()
         .rounded(px(4.))
         .text_color(rgb(CONTROL_TEXT))
-        .map(|control| {
-            if on {
-                control.bg(rgb(CONTROL_ON)).text_color(rgb(0xffffff))
-            } else {
-                control.hover(|style| style.bg(rgb(CONTROL_HOVER)))
-            }
+        .map(|control| match (toggle, enabled) {
+            (_, false) => control.opacity(0.4),
+            (Toggle::On, true) => control.bg(rgb(CONTROL_ON)).text_color(rgb(0xffffff)),
+            (Toggle::Off, true) => control.hover(|style| style.bg(rgb(CONTROL_HOVER))),
         })
         .child(icon(svg, width))
 }
@@ -606,9 +727,9 @@ impl<E: StatefulInteractiveElement> TooltipText for E {
 mod tests {
     // No `use super::*`: it would bring in `gpui_kit::*`,
     // whose `test` macro then captures the plain `#[test]` that `#[gpui::test]` expands to.
-    use super::{DiffView, FILE_LIST_WIDTH, parse};
+    use super::{DiffView, FILE_LIST_WIDTH};
     use gpui_kit::base::Root;
-    use gpui_kit::component::diff::DiffMode;
+    use gpui_kit::component::diff::{DiffLinePosition, DiffMode, DiffSide};
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{AppContext, Entity, TestAppContext, WindowHandle, px};
     use pargit_core::diff::{DiffContent, DiffLayout, DiffRequest};
@@ -641,7 +762,7 @@ mod tests {
         });
         let view = entity.unwrap();
         if notice.is_none() {
-            view.update(cx, |view, _| view.notice = None);
+            view.update(cx, |view, _| view.repository_error = None);
         }
         (window, view)
     }
@@ -652,14 +773,13 @@ mod tests {
         view.update(cx, |view, cx| {
             let commit = CommitId::from_hex(&"a".repeat(40)).unwrap();
             view.show_commit(commit, "change two files".to_owned(), cx);
-            let files = vec![file("src/a.rs"), file("src/b.rs")];
-            let parsed = files.iter().map(parse).collect();
             let request = DiffRequest {
                 commit,
                 options: view.pane.options(),
             };
-            view.finish(request, Ok(files), parsed, cx);
+            view.finish(request, Ok(vec![file("src/a.rs"), file("src/b.rs")]), cx);
         });
+        cx.run_until_parked();
         (window, view)
     }
 
@@ -690,7 +810,120 @@ mod tests {
             window.click(("file", 1usize), cx)
         })
         .unwrap();
+        cx.run_until_parked();
         assert_eq!(shown_path(&view, cx), "src/b.rs");
+    }
+
+    #[gpui::test]
+    fn new_options_keep_the_file_scrolled_where_it_was(cx: &mut TestAppContext) {
+        let (window, view) = open(cx, None);
+        let commit = CommitId::from_hex(&"a".repeat(40)).unwrap();
+        let long_file = || {
+            let mut patch = "diff --git a/long.rs b/long.rs\n--- a/long.rs\n+++ b/long.rs\n@@ -1,200 +1,200 @@\n".to_owned();
+            for line in 1..=200 {
+                patch.push_str(&format!(
+                    "-let old_{line} = {line};\n+let new_{line} = {line};\n"
+                ));
+            }
+            FileDiff {
+                lines_added: 200,
+                lines_removed: 200,
+                patch,
+                ..file("long.rs")
+            }
+        };
+        let render = |cx: &mut TestAppContext| {
+            cx.update_window(window.into(), |_, window, cx| window.render_frame(cx))
+                .unwrap();
+        };
+        let top = |cx: &mut TestAppContext| {
+            view.read_with(cx, |view, cx| {
+                view.state
+                    .read(cx)
+                    .top_visible_line(DiffSide::Modified)
+                    .map(|line| line.line())
+            })
+        };
+        view.update(cx, |view, cx| {
+            view.show_commit(commit, "a long change".to_owned(), cx);
+            let request = DiffRequest {
+                commit,
+                options: view.pane.options(),
+            };
+            view.finish(request, Ok(vec![long_file()]), cx);
+        });
+        cx.run_until_parked();
+        render(cx);
+        view.update(cx, |view, cx| {
+            view.state.update(cx, |state, cx| {
+                state.scroll_to_line(
+                    DiffLinePosition::new("long.rs", DiffSide::Modified, 150),
+                    cx,
+                )
+            })
+        });
+        render(cx);
+        let before = top(cx).expect("the diff is laid out");
+        assert!(before > 100, "scrolled to line {before}");
+
+        view.update(cx, |view, cx| {
+            view.toggle_ignore_whitespace(cx);
+            let request = DiffRequest {
+                commit,
+                options: view.pane.options(),
+            };
+            view.finish(request, Ok(vec![long_file()]), cx);
+        });
+        cx.run_until_parked();
+        render(cx);
+        let after = top(cx).expect("the diff is laid out");
+        assert!(
+            (before - 2..=before).contains(&after),
+            "line {before} was on top, and line {after} is after the reload"
+        );
+    }
+
+    #[gpui::test]
+    fn parses_only_the_files_the_user_looks_at(cx: &mut TestAppContext) {
+        let (_, view) = loaded(cx);
+        let parsed = |cx: &mut TestAppContext| {
+            view.read_with(cx, |view, _| {
+                view.parsed.iter().map(Option::is_some).collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(parsed(cx), [true, false]);
+        view.update(cx, |view, cx| view.select_file(1, cx));
+        cx.run_until_parked();
+        assert_eq!(parsed(cx), [true, true]);
+    }
+
+    #[gpui::test]
+    fn the_file_list_stays_while_the_next_commit_loads(cx: &mut TestAppContext) {
+        let (window, view) = loaded(cx);
+        view.update(cx, |view, cx| {
+            let next = CommitId::from_hex(&"b".repeat(40)).unwrap();
+            view.show_commit(next, "the next commit".to_owned(), cx);
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert_eq!(
+                window.find("file-list").bounds().size.width,
+                FILE_LIST_WIDTH
+            );
+            assert!(window.find("diff-message").visible());
+        })
+        .unwrap();
+    }
+
+    #[gpui::test]
+    fn another_commit_replaces_the_notice_about_the_command_line_one(cx: &mut TestAppContext) {
+        let (_, view) = open(cx, None);
+        view.update(cx, |view, cx| {
+            view.show_notice("finding the commit no-such-branch".to_owned(), cx);
+            let commit = CommitId::from_hex(&"a".repeat(40)).unwrap();
+            view.show_commit(commit, "a commit".to_owned(), cx);
+            assert_eq!(view.notice, None);
+        });
     }
 
     #[gpui::test]
