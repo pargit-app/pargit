@@ -38,8 +38,8 @@ Findings from the first CI runs, 2026-12-21:
   Run `whoami` in a normal PowerShell to get the account's name.
   Then, in an administrator PowerShell, run `Add-LocalGroupMember -SID S-1-5-32-559 -Member "<that name>"`, and sign out and back in.
   The SID names the group on any Windows language, and an elevated shell may run as a different account than the benchmark one.
-- [ ] Review the diff of zed-industries/gpui#1212, the fix for the missed refreshes, and tick its self-review box, which the agent left for you.
-  Then answer the GPUI maintainers on it.
+- [x] Review the diff of zed-industries/gpui#1212, the fix for the missed refreshes, and tick its self-review box, which the agent left for you.
+  Then answer the GPUI maintainers on it (done 2026-12-29).
   GPUI's [contributing guide](https://github.com/zed-industries/gpui/blob/main/CONTRIBUTING.md) lets an agent write the code, open the PR and push fixes until CI passes, but not hold the conversation with reviewers.
 
 ## Milestone 0: Foundations
@@ -76,8 +76,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
 - [ ] Render the commit graph of rust-lang/rust (358k commits; 100k is the floor) through gix, in these PRs:
   - [x] `pargit-git`: write a commit-graph file if missing, then stream commits from all refs and stashes in date order (#21)
-  - [ ] `pargit-git`: clear the repository variables a git hook sets (`git rev-parse --local-env-vars`) before `ensure_commit_graph` starts git,
-    since its `--git-dir` replaces only `GIT_DIR` (from the review of #37)
+  - [x] `pargit-git`: clear the repository variables a git hook sets (`git rev-parse --local-env-vars`) before `ensure_commit_graph` starts git,
+    since its `--git-dir` replaces only `GIT_DIR` (from the review of #37; #40)
   - [x] `pargit-core`: lay out graph lanes as commits arrive (#22)
   - [x] `pargit-core`: keep each first parent in its commit's lane, so the main line stays in lane 0 (#25)
   - [x] `pargit-core`: hand the layout to the view in parts from a background thread, and format dates and hashes (#27)

@@ -195,6 +195,55 @@ fn walks_the_same_order_with_a_commit_graph() {
     );
 }
 
+/// Git sets `GIT_DIR` and `GIT_INDEX_FILE` for the hooks it runs,
+/// and `GIT_OBJECT_DIRECTORY` for those that check a push it receives.
+/// The test runs again in a child process with them pointing at another repository,
+/// since setting them in this process would reach the tests that run beside it.
+#[test]
+fn writes_the_commit_graph_into_its_own_repository_under_a_hook() {
+    /// Names the repository that the child process opens.
+    const CHILD_REPOSITORY: &str = "PARGIT_TEST_CHILD_REPOSITORY";
+
+    if let Some(path) = std::env::var_os(CHILD_REPOSITORY) {
+        assert!(
+            Repository::open(path)
+                .unwrap()
+                .ensure_commit_graph()
+                .unwrap()
+        );
+        return;
+    }
+    let repo = Fixture::new();
+    repo.commit(100, "a", "root");
+    let hook_repo = Fixture::new();
+    hook_repo.commit(100, "a", "the hook's repository");
+    let hook_git_dir = hook_repo.path().join(".git");
+
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "writes_the_commit_graph_into_its_own_repository_under_a_hook",
+            "--exact",
+        ])
+        .env(CHILD_REPOSITORY, repo.path())
+        .env("GIT_DIR", &hook_git_dir)
+        .env("GIT_INDEX_FILE", hook_git_dir.join("index"))
+        .env("GIT_OBJECT_DIRECTORY", hook_git_dir.join("objects"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "the child process failed: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(Repository::open(repo.path()).unwrap().has_commit_graph());
+    assert!(
+        !Repository::open(hook_repo.path())
+            .unwrap()
+            .has_commit_graph()
+    );
+}
+
 #[test]
 fn never_shows_a_parent_before_its_child() {
     let (repo, _) = branchy_repo();

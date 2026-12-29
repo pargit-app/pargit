@@ -70,10 +70,7 @@ impl Repository {
         if disabled || repo.is_shallow().unwrap_or(false) {
             return Ok(false);
         }
-        let git_dir = repo.git_dir().to_owned();
-        let output = Command::new("git")
-            .arg("--git-dir")
-            .arg(&git_dir)
+        let output = git(repo.git_dir())
             .args(["commit-graph", "write", "--reachable"])
             .output()
             .context("running git commit-graph write")?;
@@ -104,4 +101,33 @@ impl Repository {
     ) -> Result<()> {
         history::walk(&self.inner, reader_limit, visit)
     }
+}
+
+/// The variables that move a repository's parts: its git directory, objects, index or working tree.
+/// Git sets `GIT_DIR` and `GIT_INDEX_FILE` for the hooks it runs,
+/// and `GIT_OBJECT_DIRECTORY` for those that check a push it receives.
+/// The others that `git rev-parse --local-env-vars` lists, such as `GIT_NO_REPLACE_OBJECTS` or `GIT_CONFIG_COUNT`,
+/// stay, since gix honors them in this process too, and git keeps the config ones when it starts git for another repository.
+const REPOSITORY_LOCATION_VARIABLES: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_PREFIX",
+];
+
+/// Git for the repository at `git_dir`, without [`REPOSITORY_LOCATION_VARIABLES`]:
+/// `--git-dir` replaces only `GIT_DIR`,
+/// so a `GIT_OBJECT_DIRECTORY` left in place would send the command to another repository's objects.
+/// A command that needs a working tree must pass `--work-tree` as well.
+fn git(git_dir: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.arg("--git-dir").arg(git_dir);
+    for variable in REPOSITORY_LOCATION_VARIABLES {
+        command.env_remove(variable);
+    }
+    command
 }
