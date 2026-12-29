@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Diff View Layout Switch, Two Icons</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  .option { margin: 0 0 26px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; max-width: 900px; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; zoom: 1.35; width: 500px; }
+  .fhead { display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; background: #23262c;
+           font: 600 12px "Segoe UI", system-ui, sans-serif; color: #e6e9ef; white-space: nowrap; }
+  .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .counts { font-weight: 400; font-size: 11px; margin-left: 5px; }
+  .add { color: #57b26a; } .del { color: #e0605a; }
+  .ico { width: 24px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #aab0bb; flex: none; }
+  .ico.on { background: #3a4a66; color: #fff; }
+  .sep { width: 1px; height: 16px; background: #3a404b; margin: 0 3px; flex: none; }
+  .note { font: 400 11px "Segoe UI", system-ui, sans-serif; color: #8b919c; padding: 6px 8px; }
+  /* Switch 1: a track with a knob and a label. */
+  .switch { display: flex; align-items: center; gap: 6px; font: 400 11.5px "Segoe UI", system-ui, sans-serif; color: #c9ccd3; flex: none; }
+  .track { width: 26px; height: 14px; border-radius: 7px; background: #3a404b; position: relative; }
+  .track i { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #c9ccd3; }
+  .track.on { background: #4f78c4; } .track.on i { left: 14px; background: #fff; }
+  /* Switch 2: a pill whose thumb slides between two icons. */
+  .pill { display: flex; position: relative; background: #2a2e36; border-radius: 11px; padding: 2px; flex: none; }
+  .pill span { width: 24px; height: 18px; display: flex; align-items: center; justify-content: center; color: #8b919c; position: relative; z-index: 1; }
+  .pill span.on { color: #fff; }
+  .pill b { position: absolute; top: 2px; width: 24px; height: 18px; border-radius: 9px; background: #4f6488; }
+  /* Two-icon switches. */
+  .two { display: flex; flex: none; }
+  .two span { width: 24px; height: 20px; display: flex; align-items: center; justify-content: center; color: #8b919c; }
+  .seg { border: 1px solid #3a404b; border-radius: 5px; overflow: hidden; }
+  .seg span + span { border-left: 1px solid #3a404b; }
+  .seg span.on { background: #3a4a66; color: #fff; }
+  .under span { height: 22px; border-bottom: 2px solid transparent; box-sizing: border-box; }
+  .under span.on { color: #fff; border-bottom-color: #6aa1ff; }
+  .dim span.on { color: #fff; } .dim span { color: #5f6672; }
+  .ring { gap: 2px; } .ring span { border-radius: 4px; border: 1px solid transparent; box-sizing: border-box; }
+  .ring span.on { border-color: #6aa1ff; color: #fff; }
+  .tray { background: #2a2e36; border-radius: 5px; padding: 2px; gap: 2px; }
+  .tray span { border-radius: 3px; height: 18px; } .tray span.on { background: #1c1e23; color: #fff; box-shadow: 0 0 0 1px #3a404b; }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+// Context icons: a minus or a plus beside a stack of lines.
+const ICON = {
+  fewer: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 7h5.5"/><path d="M8.5 3.5h6M8.5 7h6M8.5 10.5h6"/></svg>',
+  more: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 7h5.5M3.75 4.25v5.5"/><path d="M8.5 3.5h6M8.5 7h6M8.5 10.5h6"/></svg>',
+  file: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 1.5h5.5L11 4v8.5H3z"/><path d="M5 6.5h4M5 8.5h4M5 10.5h4"/></svg>',
+  space: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 8v2.5h10V8"/></svg>',
+  unified: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="10" height="10" rx="1"/><path d="M4.5 5.5h5M4.5 8.5h5"/></svg>',
+  split: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="10" height="10" rx="1"/><path d="M7 2v10"/></svg>',
+};
+
+const path = `<span class="path">library/stdarch/crates/core_arch/src/x86/avx512f.rs<span class="counts add">+12,098</span><span class="counts del">−10,108</span></span>`;
+const common = `<span class="ico">${ICON.fewer}</span><span class="ico">${ICON.more}</span><span class="sep"></span>
+  <span class="ico">${ICON.file}</span><span class="ico on">${ICON.space}</span><span class="sep"></span>`;
+
+const header = (layoutSwitch) => `<div class="fhead">${path}${common}${layoutSwitch}</div>`;
+
+const two = (cls, split) => `<div class="two ${cls}"><span class="${split ? "" : "on"}">${ICON.unified}</span><span class="${split ? "on" : ""}">${ICON.split}</span></div>`;
+const pill = (split) => `<div class="pill"><b style="left:${split ? 26 : 2}px"></b><span class="${split ? "" : "on"}">${ICON.unified}</span><span class="${split ? "on" : ""}">${ICON.split}</span></div>`;
+
+const OPTIONS = [
+  { title: "A. Sliding Pill (The Earlier Option 2, for Comparison)",
+    text: "A rounded track whose thumb moves to the chosen layout's icon.",
+    rows: [header(pill(false)), header(pill(true))] },
+  { title: "B. Joined Square Buttons",
+    text: "Two icon cells in one bordered box, with a line between them; the chosen cell is filled. No movement.",
+    rows: [header(two("seg", false)), header(two("seg", true))] },
+  { title: "C. Inset Tray",
+    text: "A dark tray holding both icons; the chosen one sits raised on the header's color.",
+    rows: [header(two("tray", false)), header(two("tray", true))] },
+  { title: "D. Underline",
+    text: "Both icons plain, with an accent line under the chosen one, like tabs.",
+    rows: [header(two("under", false)), header(two("under", true))] },
+  { title: "E. Outline",
+    text: "Both icons plain, with a thin accent outline around the chosen one.",
+    rows: [header(two("ring", false)), header(two("ring", true))] },
+  { title: "F. Brightness Only",
+    text: "Both icons plain; the chosen one is bright and the other dimmed. The quietest, and the easiest to misread.",
+    rows: [header(two("dim", false)), header(two("dim", true))] },
+];
+
+document.getElementById("options").innerHTML = OPTIONS.map(o =>
+  `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="app">${o.rows.join('<div style="height:1px;background:#2c3038"></div>')}</div></section>`).join("")
+  + `<section class="option"><h2>The Icons, Left to Right</h2><p>Fewer lines around each change, more lines, the entire file, hide whitespace changes (on), and the layout switch.
+     Each option shows one column chosen on the first row and side by side on the second.</p></section>`;
+</script>
+</body>
+</html>

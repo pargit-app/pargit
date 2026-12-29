@@ -83,7 +83,13 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-core`: hand the layout to the view in parts from a background thread, and format dates and hashes (#27)
   - [x] `pargit-ui`: show the graph in a virtualized list (#26)
   - [ ] `pargit-ui`: loading, empty and error states, and how long subjects end; these need mockups (from the review of #26)
-- [ ] Render a large syntax-highlighted diff
+- [ ] Render a large syntax-highlighted diff: rust-lang/rust commit `f53c07b3ffd`, with `3b93df83b2b` as the stress case,
+  in GPUI Kit's diff component with tree-sitter (ADR 0001, decision 6; `docs/proposals/diff-view.md`), in these PRs:
+  - [x] Proposal and mockups, with the user's choices
+  - [ ] `pargit-git`: a commit's diff against its first parent as unified patches, with a context size, the entire file, and whitespace ignored
+  - [ ] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread
+  - [ ] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons
+  - [ ] `pargit-bench`: time to the first screen of the diff, its scroll smoothness, and memory with it open, against Fork where it applies
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)
