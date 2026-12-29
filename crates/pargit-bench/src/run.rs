@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail};
 
 use crate::presentmon::parse_frames;
-use crate::rows::{ROWS_SHOWN_SHARE, Region, bmp, drawn_share};
+use crate::rows::{COLORED_SHARE, ROWS_SHOWN_SHARE, Region, bmp, colored_share, drawn_share};
 use crate::stats::{ScrollStats, median, scroll_stats, settled_at};
 use crate::win;
 
@@ -18,8 +18,10 @@ pub struct App {
     pub name: &'static str,
     pub exe: PathBuf,
     pub args: Vec<OsString>,
-    /// Where the commit rows appear, for telling when they are shown.
+    /// Where the commit rows appear, or the diff's code, for telling when they are shown.
     pub rows: Region,
+    /// Whether to wait, after the rows are shown, for syntax colors in the same region.
+    pub colored: bool,
     /// Where the pointer rests during the scroll, over the commit rows, in fractions of the window.
     pub pointer: (f64, f64),
 }
@@ -43,6 +45,8 @@ pub struct Report {
     pub size: (i32, i32),
     pub window_ms: f64,
     pub rows_ms: f64,
+    /// When syntax colors showed, if the app was asked to wait for them.
+    pub colored_ms: Option<f64>,
     /// When the app's CPU use settled after the first rows, taken as the whole history loaded.
     pub history_ms: f64,
     pub private_bytes: u64,
@@ -72,6 +76,7 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
     }
     let mut window_times = Vec::new();
     let mut rows_times = Vec::new();
+    let mut colored_times = Vec::new();
     let mut history_times = Vec::new();
     let mut kept = None;
     for launch in 0..=options.launches {
@@ -82,6 +87,7 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
             start,
             window_time,
             rows_time,
+            colored_time,
             shown,
         } = launch_until_rows(app, &options.out)?;
         let history_time = match wait_until_settled(&job, start) {
@@ -93,13 +99,15 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
         };
         eprintln!(
             "{}: launch {launch}: window after {window_time:.0} ms, rows after {rows_time:.0} ms, \
-             whole history after {history_time:.0} ms{}",
+             {}whole history after {history_time:.0} ms{}",
             app.name,
+            colored_time.map_or(String::new(), |time| format!("colors after {time:.0} ms, ")),
             if launch == 0 { " (discarded)" } else { "" }
         );
         if launch > 0 {
             window_times.push(window_time);
             rows_times.push(rows_time);
+            colored_times.extend(colored_time);
             history_times.push(history_time);
         }
         if launch == options.launches {
@@ -111,7 +119,7 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
     let (child, _job, window, shown) = kept.context("no launch")?;
     // The capture that counted as rows shown, to check by eye that it shows rows.
     // Startup is measured at each app's own window size, and the rest maximized.
-    let report = save_capture(&shown, &options.out, app)
+    let report = save_capture(&shown, &options.out, app, "rows")
         .and_then(|()| win::maximize(window, MAXIMIZE_TIMEOUT))
         .and_then(|size| Ok((size, win::refresh_interval_ms(window)?)))
         .and_then(|(size, refresh_ms)| {
@@ -126,6 +134,7 @@ pub fn measure(app: &App, options: &Options) -> Result<Report> {
         size,
         window_ms: median(&window_times),
         rows_ms: median(&rows_times),
+        colored_ms: app.colored.then(|| median(&colored_times)),
         history_ms: median(&history_times),
         private_bytes,
         working_set,
@@ -162,6 +171,7 @@ struct Launch {
     start: Instant,
     window_time: f64,
     rows_time: f64,
+    colored_time: Option<f64>,
     /// The capture that counted as rows shown.
     shown: win::Capture,
 }
@@ -189,32 +199,81 @@ fn launch_until_rows(app: &App, out: &Path) -> Result<Launch> {
         }
     };
     let window_time = start.elapsed();
+    let shown = match wait_for_capture(window, start, |capture| {
+        drawn_share(&capture.pixels, capture.width, app.rows) >= ROWS_SHOWN_SHARE
+    }) {
+        Ok(shown) => shown,
+        Err(last) => {
+            stop(child);
+            return Err(no_capture(app, "rows", last, out));
+        }
+    };
+    if app.colored {
+        // Shows whether the colors came after the text, or with it.
+        eprintln!(
+            "{}: {:.2}% of the code was colored text when it was first drawn",
+            app.name,
+            colored_share(&shown.1.pixels, shown.1.width, app.rows) * 100.
+        );
+    }
+    let colored = if app.colored {
+        match wait_for_capture(window, start, |capture| {
+            colored_share(&capture.pixels, capture.width, app.rows) >= COLORED_SHARE
+        }) {
+            Ok(colored) => Some(colored),
+            Err(last) => {
+                stop(child);
+                return Err(no_capture(app, "syntax colors", last, out));
+            }
+        }
+    } else {
+        None
+    };
+    if let Some((_, capture)) = &colored {
+        save_capture(capture, out, app, "colored")?;
+    }
+    Ok(Launch {
+        child,
+        job,
+        window,
+        start,
+        window_time: ms(window_time),
+        rows_time: ms(shown.0),
+        colored_time: colored.map(|(time, _)| ms(time)),
+        shown: shown.1,
+    })
+}
+
+/// Captures the window until `done` holds for a capture, and returns when that capture began, since `start`, with the capture.
+/// On a timeout it returns the last capture, if any.
+fn wait_for_capture(
+    window: win::Hwnd,
+    start: Instant,
+    done: impl Fn(&win::Capture) -> bool,
+) -> Result<(Duration, win::Capture), Option<win::Capture>> {
     let mut last = None;
     while start.elapsed() < ROWS_TIMEOUT {
         // Read before the capture, since capturing and counting a large window take milliseconds.
         let captured_at = start.elapsed();
         if let Some(capture) = win::capture(window) {
-            if drawn_share(&capture.pixels, capture.width, app.rows) >= ROWS_SHOWN_SHARE {
-                return Ok(Launch {
-                    child,
-                    job,
-                    window,
-                    start,
-                    window_time: ms(window_time),
-                    rows_time: ms(captured_at),
-                    shown: capture,
-                });
+            if done(&capture) {
+                return Ok((captured_at, capture));
             }
             last = Some(capture);
         }
         thread::sleep(CAPTURE_INTERVAL);
     }
-    stop(child);
-    if let Some(capture) = last {
-        save_capture(&capture, out, app)?;
+    Err(last)
+}
+
+fn no_capture(app: &App, what: &str, last: Option<win::Capture>, out: &Path) -> anyhow::Error {
+    if let Some(capture) = last
+        && let Err(error) = save_capture(&capture, out, app, "rows")
+    {
+        return error;
     }
-    bail!(
-        "{} showed no rows within {ROWS_TIMEOUT:?}; its last capture is in {}",
+    anyhow::anyhow!(
+        "{} showed no {what} within {ROWS_TIMEOUT:?}; its last capture is in {}",
         app.name,
         out.display()
     )
@@ -281,8 +340,9 @@ fn measure_running(
     Ok((private_bytes, working_set, scroll))
 }
 
-fn save_capture(capture: &win::Capture, out: &Path, app: &App) -> Result<()> {
-    let path = out.join(format!("{}-rows.bmp", app.name));
+/// Saves `capture` as `<app>-<what>.bmp`, to check by eye what was counted.
+fn save_capture(capture: &win::Capture, out: &Path, app: &App, what: &str) -> Result<()> {
+    let path = out.join(format!("{}-{what}.bmp", app.name));
     std::fs::write(&path, bmp(&capture.pixels, capture.width))
         .with_context(|| format!("writing {}", path.display()))
 }

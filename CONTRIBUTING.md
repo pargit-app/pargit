@@ -104,6 +104,11 @@ It writes a summary to the terminal and to `bench-results/summary.md`,
 with each app's PresentMon trace and a capture of the moment its rows counted as shown.
 Look at the captures: they should show commit rows, not a dialog or an empty list.
 
+Add `--diff <revision>` to time a commit's diff instead: Pargit opens it with `--commit`,
+and the bench times its first screen and its syntax colors, then reads memory and scrolls the diff.
+Fork is left out of a diff run, since its command line cannot open a commit.
+The run also saves a capture of the moment the colors counted as shown.
+
 To see where Pargit's own frames go, build it with the `frame-timing` feature,
 and name a CSV file in `PARGIT_FRAME_TIMES`, which the bench passes on to the app:
 
