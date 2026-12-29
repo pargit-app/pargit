@@ -40,7 +40,7 @@ mod windows_main {
     use anyhow::{Context as _, Result, bail};
 
     use crate::rows::Region;
-    use crate::run::{App, Options, QUIET_SHARE, QUIET_WINDOW, Report, measure};
+    use crate::run::{App, Colors, Options, QUIET_SHARE, QUIET_WINDOW, Report, measure};
     use crate::stats::{ScrollStats, missed_refresh_threshold};
     use crate::win;
 
@@ -109,6 +109,7 @@ mod windows_main {
                     name: "pargit",
                     exe,
                     args: vec![OsString::from(&repo)],
+                    content: "commit rows",
                     // Lanes and subjects, below the header.
                     rows: Region {
                         left: 0.01,
@@ -123,6 +124,7 @@ mod windows_main {
                     name: "pargit",
                     exe,
                     args: vec![OsString::from(&repo), "--commit".into(), revision.into()],
+                    content: "diff",
                     // The diff's code: right of the file list and the line numbers, below the graph and the file header.
                     rows: Region {
                         left: 0.45,
@@ -142,6 +144,7 @@ mod windows_main {
                 name: "fork",
                 exe: fork.with_context(|| format!("--fork is required\n{USAGE}"))?,
                 args: vec![OsString::from(&repo)],
+                content: "commit rows",
                 // The commit list, right of the sidebar and above the details pane.
                 rows: Region {
                     left: 0.2,
@@ -216,7 +219,7 @@ mod windows_main {
         // A diff run shows the diff's first screen where the graph's first rows would be, then its syntax colors.
         let diff = reports
             .iter()
-            .any(|(_, report)| report.colored_ms.is_some());
+            .any(|(_, report)| report.colors != Colors::NotWaited);
         let (first, colors, colors_rule) = if diff {
             ("First diff", " Colors |", "---|")
         } else {
@@ -231,9 +234,12 @@ mod windows_main {
             "|---|---|---|{colors_rule}---|---|---|---|---|---|---|---|---|---|---|"
         );
         for (name, report) in reports {
-            let colors = report
-                .colored_ms
-                .map_or(String::new(), |time| format!(" {time:.0} ms |"));
+            let colors = match report.colors {
+                Colors::NotWaited if diff => " |".to_owned(),
+                Colors::NotWaited => String::new(),
+                Colors::NotShown => " none |".to_owned(),
+                Colors::Shown(time) => format!(" {time:.0} ms |"),
+            };
             let _ = writeln!(
                 text,
                 "| {name} | {:.0} ms | {:.0} ms |{colors} {:.0} ms | {:.0} MB | {:.0} MB | {}×{} | {:.2} ms | {} |",
@@ -269,5 +275,77 @@ mod windows_main {
             }
         }
         text
+    }
+    #[cfg(test)]
+    mod tests {
+        use std::path::PathBuf;
+        use std::time::Duration;
+
+        use super::summary;
+        use crate::run::{Colors, Options, Report};
+        use crate::stats::ScrollStats;
+
+        fn report(colors: Colors) -> Report {
+            Report {
+                refresh_ms: 16.67,
+                size: (2560, 1400),
+                window_ms: 210.,
+                rows_ms: 330.,
+                colors,
+                history_ms: 1100.,
+                private_bytes: 80_000_000,
+                working_set: 120_000_000,
+                scroll: vec![ScrollStats {
+                    displayed: 600,
+                    dropped: 0,
+                    missed: 3,
+                    p50_ms: 16.67,
+                    p99_ms: 17.1,
+                }],
+            }
+        }
+
+        fn table(reports: &[(&str, Report)]) -> Vec<String> {
+            let options = Options {
+                launches: 3,
+                settle: Duration::from_secs(5),
+                scroll: Duration::from_secs(10),
+                wheel_delta: 120,
+                presentmon: PathBuf::new(),
+                out: PathBuf::new(),
+            };
+            summary(reports, &options)
+                .lines()
+                .skip_while(|line| !line.starts_with("| App | Window"))
+                .take_while(|line| line.starts_with('|'))
+                .map(str::to_owned)
+                .collect()
+        }
+
+        fn cells(line: &str) -> usize {
+            line.matches('|').count()
+        }
+
+        #[test]
+        fn a_diff_run_adds_a_colors_column_to_every_line() {
+            let lines = table(&[
+                ("pargit", report(Colors::Shown(358.))),
+                ("other", report(Colors::NotShown)),
+                ("fork", report(Colors::NotWaited)),
+            ]);
+            assert_eq!(lines.len(), 5);
+            assert!(lines[0].contains("| First diff | Colors |"));
+            assert!(lines[2].contains("| 330 ms | 358 ms |"));
+            assert!(lines[3].contains("| 330 ms | none |"));
+            assert!(lines.iter().all(|line| cells(line) == cells(&lines[0])));
+        }
+
+        #[test]
+        fn a_run_without_a_diff_has_no_colors_column() {
+            let lines = table(&[("pargit", report(Colors::NotWaited))]);
+            assert_eq!(lines.len(), 3);
+            assert!(lines[0].contains("| First rows | Whole history |"));
+            assert!(lines.iter().all(|line| cells(line) == cells(&lines[0])));
+        }
     }
 }

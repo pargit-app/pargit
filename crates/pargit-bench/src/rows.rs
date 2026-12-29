@@ -86,6 +86,9 @@ const COLORED_SATURATION: f64 = 0.4;
 /// Hues, in degrees, of the fringes that ClearType's subpixel antialiasing leaves on the edges of light text on a dark background,
 /// read from Pargit's captures: yellow to orange on one side of each stem, cyan on the other.
 /// Colored text in them does not count, so plain text is not taken for highlighted.
+/// That leaves out orange, yellow and cyan tokens too:
+/// the first screens measured reach `COLORED_SHARE` on their blue and violet tokens,
+/// but a new syntax theme needs these bands and the share checked again on its captures.
 const FRINGE_HUES: [std::ops::RangeInclusive<f64>; 2] = [15.0..=75.0, 165.0..=212.0];
 
 /// The share of `region` that is colored text.
