@@ -232,8 +232,9 @@ fn writes_the_commit_graph_into_its_own_repository_under_a_hook() {
         .unwrap();
     assert!(
         output.status.success(),
-        "the child process failed: {}",
-        String::from_utf8_lossy(&output.stdout)
+        "the child process failed: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
     assert!(Repository::open(repo.path()).unwrap().has_commit_graph());
     assert!(

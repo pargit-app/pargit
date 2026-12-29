@@ -12,7 +12,6 @@ mod history;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
-use std::sync::OnceLock;
 
 use anyhow::{Context as _, Result, bail};
 
@@ -71,7 +70,7 @@ impl Repository {
         if disabled || repo.is_shallow().unwrap_or(false) {
             return Ok(false);
         }
-        let output = git(repo.git_dir())?
+        let output = git(repo.git_dir())
             .args(["commit-graph", "write", "--reachable"])
             .output()
             .context("running git commit-graph write")?;
@@ -104,37 +103,31 @@ impl Repository {
     }
 }
 
-/// Git for the repository at `git_dir`, without the variables that point git at a repository (`git rev-parse --local-env-vars`).
-/// Git sets some of them, such as `GIT_DIR` and `GIT_INDEX_FILE`, for the hooks it runs,
-/// and `--git-dir` replaces only `GIT_DIR`:
-/// a `GIT_OBJECT_DIRECTORY` left in place would send the command to another repository's objects.
-fn git(git_dir: &Path) -> Result<Command> {
+/// The variables that move a repository's parts: its git directory, objects, index or working tree.
+/// Git sets `GIT_DIR` and `GIT_INDEX_FILE` for the hooks it runs,
+/// and `GIT_OBJECT_DIRECTORY` for those that check a push it receives.
+/// The others that `git rev-parse --local-env-vars` lists, such as `GIT_NO_REPLACE_OBJECTS` or `GIT_CONFIG_COUNT`,
+/// stay, since gix honors them in this process too, and git keeps the config ones when it starts git for another repository.
+const REPOSITORY_LOCATION_VARIABLES: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_INDEX_FILE",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_PREFIX",
+];
+
+/// Git for the repository at `git_dir`, without [`REPOSITORY_LOCATION_VARIABLES`]:
+/// `--git-dir` replaces only `GIT_DIR`,
+/// so a `GIT_OBJECT_DIRECTORY` left in place would send the command to another repository's objects.
+/// A command that needs a working tree must pass `--work-tree` as well.
+fn git(git_dir: &Path) -> Command {
     let mut command = Command::new("git");
     command.arg("--git-dir").arg(git_dir);
-    for variable in repository_variables()? {
+    for variable in REPOSITORY_LOCATION_VARIABLES {
         command.env_remove(variable);
     }
-    Ok(command)
-}
-
-fn repository_variables() -> Result<&'static [String]> {
-    static VARIABLES: OnceLock<Vec<String>> = OnceLock::new();
-    if let Some(variables) = VARIABLES.get() {
-        return Ok(variables);
-    }
-    let output = Command::new("git")
-        .args(["rev-parse", "--local-env-vars"])
-        .output()
-        .context("running git rev-parse --local-env-vars")?;
-    if !output.status.success() {
-        bail!(
-            "git rev-parse --local-env-vars failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    let variables = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::to_owned)
-        .collect();
-    Ok(VARIABLES.get_or_init(|| variables))
+    command
 }
