@@ -103,7 +103,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     with a click on a commit or `--commit <revision>` to open one (#45)
   - [x] `pargit-ui`: the diff's colors, the layout mockups' palette on Pargit's background, with the lighter comment gray `#9399a5` (`docs/proposals/diff-colors.md`, #47; #48);
     the bench counts the diff as colored by these token colors, so a new palette changes them in `pargit-bench/src/rows.rs` too
-  - [ ] `pargit-ui`: a divider to resize the graph and the diff pane, which now split the window 40 to 60: a 1 px line (`docs/proposals/pane-divider.md`, #47)
+  - [x] `pargit-ui`: a divider to resize the graph and the diff pane, which split the window 40 to 60 at first: a 1 px line (`docs/proposals/pane-divider.md`, #47; #49)
   - [ ] GPUI Kit's diff: some lines draw function definitions and types as plain text.
     On `f53c07b3ffd`'s `avx512bf16.rs`, line 40 colors its keywords but not `_mm_cvtne2ps_pbh` or `__m128`, while the next line colors its calls.
     The Kit's `SyntaxHighlighter::styles` gives the same hunk text `function` and `type` captures, so the loss is in how the diff splits or paints them
