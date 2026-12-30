@@ -100,7 +100,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     Git's built-in patterns are GPL-2.0 (`userdiff.c`), so Pargit writes its own rules,
     and tests compare its headers with those git writes for the same files (the user, 2026-12-30).
     The patch of rust-lang/rust's f53c07b3ffd is now the same as git's
-  - [ ] `pargit-git`: the other built-in diff drivers, and patterns that config sets with `diff.<driver>.xfuncname`
+  - [ ] `pargit-git`: the other built-in diff drivers, and patterns that config sets with `diff.<driver>.xfuncname`.
+    For a renamed file, git takes the new path's driver only when it has no pattern for the old path's,
+    so Pargit must then stop at a driver git knows even before Pargit has a rule for it
   - [ ] `pargit-git`: split hunks as git does.
     On rust-lang/rust's 3b93df83b2b, 338 of git's 1,199 hunks have other line ranges in Pargit's patch;
     the hunks whose ranges match carry the same names

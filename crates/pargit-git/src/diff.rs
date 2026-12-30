@@ -9,6 +9,7 @@ use gix::diff::blob::platform::prepare_diff::Operation;
 use gix::diff::blob::{Algorithm, Diff, InternedInput};
 use gix::diff::tree_with_rewrites::Change;
 use gix::object::tree::EntryKind;
+use gix::worktree::stack::state::attributes::Source as AttributeSource;
 
 use crate::CommitId;
 use crate::function_name::FunctionRule;
@@ -84,15 +85,29 @@ pub(crate) fn commit_diff(
     let changes = repo
         .diff_tree_to_tree(parent_tree.as_ref(), &tree, None)
         .with_context(|| format!("comparing {id} with its parent"))?;
+    // Git reads the work tree's .gitattributes, then the index's;
+    // a bare repository has only the index, which gix makes from HEAD.
+    let index = repo
+        .index_or_load_from_head_or_empty()
+        .context("reading the index for .gitattributes")?;
+    let source = if repo.is_bare() {
+        AttributeSource::IdMapping
+    } else {
+        AttributeSource::WorktreeThenIdMapping
+    };
+    let attributes = repo
+        .attributes_only(&index, source)
+        .context("reading .gitattributes")?
+        .detach();
     // Text conversion filters apply, as they do for `git diff`.
-    let mut blobs = repo
-        .diff_resource_cache(
-            gix::diff::blob::pipeline::Mode::ToGitUnlessBinaryToTextIsPresent,
-            Default::default(),
-        )
-        .context("preparing to compare files")?;
-
-    let mut drivers = DiffDrivers::new(&repo)?;
+    let mut blobs = gix::diff::resource_cache(
+        &repo,
+        gix::diff::blob::pipeline::Mode::ToGitUnlessBinaryToTextIsPresent,
+        attributes.clone(),
+        Default::default(),
+    )
+    .context("preparing to compare files")?;
+    let mut drivers = DiffDrivers::new(gix::AttributeStack::new(attributes, &repo));
 
     let mut files = Vec::new();
     for change in changes.into_iter().flat_map(split_type_change) {
@@ -112,29 +127,19 @@ pub(crate) fn commit_diff(
     Ok(files)
 }
 
-/// The diff drivers that the `diff` attribute names, from the `.gitattributes` files as git reads them:
-/// the work tree's, then the index's.
+/// The diff drivers that the `diff` attribute names.
 struct DiffDrivers<'repo> {
     attributes: gix::AttributeStack<'repo>,
     matches: gix::attrs::search::Outcome,
 }
 
 impl<'repo> DiffDrivers<'repo> {
-    fn new(repo: &'repo gix::Repository) -> Result<Self> {
-        let index = repo
-            .index_or_load_from_head_or_empty()
-            .context("reading the index for .gitattributes")?;
-        let attributes = repo
-            .attributes_only(
-                &index,
-                gix::worktree::stack::state::attributes::Source::WorktreeThenIdMapping,
-            )
-            .context("reading .gitattributes")?;
+    fn new(attributes: gix::AttributeStack<'repo>) -> Self {
         let matches = attributes.selected_attribute_matches(["diff"]);
-        Ok(Self {
+        Self {
             attributes,
             matches,
-        })
+        }
     }
 
     /// The rule for the line after each hunk's `@@`, from the old path's driver, or else the new path's, as git picks it.
@@ -279,7 +284,13 @@ fn file_diff(
     } else {
         options.context_lines
     };
-    let function_rule = drivers.function_rule(&sides)?;
+    // A submodule's one line has nothing above it to name,
+    // and its path may be one the attributes cannot be looked up for.
+    let function_rule = if sides.is_submodule() {
+        FunctionRule::Default
+    } else {
+        drivers.function_rule(&sides)?
+    };
     write_hunks(
         &mut file.patch,
         &old_lines,
@@ -514,6 +525,10 @@ fn write_hunks(
     context: u32,
     function_rule: FunctionRule,
 ) {
+    // As git does, each hunk looks for its name only in the lines from the previous hunk's start,
+    // and keeps the previous hunk's name when none of them starts an item.
+    let mut function = None;
+    let mut searched_from = 0;
     let mut start = 0;
     while start < changes.len() {
         let mut end = start + 1;
@@ -536,11 +551,12 @@ fn write_hunks(
             range_text(&old_range),
             range_text(&new_range)
         );
-        if let Some(function) = old[..old_range.start as usize]
-            .iter()
-            .rev()
-            .find_map(|line| function_rule.name(line))
-        {
+        let above = &old[searched_from..old_range.start as usize];
+        if let Some(found) = above.iter().rev().find_map(|line| function_rule.name(line)) {
+            function = Some(found);
+        }
+        searched_from = old_range.start as usize;
+        if let Some(function) = &function {
             let _ = write!(patch, " {function}");
         }
         patch.push('\n');

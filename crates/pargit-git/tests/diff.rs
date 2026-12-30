@@ -300,7 +300,7 @@ fn names_the_enclosing_function_as_git_does_without_a_diff_driver() {
     let repo = Fixture::new();
     let long_name = format!("fn {}() {{", "a_very_long_function_name_".repeat(4));
     let before = format!(
-        "{long_name}\n    one();\n    two();\n    three();\n    four();\n}}\n\nstruct Unchanged;\n\n  indented_is_skipped();\n    five();\n    six();\n    seven();\n    eight();\n"
+        "{long_name}\n    one();\n    two();\n    three();\n    four();\n}}\n\nstruct Unchanged;\x0c\n\n  indented_is_skipped();\n    five();\n    six();\n    seven();\n    eight();\n"
     );
     let after = before
         .replace("four();", "four(4);")
@@ -340,6 +340,8 @@ fn names_the_enclosing_rust_item_as_git_does_for_the_rust_diff_driver() {
         "union Bits {",
         "mod tests {",
         "fn with_crlf() {\r",
+        "fn form_feed() {\u{c}",
+        "fn vertical_tab() {\u{b}",
     ];
     let long = format!("fn {}() {{", "long_name_".repeat(10));
     let mut before = String::new();

@@ -39,8 +39,17 @@ impl FunctionRule {
             }
         }?;
         let shown = &shown[..shown.len().min(MAX_LEN)];
-        Some(shown.trim_ascii_end().to_str_lossy().into_owned())
+        let end = shown
+            .iter()
+            .rposition(|&byte| !is_git_space(byte))
+            .map_or(0, |last| last + 1);
+        Some(shown[..end].to_str_lossy().into_owned())
     }
+}
+
+/// Whether git's own `isspace` counts `byte` as whitespace, which leaves out the form feed and the vertical tab.
+fn is_git_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | b'\r')
 }
 
 /// `line` without its `\n` or `\r\n`.
