@@ -1,6 +1,6 @@
-//! Telling when a window shows its commit rows, or its diff and the diff's syntax colors, by its pixels,
-//! with the same rule for every app (ADR 0001, decision 6).
-//! The syntax colors are Pargit's own, since only Pargit's diff is timed.
+//! Telling when a window shows its commit rows, or its diff and the diff's syntax colors, by its pixels.
+//! Rows and the diff's text count with the same rule for every app (ADR 0001, decision 6).
+//! The syntax colors count only in Pargit, by its own palette, since only Pargit's diff is timed.
 
 use std::collections::HashMap;
 
@@ -76,8 +76,8 @@ pub fn drawn_share(pixels: &[u32], width: usize, region: Region) -> f64 {
 }
 
 /// Syntax counts as colored once this share of the region has one of `SYNTAX_COLORS`.
-/// On the first screen of rust-lang/rust commit `f53c07b3ffd` in Pargit, 0.17% of the code area has them once highlighted,
-/// and none before.
+/// Once highlighted, the first screen of rust-lang/rust commit `f53c07b3ffd` in Pargit has them in 0.17% of the code area,
+/// and that of `3b93df83b2b` in 0.12%; neither has any before.
 pub const COLORED_SHARE: f64 = 0.0005;
 
 /// The token colors of Pargit's diff (`crates/pargit-ui/src/theme.json`): keyword, function, type, constant and string.
@@ -86,7 +86,9 @@ pub const COLORED_SHARE: f64 = 0.0005;
 /// and it would also drop the function blue, which shares the fringes' hue.
 const SYNTAX_COLORS: [u32; 5] = [0xc678dd, 0x61afef, 0xe5c07b, 0xd19a66, 0x98c379];
 /// How far a channel may stray from a token color and still count as it, out of 255.
-const SYNTAX_TOLERANCE: u8 = 12;
+/// The colored screens above count the same from 6 to 12.
+/// On the screens before highlighting, the first fringe pixels count from 16.
+const SYNTAX_TOLERANCE: u8 = 6;
 
 /// The share of `region` that has a syntax color.
 /// `pixels` are rows of `width` 32-bit pixels with blue in the low byte.
@@ -169,11 +171,12 @@ mod tests {
     fn colored_text_counts_and_plain_text_and_line_backgrounds_do_not() {
         // A keyword's stem a little off its color, as antialiasing leaves some.
         let keyword = 0x00c87ad8;
-        // Plain text, an added line's tint, a changed word's stronger tint, the background,
+        // Plain text, the background, the tints of added and removed lines and of their changed words,
         // and ClearType's fringes on plain text, from Pargit's captures.
+        // The last fringe is 11 off the function blue in its red channel.
         for plain in [
-            0x00d5d8de, 0x001e2e27, 0x00285a32, 0x001c1e23, 0x00fafad7, 0x0074c2e8, 0x00e8c56a,
-            0x00a6d7fa, 0x00e9fae8,
+            0x00d5d8de, 0x001c1e23, 0x001e2e27, 0x0023502f, 0x00362428, 0x00703232, 0x00fafad7,
+            0x0074c2e8, 0x00e8c56a, 0x00a6d7fa, 0x00e9fae8, 0x006cb8ee,
         ] {
             let pixels = vec![plain; 100 * 50];
             assert_eq!(colored_share(&pixels, 100, WHOLE), 0., "{plain:06x}");

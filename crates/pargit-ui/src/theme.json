@@ -25,6 +25,7 @@
           "constant": { "color": "#d19a66" },
           "constructor": { "color": "#e5c07b" },
           "function": { "color": "#61afef" },
+          "function.macro": { "color": "#56b6c2" },
           "keyword": { "color": "#c678dd" },
           "number": { "color": "#d19a66" },
           "boolean": { "color": "#d19a66" },
