@@ -88,6 +88,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-core`: hand the layout to the view in parts from a background thread, and format dates and hashes (#27)
   - [x] `pargit-ui`: show the graph in a virtualized list (#26)
   - [ ] `pargit-ui`: loading, empty and error states, and how long subjects end (from the review of #26); designs chosen in `docs/proposals/graph-states.md` (#47)
+    - [x] "No commits yet" for a repository without commits, and a failure in the middle with Try Again, or in a banner above the rows read before it
+    - [ ] Placeholder rows with a shimmer while the first rows load, a note while git writes a commit-graph file, and the count while the rest loads
+    - [ ] A fade over the end of a subject too long for its column, with the whole subject in a tooltip
 - [ ] Render a large syntax-highlighted diff: rust-lang/rust commit `f53c07b3ffd`, with `3b93df83b2b` as the stress case,
   in GPUI Kit's diff component with tree-sitter (ADR 0001, decision 6; `docs/proposals/diff-view.md`), in these PRs:
   - [x] Proposal and mockups, with the user's choices
@@ -108,6 +111,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     - [ ] Fork's side, timed with the commit opened by hand, since Fork's command line cannot open a commit
   - [ ] GPUI Kit's diff: show each hunk's syntax colors as soon as they are ready;
     on `3b93df83b2b` the colors come 1.3 s after the text, since the Kit highlights every hunk of the file first
+  - [ ] `pargit-ui`: the diff pane's empty and error states, to design with mockups;
+    it shows git's raw error on one unwrapped line, as for a repository without commits
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)

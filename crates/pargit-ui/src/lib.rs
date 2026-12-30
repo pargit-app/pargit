@@ -143,7 +143,7 @@ mod tests {
 
     /// Git in `dir`, without the variables that point it at another repository,
     /// such as the `GIT_DIR` that git sets for the hooks that run these tests.
-    fn git(dir: &Path, args: &[&str]) {
+    pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut command = Command::new("git");
         command.current_dir(dir).args(args);
         for variable in [

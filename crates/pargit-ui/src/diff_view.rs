@@ -15,7 +15,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pargit_core::diff::{DiffContent, DiffLayout, DiffLoader, DiffPane, DiffRequest};
-use pargit_core::format::line_count;
+use pargit_core::format::grouped_count;
 use pargit_git::{CommitId, DiffOptions, FileDiff, Repository};
 
 use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
@@ -335,17 +335,14 @@ impl DiffView {
                                 div()
                                     .flex()
                                     .gap_1()
-                                    .child(
-                                        div()
-                                            .text_color(rgb(ADDED))
-                                            .child(format!("+{}", line_count(files.lines_added()))),
-                                    )
-                                    .child(
-                                        div().text_color(rgb(REMOVED)).child(format!(
-                                            "−{}",
-                                            line_count(files.lines_removed())
-                                        )),
-                                    )
+                                    .child(div().text_color(rgb(ADDED)).child(format!(
+                                        "+{}",
+                                        grouped_count(files.lines_added().into())
+                                    )))
+                                    .child(div().text_color(rgb(REMOVED)).child(format!(
+                                        "−{}",
+                                        grouped_count(files.lines_removed().into())
+                                    )))
                                     .child(format!(
                                         " in {} {}",
                                         files.len(),
@@ -622,7 +619,7 @@ fn line_counts(added: u32, removed: u32) -> [Div; 2] {
             .ml(px(6.))
             .text_size(px(11.))
             .text_color(rgb(color))
-            .child(format!("{sign}{}", line_count(count)))
+            .child(format!("{sign}{}", grouped_count(count.into())))
     };
     [count('+', added, ADDED), count('−', removed, REMOVED)]
 }
