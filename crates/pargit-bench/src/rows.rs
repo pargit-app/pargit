@@ -1,5 +1,6 @@
-//! Telling when a window shows its commit rows, or its diff and the diff's syntax colors, by its pixels,
-//! with the same rule for every app (ADR 0001, decision 6).
+//! Telling when a window shows its commit rows, or its diff and the diff's syntax colors, by its pixels.
+//! Rows and the diff's text count with the same rule for every app (ADR 0001, decision 6).
+//! The syntax colors count only in Pargit, by its own palette, since only Pargit's diff is timed.
 
 use std::collections::HashMap;
 
@@ -74,24 +75,22 @@ pub fn drawn_share(pixels: &[u32], width: usize, region: Region) -> f64 {
     drawn as f64 / inside.len() as f64
 }
 
-/// Syntax counts as colored once this share of the region is colored text.
-/// The first screen of rust-lang/rust commit `f53c07b3ffd` in Pargit is 0.5% to 0.8% colored text once highlighted,
-/// and under 0.05% before.
-pub const COLORED_SHARE: f64 = 0.002;
+/// Syntax counts as colored once this share of the region has one of `SYNTAX_COLORS`.
+/// Once highlighted, the first screen of rust-lang/rust commit `f53c07b3ffd` in Pargit has them in 0.17% of the code area,
+/// and that of `3b93df83b2b` in 0.12%; neither has any before.
+pub const COLORED_SHARE: f64 = 0.0005;
 
-/// A pixel of colored text is fairly light and saturated.
-/// Plain text is gray or nearly white, and the backgrounds that mark added and removed lines, or the changed words in them, are dark.
-const COLORED_LIGHTNESS: std::ops::RangeInclusive<f64> = 0.5..=0.9;
-const COLORED_SATURATION: f64 = 0.4;
-/// Hues, in degrees, of the fringes that ClearType's subpixel antialiasing leaves on the edges of light text on a dark background,
-/// read from Pargit's captures: yellow to orange on one side of each stem, cyan on the other.
-/// Colored text in them does not count, so plain text is not taken for highlighted.
-/// That leaves out orange, yellow and cyan tokens too:
-/// the first screens measured reach `COLORED_SHARE` on their blue and violet tokens,
-/// but a new syntax theme needs these bands and the share checked again on its captures.
-const FRINGE_HUES: [std::ops::RangeInclusive<f64>; 2] = [15.0..=75.0, 165.0..=212.0];
+/// The token colors of Pargit's diff (`crates/pargit-ui/src/theme.json`): keyword, function, type, constant and string.
+/// Only the cores of glyph stems take a token's own color.
+/// ClearType's antialiasing tints the edges of plain text yellow and cyan, so a rule by hue takes plain text for colored text,
+/// and it would also drop the function blue, which shares the fringes' hue.
+const SYNTAX_COLORS: [u32; 5] = [0xc678dd, 0x61afef, 0xe5c07b, 0xd19a66, 0x98c379];
+/// How far a channel may stray from a token color and still count as it, out of 255.
+/// The colored screens above count the same from 6 to 12.
+/// On the screens before highlighting, the first fringe pixels count from 16.
+const SYNTAX_TOLERANCE: u8 = 6;
 
-/// The share of `region` that is colored text.
+/// The share of `region` that has a syntax color.
 /// `pixels` are rows of `width` 32-bit pixels with blue in the low byte.
 pub fn colored_share(pixels: &[u32], width: usize, region: Region) -> f64 {
     let height = pixels.len() / width.max(1);
@@ -103,37 +102,23 @@ pub fn colored_share(pixels: &[u32], width: usize, region: Region) -> f64 {
     }
     let colored = y
         .flat_map(|row| pixels[row * width..(row + 1) * width][x.clone()].iter())
-        .filter(|&&pixel| is_colored_text(pixel))
+        .filter(|&&pixel| {
+            SYNTAX_COLORS
+                .iter()
+                .any(|&color| within(pixel, color, SYNTAX_TOLERANCE))
+        })
         .count();
     colored as f64 / area as f64
 }
 
-fn is_colored_text(pixel: u32) -> bool {
-    let [red, green, blue] =
-        [pixel >> 16, pixel >> 8, pixel].map(|channel| f64::from(channel as u8) / 255.);
-    let max = red.max(green).max(blue);
-    let min = red.min(green).min(blue);
-    let lightness = (max + min) / 2.;
-    if max == min || !COLORED_LIGHTNESS.contains(&lightness) {
-        return false;
-    }
-    let chroma = max - min;
-    let saturation = chroma / (1. - (2. * lightness - 1.).abs());
-    let hue = 60.
-        * if max == red {
-            ((green - blue) / chroma).rem_euclid(6.)
-        } else if max == green {
-            (blue - red) / chroma + 2.
-        } else {
-            (red - green) / chroma + 4.
-        };
-    saturation >= COLORED_SATURATION && !FRINGE_HUES.iter().any(|fringe| fringe.contains(&hue))
+fn close(a: u32, b: u32) -> bool {
+    within(a, b, BACKGROUND_TOLERANCE)
 }
 
-fn close(a: u32, b: u32) -> bool {
+fn within(a: u32, b: u32, tolerance: u8) -> bool {
     (0..3).all(|channel| {
         let (a, b) = ((a >> (channel * 8)) as u8, (b >> (channel * 8)) as u8);
-        a.abs_diff(b) <= BACKGROUND_TOLERANCE
+        a.abs_diff(b) <= tolerance
     })
 }
 
@@ -184,24 +169,33 @@ mod tests {
 
     #[test]
     fn colored_text_counts_and_plain_text_and_line_backgrounds_do_not() {
-        // A keyword in the Kit's dark theme, violet, as Pargit's captures show it.
-        let keyword = 0x00cba6f7;
-        // Plain text, an added line's green background, a changed word's stronger green, the background,
-        // and ClearType's fringes on white text, from the same captures.
+        // A keyword's stem a little off its color, as antialiasing leaves some.
+        let keyword = 0x00c87ad8;
+        // Plain text, the background, the tints of added and removed lines and of their changed words,
+        // and ClearType's fringes on plain text, from Pargit's captures.
+        // The last fringe is 11 off the function blue in its red channel.
         for plain in [
-            0x00d5d8de, 0x00203a28, 0x00285a32, 0x001c1e23, 0x00fafad7, 0x0074c2e8, 0x00e8c56a,
-            0x00a6d7fa, 0x00e9fae8,
+            0x00d5d8de, 0x001c1e23, 0x001e2e27, 0x0023502f, 0x00362428, 0x00703232, 0x00fafad7,
+            0x0074c2e8, 0x00e8c56a, 0x00a6d7fa, 0x00e9fae8, 0x006cb8ee,
         ] {
             let pixels = vec![plain; 100 * 50];
             assert_eq!(colored_share(&pixels, 100, WHOLE), 0., "{plain:06x}");
         }
-        let mut pixels = vec![0x00203a28; 100 * 50];
+        let mut pixels = vec![0x001e2e27; 100 * 50];
         for pixel in pixels.iter_mut().step_by(50) {
             *pixel = keyword;
         }
         let share = colored_share(&pixels, 100, WHOLE);
         assert!((share - 0.02).abs() < 0.001, "{share}");
         assert!(share >= COLORED_SHARE);
+    }
+
+    #[test]
+    fn the_syntax_colors_are_the_themes() {
+        let theme = include_str!("../../pargit-ui/src/theme.json").to_ascii_lowercase();
+        for color in SYNTAX_COLORS {
+            assert!(theme.contains(&format!("\"#{color:06x}\"")), "{color:06x}");
+        }
     }
 
     #[test]

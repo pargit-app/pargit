@@ -1,0 +1,39 @@
+{
+  "name": "Pargit",
+  "themes": [
+    {
+      "name": "Pargit Dark",
+      "mode": "dark",
+      "colors": {
+        "background": "#1c1e23",
+        "foreground": "#d5d8de",
+        "border": "#2c3038",
+        "muted.background": "#272f3d",
+        "muted.foreground": "#6b7280",
+        "success.background": "#2ea043",
+        "danger.background": "#f85149"
+      },
+      "highlight": {
+        "editor.background": "#1c1e23",
+        "editor.foreground": "#d5d8de",
+        "editor.line_number": "#6b7280",
+        "editor.active_line_number": "#d5d8de",
+        "syntax": {
+          "attribute": { "color": "#8f98a8" },
+          "comment": { "color": "#9399a5", "font_style": "italic" },
+          "comment.doc": { "color": "#9399a5", "font_style": "italic" },
+          "constant": { "color": "#d19a66" },
+          "constructor": { "color": "#e5c07b" },
+          "function": { "color": "#61afef" },
+          "function.macro": { "color": "#56b6c2" },
+          "keyword": { "color": "#c678dd" },
+          "number": { "color": "#d19a66" },
+          "boolean": { "color": "#d19a66" },
+          "string": { "color": "#98c379" },
+          "string.escape": { "color": "#56b6c2" },
+          "type": { "color": "#e5c07b" }
+        }
+      }
+    }
+  ]
+}

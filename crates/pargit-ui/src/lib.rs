@@ -8,10 +8,10 @@ pub mod diff_view;
 #[cfg(any(feature = "frame-timing", test))]
 pub mod frame_timing;
 pub mod graph_view;
+mod theme;
 
 use std::path::PathBuf;
 
-use gpui_kit::component::theme::{Theme, ThemeMode};
 use gpui_kit::*;
 use pargit_git::Repository;
 
@@ -102,8 +102,7 @@ pub fn run(path: PathBuf, commit: Option<String>) {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            // The diff takes its colors from the Kit's theme, and the graph's are dark.
-            Theme::change(ThemeMode::Dark, None, cx);
+            theme::apply(cx);
             #[cfg(feature = "frame-timing")]
             frame_timing::start(cx);
             let options = WindowOptions {

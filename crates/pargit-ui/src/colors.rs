@@ -1,5 +1,5 @@
-//! Colors that more than one view uses, from the mockups in `docs/proposals/`.
-//! Theming comes later through a proposal.
+//! Colors that more than one of Pargit's own views uses, from the mockups in `docs/proposals/`.
+//! GPUI Kit's views, the diff among them, take theirs from `theme.json`.
 
 pub const BACKGROUND: u32 = 0x1c1e23;
 pub const TEXT: u32 = 0xd5d8de;

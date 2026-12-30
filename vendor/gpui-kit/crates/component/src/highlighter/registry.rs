@@ -16,7 +16,7 @@ use anyhow::Result;
 use super::highlighter::CompiledHighlightQuery;
 use crate::{ActiveTheme, DEFAULT_THEME_COLORS, ThemeMode, highlighter::languages};
 
-pub(super) const HIGHLIGHT_NAMES: [&str; 41] = [
+pub(super) const HIGHLIGHT_NAMES: [&str; 42] = [
     "attribute",
     "boolean",
     "comment",
@@ -28,6 +28,7 @@ pub(super) const HIGHLIGHT_NAMES: [&str; 41] = [
     "emphasis.strong",
     "enum",
     "function",
+    "function.macro",
     "hint",
     "keyword",
     "label",
@@ -129,6 +130,9 @@ pub struct SyntaxColors {
     #[serde(rename = "enum")]
     pub enum_: Option<ThemeStyle>,
     pub function: Option<ThemeStyle>,
+    /// A macro's name where it is invoked; falls back to `function`.
+    #[serde(rename = "function.macro")]
+    pub function_macro: Option<ThemeStyle>,
     pub hint: Option<ThemeStyle>,
     pub keyword: Option<ThemeStyle>,
     pub label: Option<ThemeStyle>,
@@ -266,6 +270,7 @@ impl SyntaxColors {
             "emphasis.strong" => self.emphasis_strong,
             "enum" => self.enum_,
             "function" => self.function,
+            "function.macro" => self.function_macro,
             "hint" => self.hint,
             "keyword" => self.keyword,
             "label" => self.label,
