@@ -407,6 +407,95 @@ fn set_index_entry(repo: &Fixture, mode: &str, id: &str, path: &str) {
     ]);
 }
 
+/// Writes `text` as a blob and returns its id.
+fn blob(repo: &Fixture, text: &[u8]) -> String {
+    let file = repo.path().join(".git").join("blob");
+    std::fs::write(&file, text).unwrap();
+    repo.git(&["hash-object", "-w", file.to_str().unwrap()])
+}
+
+#[test]
+fn quotes_unusual_paths_as_git_does() {
+    let repo = Fixture::new();
+    // Windows cannot make files with these names, so the entries go straight into the index,
+    // past the check that keeps such names out of it.
+    repo.git(&["config", "core.protectNTFS", "false"]);
+    let names = [
+        "tab\there.txt",
+        "new\nline.txt",
+        "say \"hi\".txt",
+        "back\\slash.txt",
+        "café.txt",
+        "bell\x07 and space.txt",
+    ];
+    let long = numbered_lines(30);
+    for (number, name) in names.iter().enumerate() {
+        set_index_entry(
+            &repo,
+            "100644",
+            &blob(&repo, format!("{number}\n").as_bytes()),
+            name,
+        );
+    }
+    set_index_entry(
+        &repo,
+        "100644",
+        &blob(&repo, long.as_bytes()),
+        "old\tname.txt",
+    );
+    set_index_entry(&repo, "100644", &blob(&repo, b"\0binary\0"), "binary\t.bin");
+    set_index_entry(&repo, "100644", &blob(&repo, b"gone\n"), "gone\t.txt");
+    commit_index(&repo, "first");
+    for (number, name) in names.iter().enumerate() {
+        let text = format!("{number} changed\n");
+        set_index_entry(&repo, "100644", &blob(&repo, text.as_bytes()), name);
+    }
+    repo.git(&["update-index", "--force-remove", "old\tname.txt"]);
+    let edited = long.replace("line 9\n", "line nine\n");
+    set_index_entry(
+        &repo,
+        "100644",
+        &blob(&repo, edited.as_bytes()),
+        "new\"name.txt",
+    );
+    set_index_entry(
+        &repo,
+        "100644",
+        &blob(&repo, b"\0binary 2\0"),
+        "binary\t.bin",
+    );
+    repo.git(&["update-index", "--force-remove", "gone\t.txt"]);
+    set_index_entry(&repo, "100755", &blob(&repo, b"added\n"), "added\t.sh");
+    let commit = commit_index(&repo, "second");
+
+    let quoted = patch(&diff(&repo, &commit, &DiffOptions::default()));
+    for expected in [
+        "rename from \"old\\tname.txt\"\n",
+        "Binary files \"a/binary\\t.bin\" and \"b/binary\\t.bin\" differ\n",
+        "--- \"a/bell\\a and space.txt\"\t\n",
+        "\"b/caf\\303\\251.txt\"",
+    ] {
+        assert!(quoted.contains(expected), "{expected:?} in {quoted}");
+    }
+    assert_eq!(quoted, git_patch(&repo, &commit, &[]));
+    repo.git(&["config", "core.quotePath", "false"]);
+    assert_eq!(
+        patch(&diff(&repo, &commit, &DiffOptions::default())),
+        git_patch(&repo, &commit, &[]),
+        "with core.quotePath false"
+    );
+    // Git stops on a value it cannot read as true or false, and so does Pargit.
+    repo.git(&["config", "core.quotePath", "maybe"]);
+    let error = Repository::open(repo.path())
+        .unwrap()
+        .commit_diff(
+            CommitId::from_hex(&commit).unwrap(),
+            &DiffOptions::default(),
+        )
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("core.quotePath"), "{error:#}");
+}
+
 #[test]
 fn shows_a_file_that_becomes_a_symlink_or_a_submodule_as_deleted_and_added() {
     let repo = Fixture::new();

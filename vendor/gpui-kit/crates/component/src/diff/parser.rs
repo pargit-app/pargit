@@ -697,6 +697,6 @@ fn decode_path(value: &str, number: usize) -> Result<String> {
             _ => return Err(DiffParseError::new(number, "unsupported path escape")),
         }
     }
-    String::from_utf8(output)
-        .map_err(|_| DiffParseError::new(number, "file path is not valid UTF-8"))
+    // Pargit: git quotes each byte of a path that is not UTF-8 as octal; show the path with U+FFFD for them.
+    Ok(String::from_utf8_lossy(&output).into_owned())
 }

@@ -105,7 +105,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     so Pargit must then stop at a driver git knows even before Pargit has a rule for it
   - [x] `pargit-git`: a diff's patch rebuilds the commit when applied with `git apply`, and its hunks may differ from git's for speed (ADR 0009).
     They differ only on huge, repetitive files, such as the generated file of rust-lang/rust's 3b93df83b2b
-  - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
+  - [x] `pargit-git`: quote unusual paths in patch headers as git does, and leave the bytes from 0x80 up as they are when `core.quotePath` is false.
+    A path that is not UTF-8 keeps its octal escapes even then, since a patch is a `String`
   - [x] `pargit-git`: end a `---` or `+++` path that has a space with a tab, as git does
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,

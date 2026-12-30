@@ -10,6 +10,7 @@
 mod diff;
 mod function_name;
 mod history;
+mod quote;
 
 use std::ops::ControlFlow;
 use std::path::Path;
