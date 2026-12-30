@@ -55,6 +55,7 @@ pub struct RepositoryView {
     divider_pressed: Option<(Pixels, f32)>,
     _selection: Subscription,
     _retry: Subscription,
+    _history: Subscription,
 }
 
 impl RepositoryView {
@@ -62,7 +63,7 @@ impl RepositoryView {
     /// in any form that `git rev-parse` accepts.
     pub fn open(path: PathBuf, commit: Option<String>, cx: &mut Context<Self>) -> Self {
         let repo = Repository::discover(&path);
-        // Without a repository, the diff pane already says why, and no commit can be found.
+        // Without a repository, no commit can be found, and the graph says why.
         let commit = commit.zip(repo.as_ref().ok()).map(|(revision, repo)| {
             repo.find_commit(&revision)
                 .map_err(|error| format!("{error:#}"))
@@ -83,6 +84,11 @@ impl RepositoryView {
                 }
             });
         });
+        let history = cx.observe(&graph, |view, graph, cx| {
+            let history_empty = graph.read(cx).has_no_commits();
+            view.diff
+                .update(cx, |diff, cx| diff.set_history_empty(history_empty, cx));
+        });
         match commit {
             Some(Ok(commit)) => {
                 graph.update(cx, |graph, cx| graph.select(commit.id, cx));
@@ -101,6 +107,7 @@ impl RepositoryView {
             divider_pressed: None,
             _selection: selection,
             _retry: retry,
+            _history: history,
         }
     }
 
@@ -253,6 +260,7 @@ mod tests {
     use super::{GRAPH_SHARE, MIN_PANE_HEIGHT, RepositoryView, graph_share};
     use gpui::test::TestBackgroundExecutorExt as _;
     use gpui_kit::base::Root;
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
         AppContext, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, TestAppContext,
         point, px, size,
@@ -450,5 +458,42 @@ mod tests {
         let diff = cx.debug_bounds("diff-pane").unwrap();
         assert_eq!(diff.size.height, MIN_PANE_HEIGHT);
         assert_eq!(diff.bottom(), px(400.));
+    }
+
+    #[gpui::test]
+    fn a_repository_without_commits_leaves_the_diff_pane_empty(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        cx.update(gpui_kit::init);
+        cx.executor().allow_parking();
+        let path = dir.path().to_owned();
+        let mut entity = None;
+        let window = cx.add_window(|window, cx| {
+            let view = cx.new(|cx| RepositoryView::open(path, Some("HEAD".into()), cx));
+            entity = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let graph = entity
+            .unwrap()
+            .read_with(cx, |view, _| view.graph().clone());
+        let start = Instant::now();
+        while graph.read_with(cx, |graph, _| graph.is_loading()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "the history never loaded"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+            cx.run_until_parked();
+        }
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.find("no-commits").visible());
+            assert!(
+                window.try_find("diff-failure").is_none(),
+                "no HEAD is expected before the first commit"
+            );
+            assert!(window.try_find("file-list").is_none());
+        })
+        .unwrap();
     }
 }

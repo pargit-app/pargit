@@ -44,21 +44,33 @@ const SIDE_BY_SIDE_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" wid
 /// A file's patch as GPUI Kit parsed it, or why it could not.
 type ParsedFile = Result<DiffFile, String>;
 
-fn start_loader(repo: Result<Repository, String>) -> (Option<DiffLoader>, Option<String>) {
-    let loader = repo.and_then(|repo| {
-        DiffLoader::new(repo).map_err(|error| format!("could not start the diff thread: {error}"))
-    });
-    match loader {
-        Ok(loader) => (Some(loader), None),
-        Err(error) => (None, Some(error)),
+/// Where the pane loads diffs from, or why it cannot.
+enum Loader {
+    Running(DiffLoader),
+    /// The repository could not be opened. The pane stays empty, since the graph above says why.
+    NoRepository,
+    /// The diff thread could not start, for the reason the pane shows.
+    Failed(String),
+    /// None, for tests that answer the requests themselves.
+    #[cfg(test)]
+    Answered,
+}
+
+impl Loader {
+    fn start(repo: Result<Repository, String>) -> Self {
+        match repo.map(DiffLoader::new) {
+            Ok(Ok(loader)) => Self::Running(loader),
+            Ok(Err(error)) => Self::Failed(format!("could not start the diff thread: {error}")),
+            Err(_) => Self::NoRepository,
+        }
     }
 }
 
 pub struct DiffView {
     pane: DiffPane,
-    /// `None` when the repository could not be opened; `repository_error` then says why.
-    loader: Option<DiffLoader>,
-    repository_error: Option<String>,
+    loader: Loader,
+    /// Set while the graph above shows that the repository has no commits; the pane is then empty.
+    history_empty: bool,
     /// Why the commit named on the command line could not be found, until another commit is shown.
     notice: Option<String>,
     subject: Option<String>,
@@ -78,11 +90,10 @@ impl DiffView {
     /// A pane that loads diffs from `repo`, or shows why it cannot.
     pub fn new(repo: Result<Repository, String>, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| DiffState::new([], cx).with_context_lines(None));
-        let (loader, repository_error) = start_loader(repo);
         Self {
             pane: DiffPane::default(),
-            loader,
-            repository_error,
+            loader: Loader::start(repo),
+            history_empty: false,
             notice: None,
             subject: None,
             parsed: Vec::new(),
@@ -96,12 +107,21 @@ impl DiffView {
 
     /// Loads diffs from `repo` from now on, once a repository that could not be opened before is there.
     pub fn reopen(&mut self, repo: Result<Repository, String>, cx: &mut Context<Self>) {
-        (self.loader, self.repository_error) = start_loader(repo);
+        self.loader = Loader::start(repo);
         cx.notify();
     }
 
     pub fn has_repository(&self) -> bool {
-        self.loader.is_some()
+        !matches!(self.loader, Loader::NoRepository)
+    }
+
+    /// Follows the graph: a repository without commits leaves the pane empty,
+    /// with no report that the commit named on the command line, such as HEAD, could not be found.
+    pub fn set_history_empty(&mut self, history_empty: bool, cx: &mut Context<Self>) {
+        if self.history_empty != history_empty {
+            self.history_empty = history_empty;
+            cx.notify();
+        }
     }
 
     pub fn pane(&self) -> &DiffPane {
@@ -165,7 +185,7 @@ impl DiffView {
     /// Computes the diff on the loader's thread, so that it never blocks a frame.
     fn load(&mut self, request: Option<DiffRequest>, cx: &mut Context<Self>) {
         cx.notify();
-        let (Some(request), Some(loader)) = (request, &self.loader) else {
+        let (Some(request), Loader::Running(loader)) = (request, &self.loader) else {
             return;
         };
         let receiver = loader.load(request);
@@ -377,19 +397,21 @@ impl DiffView {
     }
 
     fn render_diff(&self, cx: &mut Context<Self>) -> AnyElement {
-        let notice = self.repository_error.as_ref().or(self.notice.as_ref());
-        let message = match (notice, self.pane.content()) {
-            (Some(notice), _) => Some(notice.clone()),
-            (None, DiffContent::Empty) => Some("Select a commit to see its changes.".to_owned()),
-            (None, DiffContent::Loading) => Some("Loading the changes…".to_owned()),
-            (None, DiffContent::Failed(error)) => Some(error.clone()),
-            (None, DiffContent::Loaded(files)) if files.is_empty() => {
-                Some("This commit changes no files.".to_owned())
-            }
-            (None, DiffContent::Loaded(_)) => None,
+        if let Loader::Failed(error) = &self.loader {
+            return failure(error.clone()).into_any_element();
+        }
+        if let Some(notice) = &self.notice {
+            return failure(notice.clone()).into_any_element();
+        }
+        let message = match self.pane.content() {
+            DiffContent::Empty => Some("Select a commit to see its changes."),
+            DiffContent::Loading => Some("Loading the changes…"),
+            DiffContent::Failed(error) => return failure(error.clone()).into_any_element(),
+            DiffContent::Loaded(files) if files.is_empty() => Some("This commit changes no files."),
+            DiffContent::Loaded(_) => None,
         };
         if let Some(message) = message {
-            return centered(message).into_any_element();
+            return centered(message.to_owned()).into_any_element();
         }
         let Some(file) = self.pane.selected_file() else {
             return div().into_any_element();
@@ -400,7 +422,7 @@ impl DiffView {
             .and_then(|index| self.parsed.get(index))
         {
             Some(Some(Err(error))) => {
-                return centered(format!(
+                return failure(format!(
                     "The patch of {} could not be read: {error}",
                     file.path
                 ))
@@ -452,13 +474,16 @@ impl DiffView {
 
 impl Render for DiffView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+        let pane = div()
             .id("diff-pane")
             .test_support()
             .size_full()
             .flex()
-            .bg(rgb(BACKGROUND))
-            .text_color(rgb(TEXT))
+            .bg(rgb(BACKGROUND));
+        if matches!(self.loader, Loader::NoRepository) || self.history_empty {
+            return pane;
+        }
+        pane.text_color(rgb(TEXT))
             .text_size(px(12.5))
             .child(self.render_file_list(cx))
             .child(
@@ -637,13 +662,37 @@ fn line_counts(added: u32, removed: u32) -> [Div; 2] {
     [count('+', added, ADDED), count('−', removed, REMOVED)]
 }
 
+/// `message` in the middle of the pane, wrapped to its width.
 fn centered(message: String) -> Div {
+    centered_under(None, message)
+}
+
+/// What failed, in strong text, over git's message `detail`, as the graph shows its own failure.
+fn failure(detail: String) -> Div {
+    centered_under(Some("Pargit could not show this commit's changes"), detail)
+}
+
+fn centered_under(title: Option<&'static str>, message: String) -> Div {
     div()
         .flex_1()
         .flex()
+        .flex_col()
         .items_center()
         .justify_center()
+        .gap_2()
+        .px_6()
+        .text_center()
         .text_color(rgb(MUTED_TEXT))
+        .when_some(title, |column, title| {
+            column.child(
+                div()
+                    .id("diff-failure")
+                    .test_support()
+                    .text_color(rgb(STRONG_TEXT))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+        })
         .child(
             div()
                 .id("diff-message")
@@ -737,7 +786,7 @@ impl<E: StatefulInteractiveElement> TooltipText for E {
 mod tests {
     // No `use super::*`: it would bring in `gpui_kit::*`,
     // whose `test` macro then captures the plain `#[test]` that `#[gpui::test]` expands to.
-    use super::{DiffView, FILE_LIST_WIDTH};
+    use super::{DiffView, FILE_LIST_WIDTH, Loader};
     use gpui_kit::base::Root;
     use gpui_kit::component::diff::{DiffLinePosition, DiffMode, DiffSide};
     use gpui_kit::test::TestWindowExt;
@@ -772,7 +821,7 @@ mod tests {
         });
         let view = entity.unwrap();
         if notice.is_none() {
-            view.update(cx, |view, _| view.repository_error = None);
+            view.update(cx, |view, _| view.loader = Loader::Answered);
         }
         (window, view)
     }
@@ -985,14 +1034,44 @@ mod tests {
     }
 
     #[gpui::test]
-    fn shows_why_the_repository_could_not_be_opened(cx: &mut TestAppContext) {
+    fn leaves_the_pane_empty_without_a_repository(cx: &mut TestAppContext) {
         let (window, view) = open(cx, Some("not a git repository"));
         view.read_with(cx, |view, _| {
             assert!(matches!(view.pane.content(), DiffContent::Empty))
         });
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
-            assert!(window.find("diff-message").visible());
+            assert!(window.find("diff-pane").visible());
+            assert!(
+                window.try_find("diff-message").is_none(),
+                "the graph above says why"
+            );
+            assert!(window.try_find("file-list").is_none());
+        })
+        .unwrap();
+    }
+
+    #[gpui::test]
+    fn a_failed_diff_says_what_failed_over_gits_message(cx: &mut TestAppContext) {
+        let (window, view) = open(cx, None);
+        view.update(cx, |view, cx| {
+            let commit = CommitId::from_hex(&"a".repeat(40)).unwrap();
+            view.show_commit(commit, "a commit".to_owned(), cx);
+            let request = DiffRequest {
+                commit,
+                options: view.pane.options(),
+            };
+            view.finish(
+                request,
+                Err("object 4f1c2a9e could not be found".into()),
+                cx,
+            );
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let title = window.find("diff-failure").bounds();
+            let message = window.find("diff-message").bounds();
+            assert!(title.bottom() <= message.top(), "the title comes first");
         })
         .unwrap();
     }

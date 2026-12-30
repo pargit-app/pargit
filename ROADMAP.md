@@ -96,8 +96,10 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   in GPUI Kit's diff component with tree-sitter (ADR 0001, decision 6; `docs/proposals/diff-view.md`), in these PRs:
   - [x] Proposal and mockups, with the user's choices
   - [x] `pargit-git`: a commit's diff against its first parent as unified patches, with a context size, the entire file, and whitespace ignored (#43)
-  - [ ] `pargit-git`: name the enclosing function after `@@` with git's built-in patterns for the diff drivers that `.gitattributes` names, such as rust-lang/rust's `*.rs diff=rust`;
-    only git's default rule is in place, so those headers differ from git's
+  - [ ] `pargit-git`: name the enclosing function after `@@` for the diff drivers that `.gitattributes` names, such as rust-lang/rust's `*.rs diff=rust`;
+    only git's default rule is in place, so those headers differ from git's.
+    Git's built-in patterns are GPL-2.0 (`userdiff.c`), so Pargit writes its own, starting with Rust,
+    and tests compare its headers with those git writes for the same files (the user, 2026-12-30)
   - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,
@@ -115,8 +117,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     - [ ] Fork's side, timed with the commit opened by hand, since Fork's command line cannot open a commit
   - [ ] GPUI Kit's diff: show each hunk's syntax colors as soon as they are ready;
     on `3b93df83b2b` the colors come 1.3 s after the text, since the Kit highlights every hunk of the file first
-  - [ ] `pargit-ui`: the diff pane's empty and error states, to design with mockups;
-    it shows git's raw error on one unwrapped line, as for a repository without commits
+  - [x] `pargit-ui`: the diff pane's empty and error states; designs chosen in `docs/proposals/diff-pane-states.md`
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,
   and scroll smoothness at the display's native rate (bar: missed refreshes and p99 frame time no worse than Fork, and the p99 frame misses no refresh)

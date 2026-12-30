@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Diff Pane States Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  h1 { font: 600 17px var(--font-sans, system-ui, sans-serif); margin: 8px 0 4px; }
+  h1 + p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 14px; opacity: .8; max-width: 900px; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; margin-bottom: 36px; }
+  .option h2 { font: 600 14px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 12.5px var(--font-sans, system-ui, sans-serif); margin: 0 0 8px; opacity: .8; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; }
+  .head { display: flex; height: 26px; align-items: center; border-bottom: 1px solid #2c3038; color: #8b919c; white-space: nowrap; }
+  .head .s { flex: 1; padding: 0 8px; }
+  .cell { flex: none; padding: 0 8px; }
+  .author { width: 90px; } .commit { width: 66px; } .date { width: 104px; }
+  .graph { height: 120px; position: relative; }
+  .pane { height: 170px; position: relative; border-top: 1px solid #2c3038; display: flex; }
+  .files { width: 170px; flex: none; border-right: 1px solid #2c3038; }
+  .files .subject { padding: 8px 10px 4px; color: #e6e9ef; font-weight: 600; }
+  .files .file { padding: 3px 10px; color: #d5d8de; }
+  .diff { flex: 1; position: relative; min-width: 0; }
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 8px; text-align: center; padding: 0 24px; }
+  .center b { color: #e6e9ef; font-weight: 600; font-size: 13.5px; }
+  .muted { color: #8b919c; }
+  .button { display: inline-block; border: 1px solid #3a404b; border-radius: 4px; padding: 3px 12px; color: #e6e9ef; background: #262a31; }
+  .raw { position: absolute; top: 50%; left: 0; white-space: nowrap; color: #8b919c; transform: translateY(-50%); }
+  .banner { display: flex; align-items: center; gap: 10px; padding: 0 10px; height: 28px; background: #3a2124; color: #f1c7c4;
+            border-bottom: 1px solid #5a2e31; white-space: nowrap; overflow: hidden; }
+  .banner .msg { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script>
+const MISSING = "finding a repository at or above C:/Users/ada/projects/site: Could not find a git repository in \"C:/Users/ada/projects/site\" or in any of its parents: NotFound";
+const NO_OBJECT = "reading library/core/src/cell/once.rs: object 4f1c2a9e7b0d3c51a2e8f6b9d4c7a1e0f3b5d8c2 could not be found";
+
+const head = `<div class="head"><div class="s">Subject</div><div class="cell author">Author</div><div class="cell commit">Commit</div><div class="cell date">Date</div></div>`;
+const graphFailed = `<div class="graph"><div class="center"><b>Pargit could not read this repository's history</b>`
+  + `<span class="muted">${MISSING}</span><span class="button">Try Again</span></div></div>`;
+const graphEmpty = `<div class="graph"><div class="center"><b>No commits yet</b><span class="muted">Commits show here once the first one is made.</span></div></div>`;
+const graphRows = `<div class="graph" style="padding:6px 10px;line-height:26px">Auto merge of #168262 - JonathanBrouwer:rollup-VOWmK7T, r=JonathanBrouwer<br>`
+  + `<span style="background:#2b3a55;display:block;margin:0 -10px;padding:0 10px;color:#e6e9ef">Make OnceCell::try_insert skip the drop glue</span>Fix the gnullvm maintainer list</div>`;
+const files = `<div class="files"><div class="subject">Make OnceCell::try_insert skip the drop glue</div><div class="file">library/core/src/cell/once.rs</div></div>`;
+
+const app = (graph, pane) => `<div class="app">${head}${graph}<div class="pane">${pane}</div></div>`;
+const diff = inner => `<div class="diff">${inner}</div>`;
+
+const SECTIONS = [
+  { title: "1. The Repository Cannot Be Read",
+    text: "Pargit opens a folder that is not in a repository, or a repository it cannot read. The graph above already says so, with Try Again. "
+        + "Now the pane repeats git's message on one line, cut at the window's edge.",
+    options: [
+      { title: "A. An Empty Pane", text: "The graph says what failed; the pane stays empty until a commit can be shown.",
+        body: () => app(graphFailed, diff("")) },
+      { title: "B. The Same Failure, Wrapped", text: "The pane says it too, wrapped to its width, without a second Try Again.",
+        body: () => app(graphFailed, diff(`<div class="center"><b>Pargit could not read this repository</b><span class="muted">${MISSING}</span></div>`)) },
+    ] },
+  { title: "2. A Repository Without Commits",
+    text: "The graph says \"No commits yet\". Opened with a commit named on the command line, such as the default HEAD, "
+        + "the pane now reports that HEAD could not be found, which is expected before the first commit.",
+    options: [
+      { title: "A. An Empty Pane", text: "Pargit does not report a missing HEAD in a repository without commits; there is nothing to show.",
+        body: () => app(graphEmpty, diff("")) },
+      { title: "B. \"Select a Commit\"", text: "The pane says what it says when no commit is selected: \"Select a commit to see its changes.\"",
+        body: () => app(graphEmpty, diff(`<div class="center"><span class="muted">Select a commit to see its changes.</span></div>`)) },
+    ] },
+  { title: "3. A Commit's Changes Cannot Be Shown",
+    text: "Reading a commit's diff fails, as for a missing object, or the commit named on the command line does not exist. "
+        + "Now the pane shows git's message alone on one line, cut at the edge.",
+    options: [
+      { title: "A. Title and Message, as in the Graph", text: "What failed in strong text, git's message wrapped under it, as the graph shows its own failure.",
+        body: () => app(graphRows, files + diff(`<div class="center"><b>Pargit could not show this commit's changes</b><span class="muted">${NO_OBJECT}</span></div>`)) },
+      { title: "B. The Message Alone, Wrapped", text: "Git's message as now, wrapped to the pane's width.",
+        body: () => app(graphRows, files + diff(`<div class="center"><span class="muted">${NO_OBJECT}</span></div>`)) },
+      { title: "C. A Banner", text: "A red banner across the top of the pane, as the graph shows a failure after some rows; the message is cut to one line.",
+        body: () => app(graphRows, files + diff(`<div class="banner"><span>⚠</span><span class="msg">Pargit could not show this commit's changes: ${NO_OBJECT}</span></div>`)) },
+    ] },
+];
+
+document.getElementById("page").innerHTML = SECTIONS.map(s =>
+  `<h1>${s.title}</h1><p>${s.text}</p><div class="options">`
+  + s.options.map(o => `<section class="option"><h2>${o.title}</h2><p>${o.text}</p>${o.body()}</section>`).join("")
+  + `</div>`).join("");
+</script>
+</body>
+</html>
