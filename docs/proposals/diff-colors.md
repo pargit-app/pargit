@@ -1,6 +1,6 @@
 # Proposal: The Diff's Colors
 
-- Status: open, for the user to choose.
+- Status: accepted on 2026-12-30; see Outcome.
 - Mockups: [diff-colors-mockups.html](diff-colors-mockups.html), drawn from the first hunks of `avx512f.rs` in rust-lang/rust commit `f53c07b3ffd`.
 
 The diff pane draws with GPUI Kit's default dark theme (#45).
@@ -8,6 +8,12 @@ Its syntax colors are hard to tell apart:
 keywords, functions and attributes are three close blues, and strings are a pale green near plain text.
 Its background is near black, beside Pargit's gray file list and graph.
 This proposal asks which palette the diff uses: its background, the tint of added and removed lines, and a color for each kind of token.
+
+## Outcome
+
+The user chose B on 2026-12-30, the layout mockups' colors, with the lighter comment gray `#9399a5`.
+
+The rest of this document is kept as written when the choices were presented.
 
 ## What Can Change
 

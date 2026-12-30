@@ -1,11 +1,17 @@
 # Proposal: The Divider Between the Graph and the Diff
 
-- Status: open, for the user to choose.
+- Status: accepted on 2026-12-30; see Outcome.
 - Mockups: [pane-divider-mockups.html](pane-divider-mockups.html), each at rest and with the pointer over the divider.
 
 The graph and the diff pane split the window 40 to 60, with a 1 px border between them (#45).
 Fork lets the user drag that border, and Pargit needs the same.
 This proposal asks how the divider looks; the behavior below is the same in every option.
+
+## Outcome
+
+The user chose A on 2026-12-30: the 1 px line, blue and 2 px thick under the pointer, with the behavior below.
+
+The rest of this document is kept as written when the choices were presented.
 
 ## Options
 

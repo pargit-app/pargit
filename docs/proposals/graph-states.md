@@ -1,7 +1,8 @@
 # Proposal: The Graph's Loading, Empty and Error States, and Long Subjects
 
-- Status: open, for the user to choose.
+- Status: accepted on 2026-12-30, except the placeholder rows' animation; see Outcome.
 - Mockups: [graph-states-mockups.html](graph-states-mockups.html), drawn from the top of rust-lang/rust's history.
+- The placeholder rows' animation: [graph-placeholder-mockups.html](graph-placeholder-mockups.html).
 
 The review of #26 left the graph view's states to design:
 what it shows before its first rows, while the rest of the history loads, for a repository with no commits, and when reading fails,
@@ -10,6 +11,19 @@ Now the view is blank until the rows come, shows nothing while the walk goes on,
 shows an empty list for a repository with no commits,
 shows an error's text alone when reading fails before any row, and only writes it to the terminal after some rows.
 A long subject is cut at the Author column, mid-letter.
+
+## Outcome
+
+The user chose on 2026-12-30:
+
+1. **Before the first rows:** placeholder rows, animated, over the recommended spinner.
+   The animation is mocked up for the user to approve before it is built.
+2. **While the rest loads:** B, a spinner and the count of commits read, after the Subject header.
+3. **No commits:** A, "No commits yet".
+4. **A failure:** A, a centered message with Try Again before any row, and a banner above the rows after some.
+5. **A long subject:** C, a fade over its last 36 px, with the full subject in a tooltip.
+
+The rest of this document is kept as written when the choices were presented.
 
 ## 1. Before the First Rows
 

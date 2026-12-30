@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Animated Placeholder Rows Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  .option { margin: 0 0 28px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; max-width: 900px; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; }
+  .head { display: flex; height: 26px; align-items: center; border-bottom: 1px solid #2c3038; color: #8b919c; white-space: nowrap; }
+  .head .s { flex: 1; padding: 0 8px; display: flex; align-items: center; gap: 10px; }
+  .cell { flex: none; padding: 0 8px; }
+  .author { width: 110px; } .commit { width: 70px; } .date { width: 110px; }
+  .row { display: flex; height: 26px; align-items: center; }
+  .row .s { flex: 1; display: flex; align-items: center; gap: 10px; padding-left: 8px; }
+  .chip { font-size: 11.5px; color: #8b919c; display: inline-flex; align-items: center; gap: 6px; }
+  .chip .spin { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #3a404b; border-top-color: #6aa1ff;
+                animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bar, .dot { background: #2a2e35; }
+  .bar { height: 9px; border-radius: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* A. Shimmer: one light band sweeps across every bar at once, left to right. */
+  /* Each bar offsets the band by its own distance from the list's left edge, so that one band crosses them all. */
+  @property --band { syntax: "<length>"; inherits: true; initial-value: 0px; }
+  .shimmer { animation: sweep 1.6s linear infinite; }
+  .shimmer .bar, .shimmer .dot {
+    background: linear-gradient(90deg, #2a2e35 0, #2a2e35 40%, #3a3f48 50%, #2a2e35 60%, #2a2e35 100%);
+    background-size: 1200px 100%; background-repeat: no-repeat; background-color: #2a2e35;
+    background-position: calc(var(--band) - var(--left, 0px)) 0; }
+  @keyframes sweep { from { --band: -1200px; } to { --band: 900px; } }
+
+  /* B. Pulse: every bar brightens and dims together. */
+  .pulse .bar, .pulse .dot { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { background: #262a30; } 50% { background: #353a43; } }
+
+  /* C. Wave: the same pulse, started row by row from the top. */
+  .wave .bar, .wave .dot { animation: pulse 1.4s ease-in-out infinite; animation-delay: calc(var(--row) * 90ms); }
+
+  @media (prefers-reduced-motion: reduce) { .bar, .dot, .chip .spin { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+// Bar widths vary from row to row as subjects and names do; the lane dots step right and back as lanes do.
+const SUBJECTS = [64, 47, 72, 39, 56, 68, 44, 59];
+const LANES = [0, 1, 0, 2, 1, 0, 2, 0];
+
+function placeholder(kind, chip) {
+  const head = `<div class="head"><div class="s">Subject${chip ? `<span class="chip"><span class="spin"></span>${chip}</span>` : ""}</div>`
+    + `<div class="cell author">Author</div><div class="cell commit">Commit</div><div class="cell date">Date</div></div>`;
+  const rows = SUBJECTS.map((width, row) =>
+    `<div class="row" style="--row:${row}"><div class="s"><span style="width:${LANES[row] * 12}px;flex:none"></span><span class="dot"></span>`
+    + `<span class="bar" style="width:${width}%"></span></div>`
+    + `<div class="cell author"><span class="bar" style="display:block;width:${55 + (row * 17) % 35}%"></span></div>`
+    + `<div class="cell commit"><span class="bar" style="display:block;width:82%"></span></div>`
+    + `<div class="cell date"><span class="bar" style="display:block;width:88%"></span></div></div>`).join("");
+  return `<div class="app ${kind}">${head}${rows}</div>`;
+}
+
+const OPTIONS = [
+  { title: "A. Shimmer", kind: "shimmer",
+    text: "A lighter band sweeps across all the bars from left to right, every 1.6 s, as if light passed over them." },
+  { title: "B. Pulse", kind: "pulse",
+    text: "All the bars brighten and dim together, every 1.4 s." },
+  { title: "C. Wave", kind: "wave",
+    text: "The same pulse as B, started 90 ms later on each row down the list, so a wave runs from top to bottom." },
+];
+
+document.getElementById("options").innerHTML =
+  OPTIONS.map(o => `<section class="option"><h2>${o.title}</h2><p>${o.text}</p>${placeholder(o.kind)}</section>`).join("")
+  + `<section class="option"><h2>With the Reason in the Header</h2><p>Any of the three, here A, with the header slot that will hold the loading count saying why a first open takes seconds. `
+  + `It shows only while Pargit writes the commit-graph file; reading the history alone shows no text.</p>${placeholder("shimmer", "Writing a commit-graph file, once for this repository")}</section>`;
+
+for (const app of document.querySelectorAll(".shimmer")) {
+  const left = app.getBoundingClientRect().left;
+  for (const bar of app.querySelectorAll(".bar, .dot")) {
+    bar.style.setProperty("--left", `${bar.getBoundingClientRect().left - left}px`);
+  }
+}
+</script>
+</body>
+</html>
