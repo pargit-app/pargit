@@ -322,6 +322,8 @@ mod tests {
     ) {
         let dir = tempfile::tempdir().unwrap();
         cx.update(gpui_kit::init);
+        // The graph's history thread reports that the directory is no repository, from outside the test's executor.
+        cx.executor().allow_parking();
         let path = dir.path().to_owned();
         let mut entity = None;
         let (_, mut window) = cx.add_window_view(|window, cx| {
