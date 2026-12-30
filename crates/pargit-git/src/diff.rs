@@ -9,8 +9,10 @@ use gix::diff::blob::platform::prepare_diff::Operation;
 use gix::diff::blob::{Algorithm, Diff, InternedInput};
 use gix::diff::tree_with_rewrites::Change;
 use gix::object::tree::EntryKind;
+use gix::worktree::stack::state::attributes::Source as AttributeSource;
 
 use crate::CommitId;
+use crate::function_name::FunctionRule;
 
 /// What a diff shows around each change, and what it counts as a change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,24 +85,85 @@ pub(crate) fn commit_diff(
     let changes = repo
         .diff_tree_to_tree(parent_tree.as_ref(), &tree, None)
         .with_context(|| format!("comparing {id} with its parent"))?;
+    // Git reads the work tree's .gitattributes, then the index's;
+    // a bare repository has only the index, which gix makes from HEAD.
+    let index = repo
+        .index_or_load_from_head_or_empty()
+        .context("reading the index for .gitattributes")?;
+    let source = if repo.is_bare() {
+        AttributeSource::IdMapping
+    } else {
+        AttributeSource::WorktreeThenIdMapping
+    };
+    let attributes = repo
+        .attributes_only(&index, source)
+        .context("reading .gitattributes")?
+        .detach();
     // Text conversion filters apply, as they do for `git diff`.
-    let mut blobs = repo
-        .diff_resource_cache(
-            gix::diff::blob::pipeline::Mode::ToGitUnlessBinaryToTextIsPresent,
-            Default::default(),
-        )
-        .context("preparing to compare files")?;
+    let mut blobs = gix::diff::resource_cache(
+        &repo,
+        gix::diff::blob::pipeline::Mode::ToGitUnlessBinaryToTextIsPresent,
+        attributes.clone(),
+        Default::default(),
+    )
+    .context("preparing to compare files")?;
+    let mut drivers = DiffDrivers::new(gix::AttributeStack::new(attributes, &repo));
 
     let mut files = Vec::new();
     for change in changes.into_iter().flat_map(split_type_change) {
         if change.entry_mode().is_tree() {
             continue;
         }
-        files.extend(file_diff(&repo, &mut blobs, &change, options)?);
+        files.extend(file_diff(
+            &repo,
+            &mut blobs,
+            &mut drivers,
+            &change,
+            options,
+        )?);
         blobs.clear_resource_cache_keep_allocation();
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
+}
+
+/// The diff drivers that the `diff` attribute names.
+struct DiffDrivers<'repo> {
+    attributes: gix::AttributeStack<'repo>,
+    matches: gix::attrs::search::Outcome,
+}
+
+impl<'repo> DiffDrivers<'repo> {
+    fn new(attributes: gix::AttributeStack<'repo>) -> Self {
+        let matches = attributes.selected_attribute_matches(["diff"]);
+        Self {
+            attributes,
+            matches,
+        }
+    }
+
+    /// The rule for the line after each hunk's `@@`, from the old path's driver, or else the new path's, as git picks it.
+    fn function_rule(&mut self, sides: &ChangeSides) -> Result<FunctionRule> {
+        for path in [sides.old_path, sides.new_path].into_iter().flatten() {
+            let entry = self
+                .attributes
+                .at_entry(path, None)
+                .with_context(|| format!("reading the attributes of {path}"))?;
+            entry.matching_attributes(&mut self.matches);
+            let driver = self
+                .matches
+                .iter_selected()
+                .next()
+                .and_then(|found| found.assignment.state.as_bstr().map(ToOwned::to_owned));
+            if let Some(rule) = driver
+                .as_deref()
+                .and_then(|name| FunctionRule::for_driver(name.as_bstr()))
+            {
+                return Ok(rule);
+            }
+        }
+        Ok(FunctionRule::Default)
+    }
 }
 
 /// A path that turns from a file into a symlink or a submodule, or back, as git shows it:
@@ -142,6 +205,7 @@ fn entry_type(mode: gix::object::tree::EntryMode) -> EntryKind {
 fn file_diff(
     repo: &gix::Repository,
     blobs: &mut gix::diff::blob::Platform,
+    drivers: &mut DiffDrivers,
     change: &Change,
     options: &DiffOptions,
 ) -> Result<Option<FileDiff>> {
@@ -220,7 +284,21 @@ fn file_diff(
     } else {
         options.context_lines
     };
-    write_hunks(&mut file.patch, &old_lines, &new_lines, &hunks, context);
+    // A submodule's one line has nothing above it to name,
+    // and its path may be one the attributes cannot be looked up for.
+    let function_rule = if sides.is_submodule() {
+        FunctionRule::Default
+    } else {
+        drivers.function_rule(&sides)?
+    };
+    write_hunks(
+        &mut file.patch,
+        &old_lines,
+        &new_lines,
+        &hunks,
+        context,
+        function_rule,
+    );
     Ok(Some(file))
 }
 
@@ -445,7 +523,12 @@ fn write_hunks(
     new: &[&[u8]],
     changes: &[gix::diff::blob::Hunk],
     context: u32,
+    function_rule: FunctionRule,
 ) {
+    // As git does, each hunk looks for its name only in the lines from the previous hunk's start,
+    // and keeps the previous hunk's name when none of them starts an item.
+    let mut function = None;
+    let mut searched_from = 0;
     let mut start = 0;
     while start < changes.len() {
         let mut end = start + 1;
@@ -468,7 +551,12 @@ fn write_hunks(
             range_text(&old_range),
             range_text(&new_range)
         );
-        if let Some(function) = function_line(old, old_range.start) {
+        let above = &old[searched_from..old_range.start as usize];
+        if let Some(found) = above.iter().rev().find_map(|line| function_rule.name(line)) {
+            function = Some(found);
+        }
+        searched_from = old_range.start as usize;
+        if let Some(function) = &function {
             let _ = write!(patch, " {function}");
         }
         patch.push('\n');
@@ -507,22 +595,6 @@ fn range_text(range: &Range<u32>) -> String {
         1 => format!("{}", range.start + 1),
         len => format!("{},{len}", range.start + 1),
     }
-}
-
-/// The line git names after a hunk's `@@`:
-/// the nearest line before the hunk that starts with a letter, `_` or `$`, cut to 80 bytes and without trailing whitespace.
-fn function_line(old: &[&[u8]], hunk_start: u32) -> Option<String> {
-    old[..hunk_start as usize]
-        .iter()
-        .rev()
-        .find(|line| {
-            line.first()
-                .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_' || *byte == b'$')
-        })
-        .map(|line| {
-            let line = &line[..line.len().min(80)];
-            line.trim_ascii_end().to_str_lossy().into_owned()
-        })
 }
 
 fn write_line(patch: &mut String, sign: char, line: &[u8]) {
