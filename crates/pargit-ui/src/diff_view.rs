@@ -44,25 +44,33 @@ const SIDE_BY_SIDE_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" wid
 /// A file's patch as GPUI Kit parsed it, or why it could not.
 type ParsedFile = Result<DiffFile, String>;
 
-/// The loader for `repo`, or why there is none, and whether the repository has commits.
-fn start_loader(repo: Result<Repository, String>) -> (Option<DiffLoader>, Option<String>, bool) {
-    let has_commits = repo.as_ref().is_ok_and(Repository::has_refs);
-    let loader = repo.and_then(|repo| {
-        DiffLoader::new(repo).map_err(|error| format!("could not start the diff thread: {error}"))
-    });
-    match loader {
-        Ok(loader) => (Some(loader), None, has_commits),
-        Err(error) => (None, Some(error), has_commits),
+/// Where the pane loads diffs from, or why it cannot.
+enum Loader {
+    Running(DiffLoader),
+    /// The repository could not be opened. The pane stays empty, since the graph above says why.
+    NoRepository,
+    /// The diff thread could not start, for the reason the pane shows.
+    Failed(String),
+    /// None, for tests that answer the requests themselves.
+    #[cfg(test)]
+    Answered,
+}
+
+impl Loader {
+    fn start(repo: Result<Repository, String>) -> Self {
+        match repo.map(DiffLoader::new) {
+            Ok(Ok(loader)) => Self::Running(loader),
+            Ok(Err(error)) => Self::Failed(format!("could not start the diff thread: {error}")),
+            Err(_) => Self::NoRepository,
+        }
     }
 }
 
 pub struct DiffView {
     pane: DiffPane,
-    /// `None` when the repository could not be opened; `repository_error` then says why.
-    loader: Option<DiffLoader>,
-    repository_error: Option<String>,
-    /// Without commits, or without a repository, the pane stays empty: the graph above says why.
-    repository_has_commits: bool,
+    loader: Loader,
+    /// Set while the graph above shows that the repository has no commits; the pane is then empty.
+    history_empty: bool,
     /// Why the commit named on the command line could not be found, until another commit is shown.
     notice: Option<String>,
     subject: Option<String>,
@@ -82,12 +90,10 @@ impl DiffView {
     /// A pane that loads diffs from `repo`, or shows why it cannot.
     pub fn new(repo: Result<Repository, String>, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| DiffState::new([], cx).with_context_lines(None));
-        let (loader, repository_error, repository_has_commits) = start_loader(repo);
         Self {
             pane: DiffPane::default(),
-            loader,
-            repository_error,
-            repository_has_commits,
+            loader: Loader::start(repo),
+            history_empty: false,
             notice: None,
             subject: None,
             parsed: Vec::new(),
@@ -101,21 +107,21 @@ impl DiffView {
 
     /// Loads diffs from `repo` from now on, once a repository that could not be opened before is there.
     pub fn reopen(&mut self, repo: Result<Repository, String>, cx: &mut Context<Self>) {
-        (
-            self.loader,
-            self.repository_error,
-            self.repository_has_commits,
-        ) = start_loader(repo);
+        self.loader = Loader::start(repo);
         cx.notify();
     }
 
-    /// Whether the pane reports that the commit named on the command line could not be found.
-    pub fn has_notice(&self) -> bool {
-        self.notice.is_some()
+    pub fn has_repository(&self) -> bool {
+        !matches!(self.loader, Loader::NoRepository)
     }
 
-    pub fn has_repository(&self) -> bool {
-        self.loader.is_some()
+    /// Follows the graph: a repository without commits leaves the pane empty,
+    /// with no report that the commit named on the command line, such as HEAD, could not be found.
+    pub fn set_history_empty(&mut self, history_empty: bool, cx: &mut Context<Self>) {
+        if self.history_empty != history_empty {
+            self.history_empty = history_empty;
+            cx.notify();
+        }
     }
 
     pub fn pane(&self) -> &DiffPane {
@@ -179,7 +185,7 @@ impl DiffView {
     /// Computes the diff on the loader's thread, so that it never blocks a frame.
     fn load(&mut self, request: Option<DiffRequest>, cx: &mut Context<Self>) {
         cx.notify();
-        let (Some(request), Some(loader)) = (request, &self.loader) else {
+        let (Some(request), Loader::Running(loader)) = (request, &self.loader) else {
             return;
         };
         let receiver = loader.load(request);
@@ -391,6 +397,9 @@ impl DiffView {
     }
 
     fn render_diff(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Loader::Failed(error) = &self.loader {
+            return failure(error.clone()).into_any_element();
+        }
         if let Some(notice) = &self.notice {
             return failure(notice.clone()).into_any_element();
         }
@@ -471,7 +480,7 @@ impl Render for DiffView {
             .size_full()
             .flex()
             .bg(rgb(BACKGROUND));
-        if self.repository_error.is_some() || !self.repository_has_commits {
+        if matches!(self.loader, Loader::NoRepository) || self.history_empty {
             return pane;
         }
         pane.text_color(rgb(TEXT))
@@ -777,7 +786,7 @@ impl<E: StatefulInteractiveElement> TooltipText for E {
 mod tests {
     // No `use super::*`: it would bring in `gpui_kit::*`,
     // whose `test` macro then captures the plain `#[test]` that `#[gpui::test]` expands to.
-    use super::{DiffView, FILE_LIST_WIDTH};
+    use super::{DiffView, FILE_LIST_WIDTH, Loader};
     use gpui_kit::base::Root;
     use gpui_kit::component::diff::{DiffLinePosition, DiffMode, DiffSide};
     use gpui_kit::test::TestWindowExt;
@@ -812,10 +821,7 @@ mod tests {
         });
         let view = entity.unwrap();
         if notice.is_none() {
-            view.update(cx, |view, _| {
-                view.repository_error = None;
-                view.repository_has_commits = true;
-            });
+            view.update(cx, |view, _| view.loader = Loader::Answered);
         }
         (window, view)
     }

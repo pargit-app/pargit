@@ -264,6 +264,11 @@ impl GraphView {
         matches!(self.status, Status::WritingCommitGraph | Status::Loading)
     }
 
+    /// Whether the whole history was read and holds no commit.
+    pub fn has_no_commits(&self) -> bool {
+        matches!(self.status, Status::Loaded) && self.graph.is_empty()
+    }
+
     pub fn is_writing_commit_graph(&self) -> bool {
         matches!(self.status, Status::WritingCommitGraph)
     }
