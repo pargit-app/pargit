@@ -338,8 +338,11 @@ impl GraphView {
                 )
                 .width;
             let lanes = lanes_width(row.lanes_used());
-            let overflows = !self.list_width.is_zero()
-                && lanes + SUBJECT_GAP + subject_width - self.scroll_x > subject_column;
+            let subject_start = lanes + SUBJECT_GAP - self.scroll_x;
+            let subject_end = subject_start + subject_width;
+            // From the list's width at the last frame, while the fade below is painted from this frame's.
+            let cut_off = !self.list_width.is_zero()
+                && (subject_start < Pixels::ZERO || subject_end > subject_column);
             let selected = self.selected == Some(commit.id);
             let lanes_and_subject = div()
                 .absolute()
@@ -359,7 +362,7 @@ impl GraphView {
                 .child(
                     div()
                         .id(("subject", index))
-                        .when(overflows, |cell| cell.tooltip_text(subject.clone()))
+                        .when(cut_off, |cell| cell.tooltip_text(subject.clone()))
                         .test_support()
                         .pl(SUBJECT_GAP)
                         .whitespace_nowrap()
@@ -386,9 +389,7 @@ impl GraphView {
                             .relative()
                             .overflow_hidden()
                             .child(lanes_and_subject)
-                            .when(overflows, |column| {
-                                column.child(subject_fade(index, selected))
-                            }),
+                            .child(subject_fade(subject_end, selected)),
                     )
                     .child(
                         fixed_cell(AUTHOR_WIDTH, commit.author_name.clone())
@@ -520,32 +521,41 @@ fn centered(id: &'static str, title: &'static str, detail: String) -> Stateful<D
         )
 }
 
-/// Over the right end of a subject too long for its column, a gradient into the row's background.
-fn subject_fade(index: usize, selected: bool) -> impl IntoElement {
+/// Over the subject column's right end, a gradient into the row's background
+/// when the subject, which ends at `subject_end`, runs past it.
+/// It is painted from the column's width in the frame being drawn, so it follows a resize at once.
+fn subject_fade(subject_end: Pixels, selected: bool) -> impl IntoElement {
     let background = rgb(if selected {
         SELECTED_BACKGROUND
     } else {
         BACKGROUND
     });
-    div()
-        .id(("subject-fade", index))
-        .test_support()
-        .absolute()
-        .top_0()
-        .right_0()
-        .h_full()
-        .w(SUBJECT_FADE)
-        .bg(linear_gradient(
-            90.,
-            linear_color_stop(
-                Rgba {
-                    a: 0.,
-                    ..background
-                },
-                0.,
-            ),
-            linear_color_stop(background, 1.),
-        ))
+    canvas(
+        |_, _, _| {},
+        move |column, _, window, _| {
+            if subject_end > column.size.width {
+                let fade = Bounds::from_corners(
+                    point(column.right() - SUBJECT_FADE, column.top()),
+                    column.bottom_right(),
+                );
+                window.paint_quad(fill(fade, subject_fade_gradient(background)));
+            }
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+fn subject_fade_gradient(background: Rgba) -> Background {
+    let transparent = Rgba {
+        a: 0.,
+        ..background
+    };
+    linear_gradient(
+        90.,
+        linear_color_stop(transparent, 0.),
+        linear_color_stop(background, 1.),
+    )
 }
 
 /// A spinner and `text`, in small muted type.
@@ -725,14 +735,6 @@ impl Render for GraphView {
             // Runs once the frame being rendered now, the first with rows, has been drawn.
             window.on_next_frame(move |_, _| reader_limit.lift());
         }
-        // Rows tell from the list's width whether their subjects fit, and it is known only once the list is laid out.
-        cx.on_next_frame(window, |view, _, cx| {
-            let width = view.list.0.borrow().base_handle.bounds().size.width;
-            if width != view.list_width {
-                view.list_width = width;
-                cx.notify();
-            }
-        });
         let view = cx.entity();
         let header = div()
             .h(ROW_HEIGHT)
@@ -799,6 +801,15 @@ impl Render for GraphView {
                 }
             }
             Status::WritingCommitGraph | Status::Loading | Status::Loaded | Status::Failed(_) => {
+                // Rows tell from the list's width whether their subjects are cut off, for their tooltips,
+                // and it is known only once the list is laid out.
+                cx.on_next_frame(window, |view, _, cx| {
+                    let width = view.list.0.borrow().base_handle.bounds().size.width;
+                    if width != view.list_width {
+                        view.list_width = width;
+                        cx.notify();
+                    }
+                });
                 let mut list =
                     uniform_list("commits", self.graph.len(), move |range, window, cx| {
                         view.read(cx).render_rows(range, &view, window)
@@ -909,14 +920,15 @@ mod tests {
 
     use super::{
         CommitSelected, GraphView, LANE_WIDTH, PLACEHOLDER_DELAY, SHIMMER_HALF_WIDTH, shimmer_lit,
-        shimmer_peak,
+        shimmer_peak, subject_fade_gradient,
     };
+    use crate::colors::BACKGROUND;
     use crate::tests::git;
     use gpui_kit::base::Root;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
         AppContext, Entity, ScrollDelta, TestAppContext, TestBackgroundExecutorExt as _,
-        WindowHandle, point, px,
+        WindowHandle, point, px, rgb,
     };
     use pargit_core::graph::{CommitGraph, CommitGraphWrite, GraphBuilder, HistoryMessage};
     use pargit_git::{Commit, CommitId, ReaderLimit};
@@ -1260,14 +1272,24 @@ mod tests {
         cx.run_until_parked_with_frame();
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
-            let fade = window.find(("subject-fade", 0usize)).bounds();
-            let author = window.find(("author", 0usize)).bounds();
+            let gradient = subject_fade_gradient(rgb(BACKGROUND));
+            let fades: Vec<_> = window
+                .painted_quads()
+                .iter()
+                .filter(|quad| quad.background == gradient)
+                .map(|quad| quad.bounds)
+                .collect();
+            let author = window
+                .find(("author", 0usize))
+                .bounds()
+                .scale(window.scale_factor());
+            assert_eq!(fades.len(), 1, "only the long subject fades");
             assert_eq!(
-                fade.right(),
+                fades[0].right(),
                 author.left(),
                 "the fade ends at the column's edge"
             );
-            assert!(window.try_find(("subject-fade", 1usize)).is_none());
+            assert_eq!(fades[0].top(), author.top());
         })
         .unwrap();
     }
