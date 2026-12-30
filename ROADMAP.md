@@ -103,9 +103,8 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [ ] `pargit-git`: the other built-in diff drivers, and patterns that config sets with `diff.<driver>.xfuncname`.
     For a renamed file, git takes the new path's driver only when it has no pattern for the old path's,
     so Pargit must then stop at a driver git knows even before Pargit has a rule for it
-  - [ ] `pargit-git`: split hunks as git does.
-    On rust-lang/rust's 3b93df83b2b, 338 of git's 1,199 hunks have other line ranges in Pargit's patch;
-    the hunks whose ranges match carry the same names
+  - [x] `pargit-git`: a diff's patch rebuilds the commit when applied with `git apply`, and its hunks may differ from git's for speed (ADR 0009).
+    They differ only on huge, repetitive files, such as the generated file of rust-lang/rust's 3b93df83b2b
   - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,

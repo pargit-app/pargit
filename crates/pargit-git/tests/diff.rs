@@ -482,3 +482,81 @@ fn counts_only_the_whitespace_git_counts_when_ignoring_it() {
         git_patch(&repo, &commit, &["-w"])
     );
 }
+
+/// The tree that `git apply` makes from the first parent of `commit` and `patch`.
+fn tree_after_applying(repo: &Fixture, commit: &str, patch: &str) -> String {
+    let patch_path = repo.path().join(".git").join("pargit.patch");
+    std::fs::write(&patch_path, patch).unwrap();
+    repo.git(&["read-tree", &format!("{commit}^")]);
+    repo.git(&["apply", "--cached", patch_path.to_str().unwrap()]);
+    repo.git(&["write-tree"])
+}
+
+/// A block of the kind that repeats through generated code, as in rust-lang/rust's `neon/generated.rs`.
+fn generated_block(name: &str, body: &str) -> String {
+    format!("#[inline]\n#[doc = \"## Safety\"]\npub unsafe fn {name}() {{\n    {body}\n}}\n\n")
+}
+
+#[test]
+fn the_patch_rebuilds_the_commit_when_git_applies_it() {
+    let repo = Fixture::new();
+    let before: String = (0..400)
+        .map(|n| generated_block(&format!("v{n}"), "call()"))
+        .collect();
+    // Blocks removed, changed, added and swapped, so that many lines can pair with many others.
+    let mut after = String::new();
+    for n in 0..400 {
+        match n % 13 {
+            0 => {}
+            5 => after.push_str(&generated_block(&format!("v{n}"), "call(5)")),
+            7 => {
+                after.push_str(&generated_block(&format!("v{n}"), "call()"));
+                after.push_str(&generated_block(&format!("w{n}"), "call()"));
+            }
+            11 => after.push_str(&generated_block(&format!("v{}", n - 1), "call()")),
+            _ => after.push_str(&generated_block(&format!("v{n}"), "call()")),
+        }
+    }
+    let moved = numbered_lines(40);
+    commit_files(
+        &repo,
+        &[
+            ("generated.rs", Some(before.as_bytes())),
+            ("old_name.txt", Some(moved.as_bytes())),
+            ("deleted.txt", Some(b"gone\n")),
+            ("no_newline.txt", Some(b"one\ntwo")),
+        ],
+        "first",
+    );
+    let commit = commit_files(
+        &repo,
+        &[
+            ("generated.rs", Some(after.as_bytes())),
+            ("old_name.txt", None),
+            (
+                "new_name.txt",
+                Some(moved.replace("line 20\n", "line twenty\n").as_bytes()),
+            ),
+            ("deleted.txt", None),
+            ("added.txt", Some(b"new\n")),
+            ("no_newline.txt", Some(b"one\nthree")),
+        ],
+        "second",
+    );
+    let tree = repo.git(&["rev-parse", &format!("{commit}^{{tree}}")]);
+    for options in [
+        DiffOptions::default(),
+        with_context(1),
+        DiffOptions {
+            entire_file: true,
+            ..DiffOptions::default()
+        },
+    ] {
+        let patch = patch(&diff(&repo, &commit, &options));
+        assert_eq!(
+            tree_after_applying(&repo, &commit, &patch),
+            tree,
+            "{options:?}"
+        );
+    }
+}
