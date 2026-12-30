@@ -15,7 +15,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pargit_core::diff::{DiffContent, DiffLayout, DiffLoader, DiffPane, DiffRequest};
-use pargit_core::format::line_count;
+use pargit_core::format::grouped_count;
 use pargit_git::{CommitId, DiffOptions, FileDiff, Repository};
 
 use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
@@ -44,6 +44,16 @@ const SIDE_BY_SIDE_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" wid
 /// A file's patch as GPUI Kit parsed it, or why it could not.
 type ParsedFile = Result<DiffFile, String>;
 
+fn start_loader(repo: Result<Repository, String>) -> (Option<DiffLoader>, Option<String>) {
+    let loader = repo.and_then(|repo| {
+        DiffLoader::new(repo).map_err(|error| format!("could not start the diff thread: {error}"))
+    });
+    match loader {
+        Ok(loader) => (Some(loader), None),
+        Err(error) => (None, Some(error)),
+    }
+}
+
 pub struct DiffView {
     pane: DiffPane,
     /// `None` when the repository could not be opened; `repository_error` then says why.
@@ -68,14 +78,7 @@ impl DiffView {
     /// A pane that loads diffs from `repo`, or shows why it cannot.
     pub fn new(repo: Result<Repository, String>, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| DiffState::new([], cx).with_context_lines(None));
-        let loader = repo.and_then(|repo| {
-            DiffLoader::new(repo)
-                .map_err(|error| format!("could not start the diff thread: {error}"))
-        });
-        let (loader, repository_error) = match loader {
-            Ok(loader) => (Some(loader), None),
-            Err(error) => (None, Some(error)),
-        };
+        let (loader, repository_error) = start_loader(repo);
         Self {
             pane: DiffPane::default(),
             loader,
@@ -89,6 +92,16 @@ impl DiffView {
             loading: Task::ready(()),
             parsing: Task::ready(()),
         }
+    }
+
+    /// Loads diffs from `repo` from now on, once a repository that could not be opened before is there.
+    pub fn reopen(&mut self, repo: Result<Repository, String>, cx: &mut Context<Self>) {
+        (self.loader, self.repository_error) = start_loader(repo);
+        cx.notify();
+    }
+
+    pub fn has_repository(&self) -> bool {
+        self.loader.is_some()
     }
 
     pub fn pane(&self) -> &DiffPane {
@@ -335,17 +348,14 @@ impl DiffView {
                                 div()
                                     .flex()
                                     .gap_1()
-                                    .child(
-                                        div()
-                                            .text_color(rgb(ADDED))
-                                            .child(format!("+{}", line_count(files.lines_added()))),
-                                    )
-                                    .child(
-                                        div().text_color(rgb(REMOVED)).child(format!(
-                                            "−{}",
-                                            line_count(files.lines_removed())
-                                        )),
-                                    )
+                                    .child(div().text_color(rgb(ADDED)).child(format!(
+                                        "+{}",
+                                        grouped_count(files.lines_added().into())
+                                    )))
+                                    .child(div().text_color(rgb(REMOVED)).child(format!(
+                                        "−{}",
+                                        grouped_count(files.lines_removed().into())
+                                    )))
                                     .child(format!(
                                         " in {} {}",
                                         files.len(),
@@ -622,7 +632,7 @@ fn line_counts(added: u32, removed: u32) -> [Div; 2] {
             .ml(px(6.))
             .text_size(px(11.))
             .text_color(rgb(color))
-            .child(format!("{sign}{}", line_count(count)))
+            .child(format!("{sign}{}", grouped_count(count.into())))
     };
     [count('+', added, ADDED), count('−', removed, REMOVED)]
 }
@@ -712,7 +722,7 @@ fn separator() -> Div {
         .bg(rgb(CONTROL_BORDER))
 }
 
-trait TooltipText {
+pub(crate) trait TooltipText {
     fn tooltip_text(self, text: impl Into<SharedString>) -> Self;
 }
 

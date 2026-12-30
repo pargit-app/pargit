@@ -13,9 +13,11 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
-use pargit_core::format::{commit_date, short_hash};
+use pargit_core::format::{commit_date, grouped_count, short_hash};
 use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
 use pargit_git::{CommitId, ReaderLimit};
+
+use crate::diff_view::TooltipText as _;
 
 use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
 
@@ -39,6 +41,13 @@ const MONOSPACE_FONT: &str = if cfg!(windows) {
 // The mockup's colors; theming comes later through a proposal.
 const SCROLLBAR_TRACK: u32 = 0x2a2e36;
 const SCROLLBAR_THUMB: u32 = 0x4b5260;
+// From `docs/proposals/graph-states-mockups.html`, section 4.
+const BUTTON_BORDER: u32 = 0x3a404b;
+const BUTTON_BACKGROUND: u32 = 0x262a31;
+const BANNER_BACKGROUND: u32 = 0x3a2124;
+const BANNER_BORDER: u32 = 0x5a2e31;
+const BANNER_TEXT: u32 = 0xf1c7c4;
+const BANNER_LINK: u32 = 0xffd9d6;
 const LANE_COLORS: [u32; 8] = [
     0x5aa9e6, 0xe6a23c, 0x67c23a, 0xe05d8a, 0xa58bf2, 0x3cc8c0, 0xd9d46a, 0xf07c5a,
 ];
@@ -58,6 +67,9 @@ pub struct CommitSelected {
     pub subject: String,
 }
 
+/// The user asked to read the history again after a failure.
+pub struct TriedAgain;
+
 enum Status {
     Loading,
     Loaded,
@@ -75,9 +87,14 @@ pub struct GraphView {
     /// Lifted once the first rows are drawn, so that the history loads on all reader threads only then.
     reader_limit: Option<ReaderLimit>,
     selected: Option<CommitId>,
+    /// The repository to read again when the user asks to try again; none for a graph laid out already.
+    path: Option<PathBuf>,
+    /// Receives the history's parts; replacing it stops the load before.
+    loading: Option<Task<()>>,
 }
 
 impl EventEmitter<CommitSelected> for GraphView {}
+impl EventEmitter<TriedAgain> for GraphView {}
 
 impl GraphView {
     /// A view of a graph laid out already, as in tests.
@@ -90,6 +107,8 @@ impl GraphView {
             time_zone: TimeZone::system(),
             reader_limit: None,
             selected: None,
+            path: None,
+            loading: None,
         }
     }
 
@@ -97,14 +116,35 @@ impl GraphView {
     /// and shows each part as it arrives.
     pub fn open(path: PathBuf, cx: &mut Context<Self>) -> Self {
         let mut view = Self::new(CommitGraph::default());
+        view.path = Some(path);
+        view.load(cx);
+        view
+    }
+
+    /// Reads the history again from the start, after a failure.
+    pub fn try_again(&mut self, cx: &mut Context<Self>) {
+        self.load(cx);
+        cx.emit(TriedAgain);
+        cx.notify();
+    }
+
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.path.clone() else {
+            return;
+        };
+        self.graph = CommitGraph::default();
+        self.scroll_x = Pixels::ZERO;
+        self.list.scroll_to_item(0, ScrollStrategy::Top);
+        self.loading = None;
+        self.reader_limit = None;
         match load_history(path) {
             Ok(LoadingHistory {
                 mut messages,
                 reader_limit,
             }) => {
-                view.status = Status::Loading;
-                view.reader_limit = Some(reader_limit);
-                cx.spawn(async move |this, cx| {
+                self.status = Status::Loading;
+                self.reader_limit = Some(reader_limit);
+                self.loading = Some(cx.spawn(async move |this, cx| {
                     while let Some(message) = messages.next().await {
                         if this
                             .update(cx, |view, cx| view.receive(message, cx))
@@ -113,28 +153,20 @@ impl GraphView {
                             break;
                         }
                     }
-                })
-                .detach();
+                }));
             }
             Err(error) => {
-                view.status =
+                self.status =
                     Status::Failed(format!("could not start reading the history: {error}"))
             }
         }
-        view
     }
 
     pub fn receive(&mut self, message: HistoryMessage, cx: &mut Context<Self>) {
         match message {
             HistoryMessage::Part(part) => self.graph.append(part),
             HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
-            HistoryMessage::Finished(Err(error)) => {
-                if !self.graph.is_empty() {
-                    // The rows read before the failure stay in view, and the view has no place for the error yet.
-                    eprintln!("Pargit stopped reading the history: {error}");
-                }
-                self.status = Status::Failed(error);
-            }
+            HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
         }
         cx.notify();
     }
@@ -265,6 +297,63 @@ impl GraphView {
         elements
     }
 
+    /// Above the rows read before a failure: where reading stopped and why, with a way to try again.
+    fn render_banner(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let Status::Failed(error) = &self.status else {
+            return None;
+        };
+        if self.graph.is_empty() {
+            return None;
+        }
+        let count = self.graph.len();
+        let commits = format!(
+            "{} {}",
+            grouped_count(count as u64),
+            if count == 1 { "commit" } else { "commits" }
+        );
+        let message = SharedString::from(format!("Stopped after {commits}: {error}"));
+        Some(
+            div()
+                .id("history-stopped")
+                .test_support()
+                .h(px(28.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(10.))
+                .bg(rgb(BANNER_BACKGROUND))
+                .border_b_1()
+                .border_color(rgb(BANNER_BORDER))
+                .text_color(rgb(BANNER_TEXT))
+                .child("⚠")
+                .child(
+                    // The whole message in a tooltip, as for a subject too long for its column,
+                    // since the cause comes last and a narrow window cuts it off.
+                    div()
+                        .id("history-stopped-message")
+                        .flex_1()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .tooltip_text(message.clone())
+                        .child(message),
+                )
+                .when(self.path.is_some(), |banner| {
+                    banner.child(
+                        div()
+                            .id("banner-try-again")
+                            .test_support()
+                            .text_color(rgb(BANNER_LINK))
+                            .underline()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|view, _, _, cx| view.try_again(cx)))
+                            .child("Try again"),
+                    )
+                }),
+        )
+    }
+
     fn render_scrollbar(&self) -> impl IntoElement {
         let scroll_x = self.scroll_x;
         let max_scroll_x = self.max_scroll_x();
@@ -292,6 +381,31 @@ impl GraphView {
         .w_full()
         .h(SCROLLBAR_HEIGHT)
     }
+}
+
+/// A message in the middle of the list's place: what happened, in strong text, and why under it.
+fn centered(id: &'static str, title: &'static str, detail: String) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .px_6()
+        .child(
+            div()
+                .text_color(rgb(STRONG_TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
+        )
+        .child(
+            div()
+                .text_color(rgb(MUTED_TEXT))
+                .text_center()
+                .child(SharedString::from(detail)),
+        )
 }
 
 fn fixed_cell(width: Pixels, text: String) -> Div {
@@ -327,18 +441,38 @@ impl Render for GraphView {
             .child(fixed_cell(COMMIT_WIDTH, "Commit".into()))
             .child(fixed_cell(DATE_WIDTH, "Date".into()));
         let body = match &self.status {
-            Status::Failed(error) if self.graph.is_empty() => div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
+            Status::Failed(error) if self.graph.is_empty() => centered(
+                "history-failed",
+                "Pargit could not read this repository's history",
+                error.clone(),
+            )
+            .test_support()
+            .when(self.path.is_some(), |message| {
+                message.child(
                     div()
-                        .id("error")
+                        .id("try-again")
                         .test_support()
-                        .child(SharedString::from(error.clone())),
+                        .mt_1()
+                        .px_3()
+                        .py(px(3.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(rgb(BUTTON_BORDER))
+                        .bg(rgb(BUTTON_BACKGROUND))
+                        .text_color(rgb(STRONG_TEXT))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|view, _, _, cx| view.try_again(cx)))
+                        .child("Try Again"),
                 )
-                .into_any_element(),
+            })
+            .into_any_element(),
+            Status::Loaded if self.graph.is_empty() => centered(
+                "no-commits",
+                "No commits yet",
+                "Commits show here once the first one is made.".into(),
+            )
+            .test_support()
+            .into_any_element(),
             Status::Loading | Status::Loaded | Status::Failed(_) => {
                 let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
                     view.read(cx).render_rows(range, &view)
@@ -365,6 +499,7 @@ impl Render for GraphView {
                     view.scroll_sideways(delta.x, cx);
                 }
             }))
+            .when_some(self.render_banner(cx), |view, banner| view.child(banner))
             .child(header)
             .child(body)
             .child(
@@ -442,12 +577,18 @@ mod tests {
     // No `use super::*`: it would bring in `gpui_kit::*`,
     // whose `test` macro then captures the plain `#[test]` that `#[gpui::test]` expands to.
     use std::cell::RefCell;
+    use std::path::Path;
     use std::rc::Rc;
+    use std::time::{Duration, Instant};
 
     use super::{CommitSelected, GraphView, LANE_WIDTH};
+    use crate::tests::git;
     use gpui_kit::base::Root;
     use gpui_kit::test::TestWindowExt;
-    use gpui_kit::{AppContext, Entity, ScrollDelta, TestAppContext, WindowHandle, point, px};
+    use gpui_kit::{
+        AppContext, Entity, ScrollDelta, TestAppContext, TestBackgroundExecutorExt as _,
+        WindowHandle, point, px,
+    };
     use pargit_core::graph::{CommitGraph, GraphBuilder, HistoryMessage};
     use pargit_git::{Commit, CommitId, ReaderLimit};
 
@@ -568,6 +709,80 @@ mod tests {
         assert!(reader_limit.is_lifted());
     }
 
+    /// Opens the repository that `path` is in, and waits until its history has loaded or failed.
+    fn open_path(cx: &mut TestAppContext, path: &Path) -> (WindowHandle<Root>, Entity<GraphView>) {
+        cx.update(gpui_kit::init);
+        // The history is read on a thread of its own, which wakes the test's executor from outside.
+        cx.executor().allow_parking();
+        let path = path.to_owned();
+        let mut entity = None;
+        let window = cx.add_window(|window, cx| {
+            let view = cx.new(|cx| GraphView::open(path, cx));
+            entity = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let view = entity.unwrap();
+        wait_while_loading(cx, &view);
+        (window, view)
+    }
+
+    fn wait_while_loading(cx: &mut TestAppContext, view: &Entity<GraphView>) {
+        let start = Instant::now();
+        while view.read_with(cx, |view, _| view.is_loading()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "the history never loaded"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+            cx.run_until_parked();
+        }
+    }
+
+    #[gpui::test]
+    fn a_repository_without_commits_says_so(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        let (window, _) = open_path(cx, dir.path());
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.find("no-commits").visible());
+            assert!(window.try_find("history-failed").is_none());
+        })
+        .unwrap();
+    }
+
+    #[gpui::test]
+    fn try_again_reads_the_history_after_a_failure(cx: &mut TestAppContext) {
+        // A folder that is not there yet, so that no repository above the temporary folder is found.
+        let dir = tempfile::tempdir().unwrap();
+        let dir = &dir.path().join("repository");
+        let (window, view) = open_path(cx, dir);
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.find("history-failed").visible());
+        })
+        .unwrap();
+
+        git(
+            dir.parent().unwrap(),
+            &["init", "-q", "-b", "main", "repository"],
+        );
+        git(dir, &["commit", "-q", "--allow-empty", "-m", "first"]);
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click("try-again", cx);
+        })
+        .unwrap();
+        wait_while_loading(cx, &view);
+        view.read_with(cx, |view, _| assert_eq!(view.len(), 1));
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("history-failed").is_none());
+            assert!(window.find(("subject", 0usize)).visible());
+        })
+        .unwrap();
+    }
+
     #[gpui::test]
     fn a_history_that_fails_before_any_row_shows_the_error(cx: &mut TestAppContext) {
         let (window, view) = open(cx, GraphView::new(CommitGraph::default()));
@@ -579,7 +794,11 @@ mod tests {
         });
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
-            assert!(window.find("error").visible());
+            assert!(window.find("history-failed").visible());
+            assert!(
+                window.try_find("try-again").is_none(),
+                "a graph laid out already has no repository to read again"
+            );
         })
         .unwrap();
     }
@@ -593,7 +812,8 @@ mod tests {
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
             assert!(window.find(("subject", 3usize)).visible());
-            assert!(window.try_find("error").is_none());
+            assert!(window.try_find("history-failed").is_none());
+            assert!(window.find("history-stopped").visible());
         })
         .unwrap();
     }

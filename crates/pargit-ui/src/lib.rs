@@ -16,7 +16,7 @@ use gpui_kit::*;
 use pargit_git::Repository;
 
 use crate::diff_view::DiffView;
-use crate::graph_view::{CommitSelected, GraphView};
+use crate::graph_view::{CommitSelected, GraphView, TriedAgain};
 
 /// The share of the window's height that the graph takes above the diff pane, as in the mockups.
 const GRAPH_SHARE: f32 = 0.4;
@@ -26,6 +26,7 @@ pub struct RepositoryView {
     graph: Entity<GraphView>,
     diff: Entity<DiffView>,
     _selection: Subscription,
+    _retry: Subscription,
 }
 
 impl RepositoryView {
@@ -38,11 +39,20 @@ impl RepositoryView {
             repo.find_commit(&revision)
                 .map_err(|error| format!("{error:#}"))
         });
-        let graph = cx.new(|cx| GraphView::open(path, cx));
+        let graph = cx.new(|cx| GraphView::open(path.clone(), cx));
         let diff = cx.new(|cx| DiffView::new(repo.map_err(|error| format!("{error:#}")), cx));
         let selection = cx.subscribe(&graph, |view, _, selected: &CommitSelected, cx| {
             view.diff.update(cx, |diff, cx| {
                 diff.show_commit(selected.id, selected.subject.clone(), cx)
+            });
+        });
+        // A repository that could not be opened may be there now, for the diff pane as for the graph.
+        let retry = cx.subscribe(&graph, move |view, _, _: &TriedAgain, cx| {
+            view.diff.update(cx, |diff, cx| {
+                if !diff.has_repository() {
+                    let repo = Repository::discover(&path).map_err(|error| format!("{error:#}"));
+                    diff.reopen(repo, cx);
+                }
             });
         });
         match commit {
@@ -59,6 +69,7 @@ impl RepositoryView {
             graph,
             diff,
             _selection: selection,
+            _retry: retry,
         }
     }
 
@@ -142,7 +153,7 @@ mod tests {
 
     /// Git in `dir`, without the variables that point it at another repository,
     /// such as the `GIT_DIR` that git sets for the hooks that run these tests.
-    fn git(dir: &Path, args: &[&str]) {
+    pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut command = Command::new("git");
         command.current_dir(dir).args(args);
         for variable in [
@@ -206,5 +217,28 @@ mod tests {
             assert_eq!(file.path, "a.rs");
             assert_eq!(file.lines_added, 1);
         });
+    }
+
+    #[gpui::test]
+    fn try_again_opens_the_repository_for_the_diff_pane_too(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        // Not there yet, so that no repository above the temporary folder is found.
+        let path = dir.path().join("repository");
+        cx.update(gpui_kit::init);
+        cx.executor().allow_parking();
+        let mut entity = None;
+        cx.add_window(|window, cx| {
+            let view = cx.new(|cx| RepositoryView::open(path.clone(), None, cx));
+            entity = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let view = entity.unwrap();
+        let (graph, diff) =
+            view.read_with(cx, |view, _| (view.graph().clone(), view.diff().clone()));
+        assert!(!diff.read_with(cx, |diff, _| diff.has_repository()));
+
+        git(dir.path(), &["init", "-q", "-b", "main", "repository"]);
+        graph.update(cx, |graph, cx| graph.try_again(cx));
+        assert!(diff.read_with(cx, |diff, _| diff.has_repository()));
     }
 }

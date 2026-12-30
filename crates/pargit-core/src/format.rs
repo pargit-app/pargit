@@ -26,7 +26,7 @@ pub fn short_hash(id: CommitId) -> String {
 }
 
 /// A count with its thousands grouped, as `12,098`.
-pub fn line_count(count: u32) -> String {
+pub fn grouped_count(count: u64) -> String {
     let digits = count.to_string();
     let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
     for (index, digit) in digits.chars().enumerate() {
@@ -43,13 +43,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn line_counts_group_thousands() {
-        assert_eq!(line_count(0), "0");
-        assert_eq!(line_count(999), "999");
-        assert_eq!(line_count(1_000), "1,000");
-        assert_eq!(line_count(12_098), "12,098");
-        assert_eq!(line_count(97_065), "97,065");
-        assert_eq!(line_count(u32::MAX), "4,294,967,295");
+    fn counts_group_thousands() {
+        assert_eq!(grouped_count(0), "0");
+        assert_eq!(grouped_count(999), "999");
+        assert_eq!(grouped_count(1_000), "1,000");
+        assert_eq!(grouped_count(12_098), "12,098");
+        assert_eq!(grouped_count(97_065), "97,065");
+        assert_eq!(grouped_count(u64::MAX), "18,446,744,073,709,551,615");
     }
 
     #[test]
