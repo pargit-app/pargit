@@ -13,6 +13,7 @@ use gix::worktree::stack::state::attributes::Source as AttributeSource;
 
 use crate::CommitId;
 use crate::function_name::FunctionRule;
+use crate::quote::QuotePath;
 
 /// What a diff shows around each change, and what it counts as a change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +109,7 @@ pub(crate) fn commit_diff(
     )
     .context("preparing to compare files")?;
     let mut drivers = DiffDrivers::new(gix::AttributeStack::new(attributes, &repo));
+    let quote = QuotePath::of(&repo);
 
     let mut files = Vec::new();
     for change in changes.into_iter().flat_map(split_type_change) {
@@ -120,6 +122,7 @@ pub(crate) fn commit_diff(
             &mut drivers,
             &change,
             options,
+            quote,
         )?);
         blobs.clear_resource_cache_keep_allocation();
     }
@@ -208,6 +211,7 @@ fn file_diff(
     drivers: &mut DiffDrivers,
     change: &Change,
     options: &DiffOptions,
+    quote: QuotePath,
 ) -> Result<Option<FileDiff>> {
     let sides = ChangeSides::of(change);
     let mut file = FileDiff {
@@ -217,7 +221,7 @@ fn file_diff(
         lines_added: 0,
         lines_removed: 0,
         binary: false,
-        patch: sides.header(),
+        patch: sides.header(quote),
     };
     // A rename or a mode change alone, which git shows without comparing the contents.
     if sides.old_id == sides.new_id {
@@ -253,8 +257,8 @@ fn file_diff(
                 let _ = writeln!(
                     file.patch,
                     "Binary files {} and {} differ",
-                    sides.old_name(),
-                    sides.new_name()
+                    sides.old_name(quote),
+                    sides.new_name(quote)
                 );
                 return Ok(Some(file));
             }
@@ -277,8 +281,8 @@ fn file_diff(
         file.lines_removed += hunk.before.len() as u32;
         file.lines_added += hunk.after.len() as u32;
     }
-    write_file_line(&mut file.patch, "---", &sides.old_name());
-    write_file_line(&mut file.patch, "+++", &sides.new_name());
+    write_file_line(&mut file.patch, "---", &sides.old_name(quote));
+    write_file_line(&mut file.patch, "+++", &sides.new_name(quote));
     let context = if options.entire_file {
         old_lines.len().max(new_lines.len()) as u32
     } else {
@@ -414,21 +418,25 @@ impl<'a> ChangeSides<'a> {
     }
 
     /// The name `---` shows: `a/` and the old path, or `/dev/null` for an added file.
-    fn old_name(&self) -> String {
+    fn old_name(&self, quote: QuotePath) -> String {
         self.old_path
-            .map_or_else(|| "/dev/null".to_owned(), |path| format!("a/{path}"))
+            .map_or_else(|| "/dev/null".to_owned(), |path| quote.path("a/", path))
     }
 
-    fn new_name(&self) -> String {
+    fn new_name(&self, quote: QuotePath) -> String {
         self.new_path
-            .map_or_else(|| "/dev/null".to_owned(), |path| format!("b/{path}"))
+            .map_or_else(|| "/dev/null".to_owned(), |path| quote.path("b/", path))
     }
 
     /// The lines from `diff --git` up to, but not including, `---`.
-    fn header(&self) -> String {
+    fn header(&self, quote: QuotePath) -> String {
         let old_path = self.old_path.or(self.new_path).unwrap_or_default();
         let new_path = self.new_path.or(self.old_path).unwrap_or_default();
-        let mut header = format!("diff --git a/{old_path} b/{new_path}\n");
+        let mut header = format!(
+            "diff --git {} {}\n",
+            quote.path("a/", old_path),
+            quote.path("b/", new_path)
+        );
         match (self.old_mode, self.new_mode) {
             (None, Some(mode)) => {
                 let _ = writeln!(header, "new file mode {}", mode_text(mode));
@@ -450,8 +458,8 @@ impl<'a> ChangeSides<'a> {
             };
             let percent = u32::from(score) * 100 / u32::from(SIMILARITY_MAX_SCORE);
             let _ = writeln!(header, "similarity index {percent}%");
-            let _ = writeln!(header, "{verb} from {old_path}");
-            let _ = writeln!(header, "{verb} to {new_path}");
+            let _ = writeln!(header, "{verb} from {}", quote.path("", old_path));
+            let _ = writeln!(header, "{verb} to {}", quote.path("", new_path));
         }
         if self.old_id != self.new_id {
             let null = gix::ObjectId::null(gix::hash::Kind::Sha1);
