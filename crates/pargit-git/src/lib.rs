@@ -57,21 +57,27 @@ impl Repository {
         )
     }
 
-    /// Writes a commit-graph file with `git commit-graph write --reachable` when the history walk has none to use,
-    /// and returns whether the walk can use one now.
-    ///
-    /// The walk streams commits only with this file's generation numbers;
-    /// without it, it reads the whole history before reporting the first commit.
-    /// A shallow repository, or one with `core.commitGraph` set to false, is left alone.
-    pub fn ensure_commit_graph(&self) -> Result<bool> {
+    /// Whether [`Self::ensure_commit_graph`] would write a commit-graph file:
+    /// the history walk has none to use, and the repository is neither shallow nor set with `core.commitGraph` false.
+    pub fn needs_commit_graph(&self) -> bool {
         if self.has_commit_graph() {
-            return Ok(false);
+            return false;
         }
         let repo = self.inner.to_thread_local();
         let disabled = repo.config_snapshot().boolean("core.commitGraph") == Some(false);
-        if disabled || repo.is_shallow().unwrap_or(false) {
+        !disabled && !repo.is_shallow().unwrap_or(false)
+    }
+
+    /// Writes a commit-graph file with `git commit-graph write --reachable` when [`Self::needs_commit_graph`],
+    /// and returns whether it wrote one that the walk can use.
+    ///
+    /// The walk streams commits only with this file's generation numbers;
+    /// without it, it reads the whole history before reporting the first commit.
+    pub fn ensure_commit_graph(&self) -> Result<bool> {
+        if !self.needs_commit_graph() {
             return Ok(false);
         }
+        let repo = self.inner.to_thread_local();
         let output = git(repo.git_dir())
             .args(["commit-graph", "write", "--reachable"])
             .output()

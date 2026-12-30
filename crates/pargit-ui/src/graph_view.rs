@@ -71,6 +71,8 @@ pub struct CommitSelected {
 pub struct TriedAgain;
 
 enum Status {
+    /// Git writes a commit-graph file before the history is read, which takes seconds on a large repository.
+    WritingCommitGraph,
     Loading,
     Loaded,
     Failed(String),
@@ -164,7 +166,11 @@ impl GraphView {
 
     pub fn receive(&mut self, message: HistoryMessage, cx: &mut Context<Self>) {
         match message {
-            HistoryMessage::Part(part) => self.graph.append(part),
+            HistoryMessage::WritingCommitGraph => self.status = Status::WritingCommitGraph,
+            HistoryMessage::Part(part) => {
+                self.graph.append(part);
+                self.status = Status::Loading;
+            }
             HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
             HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
         }
@@ -180,7 +186,11 @@ impl GraphView {
     }
 
     pub fn is_loading(&self) -> bool {
-        matches!(self.status, Status::Loading)
+        matches!(self.status, Status::WritingCommitGraph | Status::Loading)
+    }
+
+    pub fn is_writing_commit_graph(&self) -> bool {
+        matches!(self.status, Status::WritingCommitGraph)
     }
 
     pub fn selected(&self) -> Option<CommitId> {
@@ -473,7 +483,7 @@ impl Render for GraphView {
             )
             .test_support()
             .into_any_element(),
-            Status::Loading | Status::Loaded | Status::Failed(_) => {
+            Status::WritingCommitGraph | Status::Loading | Status::Loaded | Status::Failed(_) => {
                 let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
                     view.read(cx).render_rows(range, &view)
                 })
@@ -677,7 +687,14 @@ mod tests {
         builder.push(commit(1, &[]));
         let second = builder.take();
         view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::WritingCommitGraph, cx);
+            assert!(view.is_writing_commit_graph());
+            assert!(view.is_loading());
             view.receive(HistoryMessage::Part(first), cx);
+            assert!(
+                !view.is_writing_commit_graph(),
+                "the file is written once rows come"
+            );
             view.receive(HistoryMessage::Part(second), cx);
             view.receive(HistoryMessage::Finished(Ok(())), cx);
         });

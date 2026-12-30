@@ -309,7 +309,8 @@ pub const PART_INTERVAL: Duration = Duration::from_millis(16);
 /// Rows wait for the next commit to arrive, so a walk that stalls on one commit holds them back.
 ///
 /// It first writes a commit-graph file when the repository has none (ADR 0001, decision 6),
-/// since the walk can only stream in date order with one.
+/// since the walk can only stream in date order with one,
+/// and calls `writing_commit_graph` before it starts, since the write can take seconds.
 /// When the write fails, as on a read-only share, the walk goes on without the file:
 /// it still gives every commit, only after reading the whole history.
 ///
@@ -317,9 +318,13 @@ pub const PART_INTERVAL: Duration = Duration::from_millis(16);
 pub fn lay_out_history(
     repo: &Repository,
     reader_limit: &ReaderLimit,
+    writing_commit_graph: impl FnOnce(),
     mut deliver: impl FnMut(CommitGraph) -> ControlFlow<()>,
 ) -> Result<()> {
-    let _ = repo.ensure_commit_graph();
+    if repo.needs_commit_graph() {
+        writing_commit_graph();
+        let _ = repo.ensure_commit_graph();
+    }
     let mut builder = GraphBuilder::new();
     let mut first_part_sent = false;
     let mut last_part = Instant::now();
@@ -347,6 +352,8 @@ pub fn lay_out_history(
 /// What [`load_history`] sends while it lays out a history on its own thread.
 #[derive(Debug)]
 pub enum HistoryMessage {
+    /// Pargit is writing a commit-graph file before it reads the history; only a repository's first load does.
+    WritingCommitGraph,
     /// Rows that continue the ones sent before, for [`CommitGraph::append`].
     Part(CommitGraph),
     /// The last message: whether the whole history was read, or why not.
@@ -398,7 +405,10 @@ pub fn load_history(path: PathBuf) -> std::io::Result<LoadingHistory> {
         .name("history".into())
         .spawn(move || {
             let result = Repository::discover(&path).and_then(|repo| {
-                lay_out_history(&repo, &walk_reader_limit, |part| {
+                let writing = || {
+                    let _ = sender.unbounded_send(HistoryMessage::WritingCommitGraph);
+                };
+                lay_out_history(&repo, &walk_reader_limit, writing, |part| {
                     deadline.part_delivered();
                     match sender.unbounded_send(HistoryMessage::Part(part)) {
                         Ok(()) => ControlFlow::Continue(()),
