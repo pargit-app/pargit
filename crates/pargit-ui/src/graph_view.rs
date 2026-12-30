@@ -7,9 +7,11 @@
 
 use std::ops::Range;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use futures::StreamExt as _;
 use gpui_kit::base::TestSupportExt as _;
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
@@ -21,7 +23,9 @@ use pargit_git::{CommitId, ReaderLimit};
 
 use crate::diff_view::TooltipText as _;
 
-use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
+use crate::colors::{
+    ACCENT, BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT,
+};
 
 const ROW_HEIGHT: Pixels = px(24.);
 const LANE_WIDTH: Pixels = px(12.);
@@ -50,6 +54,31 @@ const BANNER_BACKGROUND: u32 = 0x3a2124;
 const BANNER_BORDER: u32 = 0x5a2e31;
 const BANNER_TEXT: u32 = 0xf1c7c4;
 const BANNER_LINK: u32 = 0xffd9d6;
+// From `docs/proposals/graph-placeholder-mockups.html`, option A.
+const PLACEHOLDER: u32 = 0x2a2e35;
+const SHIMMER: u32 = 0x3a3f48;
+const SPINNER_TRACK: u32 = 0x3a404b;
+/// Nothing shows before the first rows for this long, so that a quick load does not flash.
+const PLACEHOLDER_DELAY: Duration = Duration::from_millis(300);
+/// How long the shimmer's band takes to cross the list.
+const SHIMMER_PERIOD: Duration = Duration::from_millis(1600);
+/// The band is brightest at its middle and fades out this far to each side of it.
+const SHIMMER_HALF_WIDTH: Pixels = px(120.);
+/// The band's middle starts this far left of the list and stops this far past its right edge.
+const SHIMMER_LEAD: Pixels = px(600.);
+const SPINNER_PERIOD: Duration = Duration::from_millis(900);
+const SPINNER_SIZE: Pixels = px(10.);
+const SPINNER_TRACK_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5" cy="5" r="4.25"/></svg>"#;
+/// The top quarter of the track, from 45 degrees left of the top to 45 degrees right of it.
+const SPINNER_ARC_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.995 1.995A4.25 4.25 0 0 1 8.005 1.995"/></svg>"#;
+/// The placeholder rows' subject bars, as shares of the subject column, and their dots' lanes;
+/// they vary as subjects and lanes do, and repeat down the list.
+const PLACEHOLDER_SUBJECTS: [f32; 8] = [0.64, 0.47, 0.72, 0.39, 0.56, 0.68, 0.44, 0.59];
+const PLACEHOLDER_LANES: [u8; 8] = [0, 1, 0, 2, 1, 0, 2, 0];
+const PLACEHOLDER_BAR_HEIGHT: Pixels = px(9.);
+const PLACEHOLDER_DOT: Pixels = px(8.);
+const PLACEHOLDER_GAP: Pixels = px(10.);
+const CELL_PADDING: Pixels = px(8.);
 const LANE_COLORS: [u32; 8] = [
     0x5aa9e6, 0xe6a23c, 0x67c23a, 0xe05d8a, 0xa58bf2, 0x3cc8c0, 0xd9d46a, 0xf07c5a,
 ];
@@ -95,6 +124,9 @@ pub struct GraphView {
     path: Option<PathBuf>,
     /// Receives the history's parts; replacing it stops the load before.
     loading: Option<Task<()>>,
+    /// Set `PLACEHOLDER_DELAY` after a load starts: from then on, placeholder rows stand in for rows not read yet.
+    placeholders_due: bool,
+    placeholder_delay: Option<Task<()>>,
 }
 
 impl EventEmitter<CommitSelected> for GraphView {}
@@ -113,6 +145,8 @@ impl GraphView {
             selected: None,
             path: None,
             loading: None,
+            placeholders_due: false,
+            placeholder_delay: None,
         }
     }
 
@@ -141,12 +175,14 @@ impl GraphView {
         self.list.scroll_to_item(0, ScrollStrategy::Top);
         self.loading = None;
         self.reader_limit = None;
+        self.placeholders_due = false;
+        self.placeholder_delay = None;
         match load_history(path) {
             Ok(LoadingHistory {
                 mut messages,
                 reader_limit,
             }) => {
-                self.status = Status::Loading;
+                self.start_loading(cx);
                 self.reader_limit = Some(reader_limit);
                 self.loading = Some(cx.spawn(async move |this, cx| {
                     while let Some(message) = messages.next().await {
@@ -166,6 +202,33 @@ impl GraphView {
         }
     }
 
+    fn start_loading(&mut self, cx: &mut Context<Self>) {
+        self.status = Status::Loading;
+        self.placeholders_due = false;
+        self.placeholder_delay = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PLACEHOLDER_DELAY).await;
+            let _ = this.update(cx, |view, cx| {
+                view.placeholders_due = true;
+                cx.notify();
+            });
+        }));
+    }
+
+    /// What the header says after "Subject" while the history loads.
+    fn loading_note(&self) -> Option<String> {
+        match self.status {
+            Status::WritingCommitGraph if self.placeholders_due => {
+                Some("Writing a commit-graph file, once for this repository".into())
+            }
+            Status::Loading if !self.graph.is_empty() => {
+                let count = self.graph.len();
+                let noun = if count == 1 { "commit" } else { "commits" };
+                Some(format!("Loading · {} {noun}", grouped_count(count as u64)))
+            }
+            _ => None,
+        }
+    }
+
     pub fn receive(&mut self, message: HistoryMessage, cx: &mut Context<Self>) {
         match message {
             HistoryMessage::CommitGraph(CommitGraphWrite::Started) => {
@@ -173,8 +236,13 @@ impl GraphView {
             }
             HistoryMessage::CommitGraph(CommitGraphWrite::Ended) => self.status = Status::Loading,
             HistoryMessage::Part(part) => self.graph.append(part),
-            HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
-            HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
+            HistoryMessage::Finished(result) => {
+                self.placeholder_delay = None;
+                self.status = match result {
+                    Ok(()) => Status::Loaded,
+                    Err(error) => Status::Failed(error),
+                };
+            }
         }
         cx.notify();
     }
@@ -420,6 +488,163 @@ fn centered(id: &'static str, title: &'static str, detail: String) -> Stateful<D
         )
 }
 
+/// A spinner and `text`, in small muted type.
+fn loading_note(text: String) -> impl IntoElement {
+    div()
+        .id("loading-note")
+        .test_support()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(11.5))
+        .text_color(rgb(MUTED_TEXT))
+        .child(
+            div()
+                .relative()
+                .flex_none()
+                .size(SPINNER_SIZE)
+                .child(
+                    Icon::default()
+                        .data(SPINNER_TRACK_ICON)
+                        .absolute()
+                        .size(SPINNER_SIZE)
+                        .text_color(rgb(SPINNER_TRACK)),
+                )
+                .child(
+                    Icon::default()
+                        .data(SPINNER_ARC_ICON)
+                        .absolute()
+                        .size(SPINNER_SIZE)
+                        .text_color(rgb(ACCENT))
+                        .with_animation(
+                            "spinner",
+                            Animation::new(SPINNER_PERIOD).repeat(),
+                            |arc, delta| arc.transform(Transformation::rotate(turns(delta))),
+                        ),
+                ),
+        )
+        .child(SharedString::from(text))
+}
+
+/// Gray bars where rows will be, which a light band sweeps across from left to right.
+/// With the system's animations off, GPUI draws the band's first position, left of the list, so the bars stay still.
+fn placeholder_rows() -> impl IntoElement {
+    div()
+        .id("placeholder-rows")
+        .test_support()
+        .flex_1()
+        .overflow_hidden()
+        .child(div().size_full().with_animation(
+            "shimmer",
+            Animation::new(SHIMMER_PERIOD).repeat(),
+            |rows, delta| {
+                rows.child(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| {
+                            let peak = shimmer_peak(bounds.left(), bounds.size.width, delta);
+                            paint_placeholder_rows(bounds, peak, window);
+                        },
+                    )
+                    .size_full(),
+                )
+            },
+        ))
+}
+
+/// Where the band's brightest point is, `delta` of the way through its sweep across a list at `left`, `width` wide.
+fn shimmer_peak(left: Pixels, width: Pixels, delta: f32) -> Pixels {
+    left - SHIMMER_LEAD + (width + SHIMMER_LEAD * 2.) * delta
+}
+
+/// Paints placeholder rows down `bounds`, laid out as the mockup's, with the band's brightest point at `peak`.
+fn paint_placeholder_rows(bounds: Bounds<Pixels>, peak: Pixels, window: &mut Window) {
+    // As in the header, the subject column shrinks to nothing before the fixed columns do.
+    let subject_width =
+        (bounds.size.width - AUTHOR_WIDTH - COMMIT_WIDTH - DATE_WIDTH).max(Pixels::ZERO);
+    let rows = (bounds.size.height / ROW_HEIGHT).ceil() as usize;
+    for row in 0..rows {
+        let middle = bounds.top() + ROW_HEIGHT * (row as f32 + 0.5);
+        let pattern = row % PLACEHOLDER_SUBJECTS.len();
+        let dot_left = CELL_PADDING + LANE_WIDTH * f32::from(PLACEHOLDER_LANES[pattern]);
+        let subject_left = dot_left + PLACEHOLDER_DOT + PLACEHOLDER_GAP;
+        let subject = ((subject_width - CELL_PADDING) * PLACEHOLDER_SUBJECTS[pattern])
+            .min(subject_width - subject_left - CELL_PADDING);
+        let mut bars = vec![
+            (dot_left, PLACEHOLDER_DOT, PLACEHOLDER_DOT),
+            (subject_left, subject, PLACEHOLDER_BAR_HEIGHT),
+        ];
+        let author_share = 0.55 + ((row * 17) % 35) as f32 / 100.;
+        let mut column_left = subject_width;
+        for (column, share) in [
+            (AUTHOR_WIDTH, author_share),
+            (COMMIT_WIDTH, 0.82),
+            (DATE_WIDTH, 0.88),
+        ] {
+            let width = (column - CELL_PADDING * 2.) * share;
+            bars.push((column_left + CELL_PADDING, width, PLACEHOLDER_BAR_HEIGHT));
+            column_left += column;
+        }
+        for (left, width, height) in bars {
+            if width > Pixels::ZERO {
+                let origin = point(bounds.left() + left, middle - height / 2.);
+                paint_placeholder_bar(Bounds::new(origin, size(width, height)), peak, window);
+            }
+        }
+    }
+}
+
+/// Paints a bar with round ends, lit by the band where the band crosses it.
+fn paint_placeholder_bar(bar: Bounds<Pixels>, peak: Pixels, window: &mut Window) {
+    let diameter = bar.size.height;
+    let radius = diameter / 2.;
+    window.paint_quad(fill(bar, rgb(PLACEHOLDER)).corner_radii(radius));
+    // Each round end is lit as at its center.
+    // Across a 4.5 px end, the band's light changes by under 4 % of the way from the bar's color to the band's,
+    // which is less than one level of each color channel.
+    for end_left in [bar.left(), bar.right() - diameter] {
+        let lit = shimmer_lit(end_left + radius, peak);
+        if lit > 0. {
+            let end = Bounds::new(point(end_left, bar.top()), size(diameter, diameter));
+            window.paint_quad(fill(end, shimmer_color(lit)).corner_radii(radius));
+        }
+    }
+    // Between the ends, each half of the band is a gradient from its edge to its middle.
+    for (from, to) in [
+        (peak - SHIMMER_HALF_WIDTH, peak),
+        (peak, peak + SHIMMER_HALF_WIDTH),
+    ] {
+        let left = from.max(bar.left() + radius);
+        let right = to.min(bar.right() - radius);
+        if right <= left {
+            continue;
+        }
+        let segment = Bounds::from_corners(point(left, bar.top()), point(right, bar.bottom()));
+        let gradient = linear_gradient(
+            90.,
+            linear_color_stop(shimmer_color(shimmer_lit(left, peak)), 0.),
+            linear_color_stop(shimmer_color(shimmer_lit(right, peak)), 1.),
+        );
+        window.paint_quad(fill(segment, gradient));
+    }
+}
+
+/// How lit the band leaves `x`: 1 at its middle, `peak`, falling to 0 at `SHIMMER_HALF_WIDTH` to either side.
+fn shimmer_lit(x: Pixels, peak: Pixels) -> f32 {
+    (1. - (x - peak).abs() / SHIMMER_HALF_WIDTH).max(0.)
+}
+
+/// The placeholder's color, lit by `lit` from 0 (not at all) to 1 (the band's middle).
+fn shimmer_color(lit: f32) -> Rgba {
+    let (base, light) = (rgb(PLACEHOLDER), rgb(SHIMMER));
+    Rgba {
+        r: base.r + (light.r - base.r) * lit,
+        g: base.g + (light.g - base.g) * lit,
+        b: base.b + (light.b - base.b) * lit,
+        a: 1.,
+    }
+}
+
 fn fixed_cell(width: Pixels, text: String) -> Div {
     div()
         .w(width)
@@ -448,7 +673,20 @@ impl Render for GraphView {
             .border_b_1()
             .border_color(rgb(BORDER))
             .text_color(rgb(MUTED_TEXT))
-            .child(div().flex_1().px_2().child("Subject"))
+            .child(
+                div()
+                    .flex_1()
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .gap(PLACEHOLDER_GAP)
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .child("Subject")
+                    .when_some(self.loading_note(), |subject, note| {
+                        subject.child(loading_note(note))
+                    }),
+            )
             .child(fixed_cell(AUTHOR_WIDTH, "Author".into()))
             .child(fixed_cell(COMMIT_WIDTH, "Commit".into()))
             .child(fixed_cell(DATE_WIDTH, "Date".into()));
@@ -485,6 +723,13 @@ impl Render for GraphView {
             )
             .test_support()
             .into_any_element(),
+            Status::WritingCommitGraph | Status::Loading if self.graph.is_empty() => {
+                if self.placeholders_due {
+                    placeholder_rows().into_any_element()
+                } else {
+                    div().flex_1().into_any_element()
+                }
+            }
             Status::WritingCommitGraph | Status::Loading | Status::Loaded | Status::Failed(_) => {
                 let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
                     view.read(cx).render_rows(range, &view)
@@ -593,7 +838,10 @@ mod tests {
     use std::rc::Rc;
     use std::time::{Duration, Instant};
 
-    use super::{CommitSelected, GraphView, LANE_WIDTH};
+    use super::{
+        CommitSelected, GraphView, LANE_WIDTH, PLACEHOLDER_DELAY, SHIMMER_HALF_WIDTH, shimmer_lit,
+        shimmer_peak,
+    };
     use crate::tests::git;
     use gpui_kit::base::Root;
     use gpui_kit::test::TestWindowExt;
@@ -708,6 +956,100 @@ mod tests {
             assert!(window.find(("subject", 1usize)).visible());
         })
         .unwrap();
+    }
+
+    #[gpui::test]
+    fn placeholder_rows_show_after_a_moment_and_give_way_to_rows(cx: &mut TestAppContext) {
+        let (window, view) = open(cx, GraphView::new(CommitGraph::default()));
+        view.update(cx, |view, cx| view.start_loading(cx));
+        cx.advance_clock(PLACEHOLDER_DELAY - Duration::from_millis(1));
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(
+                window.try_find("placeholder-rows").is_none(),
+                "a quick load does not flash"
+            );
+        })
+        .unwrap();
+
+        cx.advance_clock(Duration::from_millis(1));
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.find("placeholder-rows").visible());
+            assert!(
+                window.try_find("loading-note").is_none(),
+                "reading the history alone shows no text"
+            );
+        })
+        .unwrap();
+
+        view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::Part(merge_graph()), cx)
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("placeholder-rows").is_none());
+            assert!(window.find(("subject", 0usize)).visible());
+            assert!(window.find("loading-note").visible());
+        })
+        .unwrap();
+
+        view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::Finished(Ok(())), cx)
+        });
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("loading-note").is_none());
+        })
+        .unwrap();
+    }
+
+    #[gpui::test]
+    fn the_header_says_why_a_first_load_waits_and_counts_the_commits_read(cx: &mut TestAppContext) {
+        let (_, view) = open(cx, GraphView::new(CommitGraph::default()));
+        let note = |cx: &mut TestAppContext| view.read_with(cx, |view, _| view.loading_note());
+        view.update(cx, |view, cx| {
+            view.start_loading(cx);
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Started), cx);
+        });
+        assert_eq!(note(cx), None, "nothing shows for the first moment");
+        cx.advance_clock(PLACEHOLDER_DELAY);
+        assert_eq!(
+            note(cx).as_deref(),
+            Some("Writing a commit-graph file, once for this repository")
+        );
+        view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Ended), cx)
+        });
+        assert_eq!(note(cx), None);
+
+        let mut builder = GraphBuilder::new();
+        builder.push(commit(2, &[1]));
+        let first = builder.take();
+        builder.push(commit(1, &[]));
+        let second = builder.take();
+        view.update(cx, |view, cx| view.receive(HistoryMessage::Part(first), cx));
+        assert_eq!(note(cx).as_deref(), Some("Loading · 1 commit"));
+        view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::Part(second), cx)
+        });
+        assert_eq!(note(cx).as_deref(), Some("Loading · 2 commits"));
+    }
+
+    #[test]
+    fn the_band_starts_left_of_the_list_where_still_rows_keep_it() {
+        // With animations off, GPUI draws an endless animation at its start only.
+        let peak = shimmer_peak(px(0.), px(900.), 0.);
+        assert!(peak + SHIMMER_HALF_WIDTH < px(0.));
+        let peak = shimmer_peak(px(0.), px(900.), 1.);
+        assert!(peak - SHIMMER_HALF_WIDTH > px(900.));
+
+        assert_eq!(shimmer_lit(px(300.), px(300.)), 1.);
+        assert_eq!(
+            shimmer_lit(px(300.) - SHIMMER_HALF_WIDTH / 2., px(300.)),
+            0.5
+        );
+        assert_eq!(shimmer_lit(px(300.) + SHIMMER_HALF_WIDTH, px(300.)), 0.);
     }
 
     #[gpui::test]
