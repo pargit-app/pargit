@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Diff Colors Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  .option { margin: 0 0 32px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; max-width: 900px; }
+  .app { color: var(--text); border-radius: 8px; overflow: hidden; border: 1px solid #2c3038; background: #1c1e23;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; }
+  .split { display: flex; }
+  .files { width: 210px; flex: none; border-right: 1px solid #2c3038; overflow: hidden; color: #d5d8de; background: #1c1e23; }
+  .files .meta { padding: 8px 10px; border-bottom: 1px solid #2c3038; }
+  .files .meta b { display: block; font-weight: 600; color: #e6e9ef; margin-bottom: 2px; }
+  .file { display: flex; height: 22px; align-items: center; padding: 0 10px; white-space: nowrap; }
+  .file.selected { background: #2b3a55; }
+  .file .n { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .fadd { color: #57b26a; } .fdel { color: #e0605a; }
+  .counts { font-size: 11px; margin-left: 6px; }
+  .diff { flex: 1; overflow: hidden; min-width: 0; background: var(--bg); font: 12px "Cascadia Mono", Consolas, monospace; }
+  .fhead { display: flex; align-items: center; height: 28px; padding: 0 10px; border-bottom: 1px solid #2c3038;
+           font: 600 12px "Segoe UI", system-ui, sans-serif; color: #e6e9ef; white-space: nowrap; }
+  .fhead .counts { font-weight: 400; }
+  .hunk { height: 22px; line-height: 22px; padding-left: 10px; color: var(--muted); background: var(--hunk); white-space: pre; overflow: hidden;
+          font: 11.5px "Segoe UI", system-ui, sans-serif; }
+  .line { display: flex; height: 19px; line-height: 19px; white-space: pre; }
+  .ln { width: 40px; flex: none; text-align: right; padding-right: 8px; color: var(--muted); user-select: none; }
+  .sign { width: 16px; flex: none; text-align: center; }
+  .code { flex: 1; overflow: hidden; }
+  .line.a { background: rgb(var(--added) / .12); } .line.a .sign { color: rgb(var(--added)); }
+  .line.d { background: rgb(var(--removed) / .12); } .line.d .sign { color: rgb(var(--removed)); }
+  .a .em { background: rgb(var(--added) / .3); }
+  .d .em { background: rgb(var(--removed) / .3); }
+  .keyword { color: var(--keyword); } .function { color: var(--function); } .type { color: var(--type); }
+  .constant { color: var(--constant); } .string { color: var(--string); } .attribute { color: var(--attribute); }
+  .comment { color: var(--comment); font-style: var(--comment-style, normal); } .macro { color: var(--macro); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border-top: 1px solid #2c3038;
+            font: 12px "Cascadia Mono", Consolas, monospace; background: var(--bg); }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; background: currentColor; }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+// The first two hunks of avx512f.rs, and the start of the third, in rust-lang/rust commit f53c07b3ffd, a 16-file commit with 21,802 lines added and 18,456 removed.
+const PATCH = "@@ -17,10 +17,12 @@\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n-    let a = a.as_i32x16();\n-    let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n-    transmute(r)\n+pub fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n+    unsafe {\n+        let a = a.as_i32x16();\n+        let r = simd_select::<i32x16, _>(simd_lt(a, i32x16::ZERO), simd_neg(a), a);\n+        transmute(r)\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -32,9 +34,11 @@ pub unsafe fn _mm512_abs_epi32(a: __m512i) -> __m512i {\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+pub fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> __m512i {\n+    unsafe {\n+        let abs = _mm512_abs_epi32(a).as_i32x16();\n+        transmute(simd_select_bitmask(k, abs, src.as_i32x16()))\n+    }\n }\n \n /// Computes the absolute value of packed 32-bit integers in `a`, and store the\n@@ -46,9 +50,11 @@ pub unsafe fn _mm512_mask_abs_epi32(src: __m512i, k: __mmask16, a: __m512i) -> _\n #[target_feature(enable = \"avx512f\")]\n #[unstable(feature = \"stdarch_x86_avx512\", issue = \"111137\")]\n #[cfg_attr(test, assert_instr(vpabsd))]\n-pub unsafe fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n-    let abs = _mm512_abs_epi32(a).as_i32x16();\n-    transmute(simd_select_bitmask(k, abs, i32x16::ZERO))\n+pub fn _mm512_maskz_abs_epi32(k: __mmask16, a: __m512i) -> __m512i {\n";
+const FILES = [
+  ["x86/avx512bf16.rs", 174, 137], ["x86/avx512bitalg.rs", 120, 96], ["x86/avx512bw.rs", 3957, 3364],
+  ["x86/avx512cd.rs", 150, 102], ["x86/avx512dq.rs", 1530, 1212], ["x86/avx512f.rs", 12098, 10108],
+  ["x86/avx512fp16.rs", 2578, 2308], ["x86/avx512ifma.rs", 44, 84], ["x86/avx512vbmi.rs", 123, 101],
+  ["x86/avx512vbmi2.rs", 498, 456], ["x86/avx512vnni.rs", 208, 250], ["x86/avx512vpopcntdq.rs", 108, 84],
+  ["x86/avxneconvert.rs", 22, 18], ["x86_64/avx512bw.rs", 2, 2], ["x86_64/avx512f.rs", 148, 104], ["x86_64/avx512fp16.rs", 42, 30]];
+
+function parse(patch) {
+  const hunks = [];
+  let old = 0, now = 0, hunk = null;
+  for (const raw of patch.replace(/\n$/, "").split("\n")) {
+    const m = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+    if (m) { old = +m[1]; now = +m[2]; hunk = { header: raw, scope: m[3].trim(), old, now, lines: [] }; hunks.push(hunk); continue; }
+    if (!hunk) continue;
+    const kind = raw[0], text = raw.slice(1);
+    if (kind === "-") hunk.lines.push({ kind: "d", old: old++, text });
+    else if (kind === "+") hunk.lines.push({ kind: "a", now: now++, text });
+    else if (kind === " " || raw === "") hunk.lines.push({ kind: "e", old: old++, now: now++, text });
+  }
+  return hunks;
+}
+
+const KEYWORDS = new Set("pub fn let unsafe mut const struct impl use mod for in if else match return as where self Self".split(" "));
+
+// Splits a line into tokens named after the captures of the Rust grammar Pargit builds in
+// (vendor/gpui-kit/crates/component/src/highlighter/languages/rust/highlights.scm).
+// An attribute is one @attribute capture, with its strings colored as strings inside it.
+function tokens(text) {
+  const out = [];
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|([A-Za-z_][A-Za-z0-9_]*!?)|(\d[\w.]*)|(\s+)|(.)/g;
+  const attribute = /^\s*#\[/.test(text);
+  let m;
+  while ((m = re.exec(text))) {
+    let cls = attribute ? "attribute" : "";
+    if (m[1]) cls = "comment";
+    else if (m[2]) cls = "string";
+    else if (m[3] && !attribute) {
+      const w = m[3], rest = text.slice(re.lastIndex);
+      if (w.endsWith("!")) cls = "macro";
+      else if (KEYWORDS.has(w)) cls = "keyword";
+      else if (/^[A-Z][A-Z\d_]+$/.test(w)) cls = "constant";
+      else if (/^[A-Z]|^__m/.test(w) || (/^i\d+x\d+$/.test(w) && !rest.startsWith("::"))) cls = "type";
+      else if (/^\s*(::<[^>]*>)?\s*\(/.test(rest)) cls = "function";
+    } else if (m[4] && !attribute) cls = "constant";
+    out.push({ text: m[0], cls });
+  }
+  return out;
+}
+
+// Marks the tokens of `a` that are not in a longest common subsequence with `b`.
+function changed(a, b) {
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    L[i][j] = a[i].text === b[j].text ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const marks = new Array(n).fill(true);
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i].text === b[j].text) { marks[i] = false; i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  return marks;
+}
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function code(line, partner) {
+  const own = tokens(line.text);
+  const marks = partner ? changed(own, tokens(partner.text)) : own.map(() => false);
+  return own.map((t, i) => {
+    const em = marks[i] && t.text.trim() ? " em" : "";
+    return `<span class="${t.cls}${em}">${esc(t.text)}</span>`;
+  }).join("");
+}
+
+// The share of non-space tokens two lines have in common.
+function similarity(x, y) {
+  const a = tokens(x.text).filter(t => t.text.trim()), b = tokens(y.text).filter(t => t.text.trim());
+  if (!a.length || !b.length) return 0;
+  const same = changed(a, b).filter(mark => !mark).length;
+  return 2 * same / (a.length + b.length);
+}
+
+// Pairs each removed line with the most similar added line after the previous pair, for word emphasis.
+// Lines less than half alike get no pair, and so no word emphasis.
+function pair(lines) {
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].kind === "e") { i++; continue; }
+    const d = [], a = [];
+    while (i < lines.length && lines[i].kind === "d") d.push(lines[i++]);
+    while (i < lines.length && lines[i].kind === "a") a.push(lines[i++]);
+    let next = 0;
+    for (const line of d) {
+      let best = -1, score = 0.5;
+      for (let k = next; k < a.length; k++) {
+        const s = similarity(line, a[k]);
+        if (s > score) { score = s; best = k; }
+      }
+      if (best >= 0) { line.partner = a[best]; a[best].partner = line; next = best + 1; }
+    }
+  }
+  return lines;
+}
+
+const HUNKS = parse(PATCH).map(h => ({ ...h, lines: pair(h.lines) }));
+
+function unified() {
+  return HUNKS.slice(0, 2).map(h => `<div class="hunk">${esc(h.header)}</div>` + h.lines.map(line =>
+    `<div class="line ${line.kind}"><span class="ln">${line.old ?? ""}</span><span class="ln">${line.now ?? ""}</span>`
+    + `<span class="sign">${line.kind === "a" ? "+" : line.kind === "d" ? "−" : ""}</span>`
+    + `<span class="code">${code(line, line.partner)}</span></div>`).join("")).join("");
+}
+
+function fileList() {
+  return `<div class="files"><div class="meta"><b>mark AVX512 & AVXNECONVERT intrinsics as safe</b>
+    <span class="fadd">+21,802</span> <span class="fdel">−18,456</span> in 16 files</div>` +
+    FILES.slice(0, 9).map(([n, a, d]) => `<div class="file${n === "x86/avx512f.rs" ? " selected" : ""}"><span class="n">${n}</span>
+      <span class="counts fadd">+${a.toLocaleString("en")}</span><span class="counts fdel">−${d.toLocaleString("en")}</span></div>`).join("") + `</div>`;
+}
+
+const LEGEND = ["keyword", "function", "type", "constant", "string", "attribute", "macro", "comment"];
+
+// Each palette gives the diff's background, plain text, line numbers and hunk headers,
+// the colors that tint added and removed lines (12% for a line and 30% for its changed words, as GPUI Kit's diff draws them),
+// and a color for each capture.
+const OPTIONS = [
+  { title: "A. GPUI Kit's Default Dark, as Pargit Shows It Now",
+    text: "Measured from a screenshot of the current build. The diff keeps the Kit's near-black background beside Pargit's gray panels. "
+        + "Keywords, functions and attributes are three close blues, and the strings' pale green is close to plain text.",
+    palette: { bg: "#0a0a0a", text: "#caccca", muted: "#8f8f8f", hunk: "#141414", added: "74 222 128", removed: "248 113 113",
+               keyword: "#87b1f6", function: "#b3c5f3", type: "#cba6f7", constant: "#cc9e00", string: "#a3e09f",
+               attribute: "#7faef9", macro: "#b3c5f3", comment: "#9d9d9d" } },
+  { title: "B. The Layout Mockups' Colors",
+    text: "The palette of the diff layout mockups you chose from: the hues of Atom's One Dark theme, on Pargit's own background. "
+        + "Six distinct hues, comments in italics, and attributes in gray so that the many attribute lines recede.",
+    palette: { bg: "#1c1e23", text: "#d5d8de", muted: "#6b7280", hunk: "#20242c", added: "46 160 67", removed: "248 81 73",
+               keyword: "#c678dd", function: "#61afef", type: "#e5c07b", constant: "#d19a66", string: "#98c379",
+               attribute: "#8f98a8", macro: "#56b6c2", comment: "#7f848e", "comment-style": "italic" } },
+  { title: "C. GitHub's Dark Colors",
+    text: "The syntax and diff colors of GitHub's dark theme (its Primer palette), which many reviewers read diffs in every day, on Pargit's background. "
+        + "Red keywords, violet functions, orange types, and light blue strings and constants.",
+    palette: { bg: "#1c1e23", text: "#e6edf3", muted: "#6e7681", hunk: "#20242c", added: "46 160 67", removed: "248 81 73",
+               keyword: "#ff7b72", function: "#d2a8ff", type: "#ffa657", constant: "#79c0ff", string: "#a5d6ff",
+               attribute: "#8b949e", macro: "#d2a8ff", comment: "#8b949e" } },
+  { title: "D. Few Colors",
+    text: "Only keywords, strings, constants and comments are colored; functions, types and macros stay plain text, and attributes are dimmed. "
+        + "The red and green of the changes stay the strongest colors on the screen.",
+    palette: { bg: "#1c1e23", text: "#d5d8de", muted: "#6b7280", hunk: "#20242c", added: "46 160 67", removed: "248 81 73",
+               keyword: "#b4a7f5", function: "#d5d8de", type: "#d5d8de", constant: "#f0a3c4", string: "#9fd08f",
+               attribute: "#8b919c", macro: "#d5d8de", comment: "#7f848e", "comment-style": "italic" } },
+];
+
+document.getElementById("options").innerHTML = OPTIONS.map(o => {
+  const style = Object.entries(o.palette).map(([k, v]) => `--${k}: ${v}`).join("; ");
+  const legend = LEGEND.map(c => `<span class="${c}">${c}</span>`).join("");
+  return `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="app" style="${style}"><div class="split">${fileList()}`
+    + `<div class="diff"><div class="fhead">library/stdarch/crates/core_arch/src/x86/avx512f.rs&nbsp;<span class="counts fadd">+12,098</span><span class="counts fdel">−10,108</span></div>`
+    + `${unified()}<div class="legend">${legend}</div></div></div></div></section>`;
+}).join("");
+</script>
+</body>
+</html>
