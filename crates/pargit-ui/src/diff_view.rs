@@ -44,6 +44,16 @@ const SIDE_BY_SIDE_ICON: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" wid
 /// A file's patch as GPUI Kit parsed it, or why it could not.
 type ParsedFile = Result<DiffFile, String>;
 
+fn start_loader(repo: Result<Repository, String>) -> (Option<DiffLoader>, Option<String>) {
+    let loader = repo.and_then(|repo| {
+        DiffLoader::new(repo).map_err(|error| format!("could not start the diff thread: {error}"))
+    });
+    match loader {
+        Ok(loader) => (Some(loader), None),
+        Err(error) => (None, Some(error)),
+    }
+}
+
 pub struct DiffView {
     pane: DiffPane,
     /// `None` when the repository could not be opened; `repository_error` then says why.
@@ -68,14 +78,7 @@ impl DiffView {
     /// A pane that loads diffs from `repo`, or shows why it cannot.
     pub fn new(repo: Result<Repository, String>, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| DiffState::new([], cx).with_context_lines(None));
-        let loader = repo.and_then(|repo| {
-            DiffLoader::new(repo)
-                .map_err(|error| format!("could not start the diff thread: {error}"))
-        });
-        let (loader, repository_error) = match loader {
-            Ok(loader) => (Some(loader), None),
-            Err(error) => (None, Some(error)),
-        };
+        let (loader, repository_error) = start_loader(repo);
         Self {
             pane: DiffPane::default(),
             loader,
@@ -89,6 +92,16 @@ impl DiffView {
             loading: Task::ready(()),
             parsing: Task::ready(()),
         }
+    }
+
+    /// Loads diffs from `repo` from now on, once a repository that could not be opened before is there.
+    pub fn reopen(&mut self, repo: Result<Repository, String>, cx: &mut Context<Self>) {
+        (self.loader, self.repository_error) = start_loader(repo);
+        cx.notify();
+    }
+
+    pub fn has_repository(&self) -> bool {
+        self.loader.is_some()
     }
 
     pub fn pane(&self) -> &DiffPane {
@@ -709,7 +722,7 @@ fn separator() -> Div {
         .bg(rgb(CONTROL_BORDER))
 }
 
-trait TooltipText {
+pub(crate) trait TooltipText {
     fn tooltip_text(self, text: impl Into<SharedString>) -> Self;
 }
 

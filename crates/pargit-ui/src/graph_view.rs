@@ -17,6 +17,8 @@ use pargit_core::format::{commit_date, grouped_count, short_hash};
 use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
 use pargit_git::{CommitId, ReaderLimit};
 
+use crate::diff_view::TooltipText as _;
+
 use crate::colors::{BACKGROUND, BORDER, MUTED_TEXT, SELECTED_BACKGROUND, STRONG_TEXT, TEXT};
 
 const ROW_HEIGHT: Pixels = px(24.);
@@ -65,6 +67,9 @@ pub struct CommitSelected {
     pub subject: String,
 }
 
+/// The user asked to read the history again after a failure.
+pub struct TriedAgain;
+
 enum Status {
     Loading,
     Loaded,
@@ -89,6 +94,7 @@ pub struct GraphView {
 }
 
 impl EventEmitter<CommitSelected> for GraphView {}
+impl EventEmitter<TriedAgain> for GraphView {}
 
 impl GraphView {
     /// A view of a graph laid out already, as in tests.
@@ -118,6 +124,7 @@ impl GraphView {
     /// Reads the history again from the start, after a failure.
     pub fn try_again(&mut self, cx: &mut Context<Self>) {
         self.load(cx);
+        cx.emit(TriedAgain);
         cx.notify();
     }
 
@@ -298,7 +305,13 @@ impl GraphView {
         if self.graph.is_empty() {
             return None;
         }
-        let commits = grouped_count(self.graph.len() as u64);
+        let count = self.graph.len();
+        let commits = format!(
+            "{} {}",
+            grouped_count(count as u64),
+            if count == 1 { "commit" } else { "commits" }
+        );
+        let message = SharedString::from(format!("Stopped after {commits}: {error}"));
         Some(
             div()
                 .id("history-stopped")
@@ -315,12 +328,16 @@ impl GraphView {
                 .text_color(rgb(BANNER_TEXT))
                 .child("⚠")
                 .child(
+                    // The whole message in a tooltip, as for a subject too long for its column,
+                    // since the cause comes last and a narrow window cuts it off.
                     div()
+                        .id("history-stopped-message")
                         .flex_1()
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .child(format!("Stopped after {commits} commits: {error}")),
+                        .tooltip_text(message.clone())
+                        .child(message),
                 )
                 .when(self.path.is_some(), |banner| {
                     banner.child(
@@ -736,19 +753,21 @@ mod tests {
 
     #[gpui::test]
     fn try_again_reads_the_history_after_a_failure(cx: &mut TestAppContext) {
+        // A folder that is not there yet, so that no repository above the temporary folder is found.
         let dir = tempfile::tempdir().unwrap();
-        let (window, view) = open_path(cx, dir.path());
+        let dir = &dir.path().join("repository");
+        let (window, view) = open_path(cx, dir);
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
             assert!(window.find("history-failed").visible());
         })
         .unwrap();
 
-        git(dir.path(), &["init", "-q", "-b", "main"]);
         git(
-            dir.path(),
-            &["commit", "-q", "--allow-empty", "-m", "first"],
+            dir.parent().unwrap(),
+            &["init", "-q", "-b", "main", "repository"],
         );
+        git(dir, &["commit", "-q", "--allow-empty", "-m", "first"]);
         cx.update_window(window.into(), |_, window, cx| {
             window.render_frame(cx);
             window.click("try-again", cx);

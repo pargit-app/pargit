@@ -88,7 +88,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-core`: hand the layout to the view in parts from a background thread, and format dates and hashes (#27)
   - [x] `pargit-ui`: show the graph in a virtualized list (#26)
   - [ ] `pargit-ui`: loading, empty and error states, and how long subjects end (from the review of #26); designs chosen in `docs/proposals/graph-states.md` (#47)
-    - [x] "No commits yet" for a repository without commits, and a failure in the middle with Try Again, or in a banner above the rows read before it
+    - [x] "No commits yet" for a repository without commits, and a failure: before any row, centered with Try Again; after some rows, in a banner above them
     - [ ] Placeholder rows with a shimmer while the first rows load, a note while git writes a commit-graph file, and the count while the rest loads
     - [ ] A fade over the end of a subject too long for its column, with the whole subject in a tooltip
 - [ ] Render a large syntax-highlighted diff: rust-lang/rust commit `f53c07b3ffd`, with `3b93df83b2b` as the stress case,
