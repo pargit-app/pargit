@@ -5498,6 +5498,7 @@ dependencies = [
  "pargit-core",
  "pargit-git",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
