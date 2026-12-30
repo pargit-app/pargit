@@ -233,6 +233,14 @@ Its command line takes a repository's path, it registers no URL scheme,
 and its binaries name no argument that opens a commit,
 so its side has to be timed with the commit opened by hand.
 
+These runs drew the diff in GPUI Kit's default colors.
+With the palette chosen in `docs/proposals/diff-colors.md` (#48), the rule above missed the colors:
+the function blue shares the fringes' hue, and the string green falls under its saturation,
+so the bench now counts the pixels within 12 of a token color in each channel, and the code as colored once they cover 0.05% of the area.
+On `f53c07b3ffd` they cover none of the first-drawn screen and 0.17% of the colored one.
+Three launches each with the new palette gave the same times as above:
+first screens at 280-331 ms and 424-451 ms, and colors at 304-333 ms and 1,678-1,722 ms.
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.
