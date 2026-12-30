@@ -1,6 +1,6 @@
 # Proposal: The Graph's Loading, Empty and Error States, and Long Subjects
 
-- Status: accepted on 2026-12-30, except the placeholder rows' animation; see Outcome.
+- Status: accepted on 2026-12-30; see Outcome.
 - Mockups: [graph-states-mockups.html](graph-states-mockups.html), drawn from the top of rust-lang/rust's history.
 - The placeholder rows' animation: [graph-placeholder-mockups.html](graph-placeholder-mockups.html).
 
@@ -17,7 +17,9 @@ A long subject is cut at the Author column, mid-letter.
 The user chose on 2026-12-30:
 
 1. **Before the first rows:** placeholder rows, animated, over the recommended spinner.
-   The animation is mocked up for the user to approve before it is built.
+   From the animation mockups the user chose A, a shimmer: one light band sweeps across every bar from left to right, every 1.6 s.
+   While Pargit writes a commit-graph file, the header's loading slot says "Writing a commit-graph file, once for this repository".
+   As in every option, nothing shows for the first 300 ms.
 2. **While the rest loads:** B, a spinner and the count of commits read, after the Subject header.
 3. **No commits:** A, "No commits yet".
 4. **A failure:** A, a centered message with Try Again before any row, and a banner above the rows after some.
