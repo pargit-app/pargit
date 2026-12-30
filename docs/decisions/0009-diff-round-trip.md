@@ -12,7 +12,8 @@ The one mismatch was a tab that git writes after a `---` or `+++` path with a sp
 
 The hunks differ only on huge, repetitive files.
 On commit `3b93df83b2b`, the 55,000-line generated file `library/stdarch/crates/core_arch/src/arm_shared/neon/generated.rs` repeats most of its lines thousands of times.
-Git and imara-diff both cut their search short there, each in its own way:
+Git and imara-diff both cut their search short there, each in its own way.
+In that file alone,
 git marks 24,524 lines removed in 1,151 hunks,
 Pargit marks 23,153 in 1,247,
 and `git diff --minimal` marks 688.
@@ -38,8 +39,9 @@ Applied with `git apply` to the first parent, Pargit's patch gave the commit's e
 - On huge, repetitive files, Pargit's hunks can differ from Fork's, which shows git's.
 - The diff stays in-process, with no git process per file.
 - Choices between diff algorithms, such as imara-diff's histogram over Myers, can be made for speed or readability, as long as the round trip holds.
-- Binary files and diffs that ignore whitespace do not rebuild the commit, as git's own do not.
-  The round trip covers text diffs with the whitespace kept.
+- Binary files, diffs that ignore whitespace, and files converted by a `textconv` filter do not rebuild the commit, as git's own diffs of them do not.
+  The round trip covers text diffs of the files' own text, with the whitespace kept.
+- Paths that git quotes or ends with a tab in the headers must be written as git writes them, or `git apply` can misread them.
 
 ## Alternatives Considered
 

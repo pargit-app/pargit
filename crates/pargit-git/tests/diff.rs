@@ -513,7 +513,11 @@ fn the_patch_rebuilds_the_commit_when_git_applies_it() {
                 after.push_str(&generated_block(&format!("v{n}"), "call()"));
                 after.push_str(&generated_block(&format!("w{n}"), "call()"));
             }
-            11 => after.push_str(&generated_block(&format!("v{}", n - 1), "call()")),
+            11 => {
+                after.push_str(&generated_block(&format!("v{}", n + 1), "call()"));
+                after.push_str(&generated_block(&format!("v{n}"), "call()"));
+            }
+            12 => {}
             _ => after.push_str(&generated_block(&format!("v{n}"), "call()")),
         }
     }
@@ -525,12 +529,17 @@ fn the_patch_rebuilds_the_commit_when_git_applies_it() {
             ("old_name.txt", Some(moved.as_bytes())),
             ("deleted.txt", Some(b"gone\n")),
             ("no_newline.txt", Some(b"one\ntwo")),
+            ("made executable.sh", Some(b"run\n")),
         ],
         "first",
     );
+    // Without this, `git add -A` on Linux would take the mode back from the file on disk.
+    repo.git(&["config", "core.fileMode", "false"]);
+    repo.git(&["update-index", "--chmod=+x", "made executable.sh"]);
     let commit = commit_files(
         &repo,
         &[
+            ("made executable.sh", Some(b"run again\n")),
             ("generated.rs", Some(after.as_bytes())),
             ("old_name.txt", None),
             (
@@ -553,6 +562,7 @@ fn the_patch_rebuilds_the_commit_when_git_applies_it() {
         },
     ] {
         let patch = patch(&diff(&repo, &commit, &options));
+        assert!(patch.contains("new mode 100755"));
         assert_eq!(
             tree_after_applying(&repo, &commit, &patch),
             tree,
