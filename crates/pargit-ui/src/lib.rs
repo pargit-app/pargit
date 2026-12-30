@@ -18,13 +18,39 @@ use pargit_git::Repository;
 use crate::diff_view::DiffView;
 use crate::graph_view::{CommitSelected, GraphView, TriedAgain};
 
-/// The share of the window's height that the graph takes above the diff pane, as in the mockups.
+/// The share of the window's height that the graph takes above the diff pane at first, as in the mockups.
 const GRAPH_SHARE: f32 = 0.4;
+/// The least height either pane keeps when the divider is dragged: a header and three rows.
+const MIN_PANE_HEIGHT: Pixels = px(96.);
+/// The divider's line is 1 px, but the pointer can grab it 3 px above or below.
+const DIVIDER_GRAB: Pixels = px(3.);
+
+/// What the divider between the graph and the diff hands GPUI while it is dragged.
+struct DraggedDivider;
+
+impl Render for DraggedDivider {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
+/// The share of `height` above `pointer`, kept so that both panes keep `MIN_PANE_HEIGHT`.
+/// A view too short for both splits evenly.
+fn graph_share(pointer: Pixels, top: Pixels, height: Pixels) -> f32 {
+    if height <= MIN_PANE_HEIGHT * 2. {
+        return 0.5;
+    }
+    let above = (pointer - top).clamp(MIN_PANE_HEIGHT, height - MIN_PANE_HEIGHT);
+    above / height
+}
 
 /// The commit graph, and under it the diff of the selected commit.
 pub struct RepositoryView {
     graph: Entity<GraphView>,
     diff: Entity<DiffView>,
+    /// The share of the height the graph takes, which the divider moves.
+    graph_share: f32,
+    dragging_divider: bool,
     _selection: Subscription,
     _retry: Subscription,
 }
@@ -68,6 +94,8 @@ impl RepositoryView {
         Self {
             graph,
             diff,
+            graph_share: GRAPH_SHARE,
+            dragging_divider: false,
             _selection: selection,
             _retry: retry,
         }
@@ -80,29 +108,79 @@ impl RepositoryView {
     pub fn diff(&self) -> &Entity<DiffView> {
         &self.diff
     }
+
+    pub fn graph_share(&self) -> f32 {
+        self.graph_share
+    }
+
+    fn render_divider(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        // Hover styles cannot change a height, so the line is two 1 px rows, the lower one shown only while highlighted.
+        let row = |color: Option<u32>| {
+            let row = div().w_full().h(px(1.));
+            let row = match color {
+                Some(color) => row.bg(rgb(color)),
+                None => row,
+            };
+            if self.dragging_divider {
+                row.bg(rgb(colors::ACCENT))
+            } else {
+                row.group_hover("divider", |style| style.bg(rgb(colors::ACCENT)))
+            }
+        };
+        div()
+            .id("divider")
+            .group("divider")
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(relative(self.graph_share))
+            .mt(-DIVIDER_GRAB)
+            .h(DIVIDER_GRAB * 2. + px(1.))
+            .pt(DIVIDER_GRAB)
+            .cursor(CursorStyle::ResizeUpDown)
+            .on_drag(DraggedDivider, |_, _, _, cx| cx.new(|_| DraggedDivider))
+            .on_click(cx.listener(|view, event: &ClickEvent, _, cx| {
+                if event.click_count() == 2 {
+                    view.graph_share = GRAPH_SHARE;
+                    cx.notify();
+                }
+            }))
+            .child(row(Some(colors::BORDER)))
+            .child(row(None))
+    }
 }
 
 impl Render for RepositoryView {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !cx.has_active_drag() {
+            self.dragging_divider = false;
+        }
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
+            .on_drag_move(
+                cx.listener(|view, event: &DragMoveEvent<DraggedDivider>, _, cx| {
+                    view.dragging_divider = true;
+                    view.graph_share = graph_share(
+                        event.event.position.y,
+                        event.bounds.top(),
+                        event.bounds.size.height,
+                    );
+                    cx.notify();
+                }),
+            )
             .child(
                 div()
-                    .h(relative(GRAPH_SHARE))
+                    .h(relative(self.graph_share))
                     .flex_none()
                     .min_h_0()
                     .child(self.graph.clone()),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .border_t_1()
-                    .border_color(rgb(colors::BORDER))
-                    .child(self.diff.clone()),
-            )
+            .child(div().flex_1().min_h_0().child(self.diff.clone()))
+            // Last, so that it lies over both panes; its line covers the diff pane's top pixel.
+            .child(self.render_divider(cx))
     }
 }
 
@@ -145,10 +223,13 @@ mod tests {
     use std::process::Command;
     use std::time::{Duration, Instant};
 
-    use super::RepositoryView;
+    use super::{GRAPH_SHARE, MIN_PANE_HEIGHT, RepositoryView, graph_share};
     use gpui::test::TestBackgroundExecutorExt as _;
     use gpui_kit::base::Root;
-    use gpui_kit::{AppContext, TestAppContext};
+    use gpui_kit::{
+        AppContext, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, point,
+        px, size,
+    };
     use pargit_core::diff::DiffContent;
 
     /// Git in `dir`, without the variables that point it at another repository,
@@ -217,6 +298,85 @@ mod tests {
             assert_eq!(file.path, "a.rs");
             assert_eq!(file.lines_added, 1);
         });
+    }
+
+    #[test]
+    fn the_divider_leaves_both_panes_a_header_and_three_rows() {
+        let height = px(1000.);
+        assert_eq!(graph_share(px(600.), px(0.), height), 0.6);
+        assert_eq!(graph_share(px(650.), px(50.), height), 0.6);
+        assert_eq!(
+            graph_share(px(10.), px(0.), height),
+            MIN_PANE_HEIGHT / height
+        );
+        assert_eq!(
+            graph_share(px(999.), px(0.), height),
+            1. - MIN_PANE_HEIGHT / height
+        );
+        assert_eq!(graph_share(px(100.), px(0.), MIN_PANE_HEIGHT * 2.), 0.5);
+    }
+
+    #[gpui::test]
+    fn dragging_the_divider_resizes_the_panes_and_a_double_click_restores_them(
+        cx: &mut TestAppContext,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        cx.update(gpui_kit::init);
+        let path = dir.path().to_owned();
+        let mut entity = None;
+        let (_, mut window) = cx.add_window_view(|window, cx| {
+            let view = cx.new(|cx| RepositoryView::open(path, None, cx));
+            entity = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let view = entity.unwrap();
+        let cx = &mut window;
+        cx.simulate_resize(size(px(800.), px(1000.)));
+        cx.run_until_parked();
+        let share =
+            |cx: &mut gpui::VisualTestContext| view.read_with(cx, |view, _| view.graph_share());
+
+        // The pointer grabs the line from 3 px above it.
+        let start = point(px(400.), px(397.));
+        cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(
+            point(px(400.), px(500.)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        cx.simulate_mouse_move(
+            point(px(400.), px(600.)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        cx.simulate_mouse_up(
+            point(px(400.), px(600.)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        assert!((share(cx) - 0.6).abs() < 0.01, "{}", share(cx));
+
+        // GPUI's test clicks always count one, so the second click is built by hand.
+        let position = point(px(400.), px(600.));
+        cx.simulate_click(position, Modifiers::none());
+        assert!(
+            (share(cx) - 0.6).abs() < 0.01,
+            "one click moved the divider"
+        );
+        cx.simulate_event(MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+        });
+        assert_eq!(share(cx), GRAPH_SHARE);
     }
 
     #[gpui::test]

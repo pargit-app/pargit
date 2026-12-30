@@ -8,3 +8,5 @@ pub const STRONG_TEXT: u32 = 0xe6e9ef;
 pub const MUTED_TEXT: u32 = 0x8b919c;
 pub const BORDER: u32 = 0x2c3038;
 pub const SELECTED_BACKGROUND: u32 = 0x2b3a55;
+/// Marks what the pointer can act on, such as the divider under it.
+pub const ACCENT: u32 = 0x6aa1ff;
