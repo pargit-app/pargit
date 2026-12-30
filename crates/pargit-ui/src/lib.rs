@@ -8,7 +8,6 @@ pub mod diff_view;
 #[cfg(any(feature = "frame-timing", test))]
 pub mod frame_timing;
 pub mod graph_view;
-mod system;
 mod theme;
 
 use std::path::PathBuf;
@@ -219,7 +218,6 @@ pub fn run(path: PathBuf, commit: Option<String>) {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            cx.set_reduce_motion(system::animations_off());
             theme::apply(cx);
             #[cfg(feature = "frame-timing")]
             frame_timing::start(cx);

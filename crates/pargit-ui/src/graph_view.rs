@@ -175,6 +175,8 @@ impl GraphView {
         self.list.scroll_to_item(0, ScrollStrategy::Top);
         self.loading = None;
         self.reader_limit = None;
+        self.placeholders_due = false;
+        self.placeholder_delay = None;
         match load_history(path) {
             Ok(LoadingHistory {
                 mut messages,
@@ -234,8 +236,13 @@ impl GraphView {
             }
             HistoryMessage::CommitGraph(CommitGraphWrite::Ended) => self.status = Status::Loading,
             HistoryMessage::Part(part) => self.graph.append(part),
-            HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
-            HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
+            HistoryMessage::Finished(result) => {
+                self.placeholder_delay = None;
+                self.status = match result {
+                    Ok(()) => Status::Loaded,
+                    Err(error) => Status::Failed(error),
+                };
+            }
         }
         cx.notify();
     }
@@ -520,7 +527,7 @@ fn loading_note(text: String) -> impl IntoElement {
 }
 
 /// Gray bars where rows will be, which a light band sweeps across from left to right.
-/// With animations turned off, GPUI draws the band's first position, left of the list, so the bars stay still.
+/// With the system's animations off, GPUI draws the band's first position, left of the list, so the bars stay still.
 fn placeholder_rows() -> impl IntoElement {
     div()
         .id("placeholder-rows")
@@ -552,7 +559,9 @@ fn shimmer_peak(left: Pixels, width: Pixels, delta: f32) -> Pixels {
 
 /// Paints placeholder rows down `bounds`, laid out as the mockup's, with the band's brightest point at `peak`.
 fn paint_placeholder_rows(bounds: Bounds<Pixels>, peak: Pixels, window: &mut Window) {
-    let subject_width = bounds.size.width - AUTHOR_WIDTH - COMMIT_WIDTH - DATE_WIDTH;
+    // As in the header, the subject column shrinks to nothing before the fixed columns do.
+    let subject_width =
+        (bounds.size.width - AUTHOR_WIDTH - COMMIT_WIDTH - DATE_WIDTH).max(Pixels::ZERO);
     let rows = (bounds.size.height / ROW_HEIGHT).ceil() as usize;
     for row in 0..rows {
         let middle = bounds.top() + ROW_HEIGHT * (row as f32 + 0.5);
@@ -587,43 +596,42 @@ fn paint_placeholder_rows(bounds: Bounds<Pixels>, peak: Pixels, window: &mut Win
 
 /// Paints a bar with round ends, lit by the band where the band crosses it.
 fn paint_placeholder_bar(bar: Bounds<Pixels>, peak: Pixels, window: &mut Window) {
-    let radius = bar.size.height / 2.;
+    let diameter = bar.size.height;
+    let radius = diameter / 2.;
     window.paint_quad(fill(bar, rgb(PLACEHOLDER)).corner_radii(radius));
-    // Each half of the band, as its left and right edges and how lit each edge is.
-    for (from, to, lit_from, lit_to) in [
-        (peak - SHIMMER_HALF_WIDTH, peak, 0., 1.),
-        (peak, peak + SHIMMER_HALF_WIDTH, 1., 0.),
+    // Each round end is lit as at its center.
+    // Across a 4.5 px end, the band's light changes by under 4 % of the way from the bar's color to the band's,
+    // which is less than one level of each color channel.
+    for end_left in [bar.left(), bar.right() - diameter] {
+        let lit = shimmer_lit(end_left + radius, peak);
+        if lit > 0. {
+            let end = Bounds::new(point(end_left, bar.top()), size(diameter, diameter));
+            window.paint_quad(fill(end, shimmer_color(lit)).corner_radii(radius));
+        }
+    }
+    // Between the ends, each half of the band is a gradient from its edge to its middle.
+    for (from, to) in [
+        (peak - SHIMMER_HALF_WIDTH, peak),
+        (peak, peak + SHIMMER_HALF_WIDTH),
     ] {
-        let left = from.max(bar.left());
-        let right = to.min(bar.right());
+        let left = from.max(bar.left() + radius);
+        let right = to.min(bar.right() - radius);
         if right <= left {
             continue;
         }
-        let lit = |x: Pixels| lit_from + (lit_to - lit_from) * ((x - from) / SHIMMER_HALF_WIDTH);
-        let end_radius = radius.min((right - left) / 2.);
-        let left_radius = if left == bar.left() {
-            end_radius
-        } else {
-            Pixels::ZERO
-        };
-        let right_radius = if right == bar.right() {
-            end_radius
-        } else {
-            Pixels::ZERO
-        };
         let segment = Bounds::from_corners(point(left, bar.top()), point(right, bar.bottom()));
         let gradient = linear_gradient(
             90.,
-            linear_color_stop(shimmer_color(lit(left)), 0.),
-            linear_color_stop(shimmer_color(lit(right)), 1.),
+            linear_color_stop(shimmer_color(shimmer_lit(left, peak)), 0.),
+            linear_color_stop(shimmer_color(shimmer_lit(right, peak)), 1.),
         );
-        window.paint_quad(fill(segment, gradient).corner_radii(Corners {
-            top_left: left_radius,
-            bottom_left: left_radius,
-            top_right: right_radius,
-            bottom_right: right_radius,
-        }));
+        window.paint_quad(fill(segment, gradient));
     }
+}
+
+/// How lit the band leaves `x`: 1 at its middle, `peak`, falling to 0 at `SHIMMER_HALF_WIDTH` to either side.
+fn shimmer_lit(x: Pixels, peak: Pixels) -> f32 {
+    (1. - (x - peak).abs() / SHIMMER_HALF_WIDTH).max(0.)
 }
 
 /// The placeholder's color, lit by `lit` from 0 (not at all) to 1 (the band's middle).
@@ -831,7 +839,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{
-        CommitSelected, GraphView, LANE_WIDTH, PLACEHOLDER_DELAY, SHIMMER_HALF_WIDTH, shimmer_peak,
+        CommitSelected, GraphView, LANE_WIDTH, PLACEHOLDER_DELAY, SHIMMER_HALF_WIDTH, shimmer_lit,
+        shimmer_peak,
     };
     use crate::tests::git;
     use gpui_kit::base::Root;
@@ -1034,6 +1043,13 @@ mod tests {
         assert!(peak + SHIMMER_HALF_WIDTH < px(0.));
         let peak = shimmer_peak(px(0.), px(900.), 1.);
         assert!(peak - SHIMMER_HALF_WIDTH > px(900.));
+
+        assert_eq!(shimmer_lit(px(300.), px(300.)), 1.);
+        assert_eq!(
+            shimmer_lit(px(300.) - SHIMMER_HALF_WIDTH / 2., px(300.)),
+            0.5
+        );
+        assert_eq!(shimmer_lit(px(300.) + SHIMMER_HALF_WIDTH, px(300.)), 0.);
     }
 
     #[gpui::test]

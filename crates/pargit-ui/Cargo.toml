@@ -17,9 +17,6 @@ futures.workspace = true
 jiff.workspace = true
 gpui = { workspace = true, optional = true }
 
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
-
 [features]
 # Records Pargit's own frame times when `PARGIT_FRAME_TIMES` names a CSV file (ADR 0001, decision 6).
 # Off by default, so that shipped builds carry no profiler cost.
