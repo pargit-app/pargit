@@ -848,6 +848,23 @@ mod tests {
         })
     }
 
+    #[test]
+    fn reads_the_paths_git_quotes() {
+        let path = |quoted: &str| {
+            let patch = format!(
+                "diff --git \"a/{quoted}\" \"b/{quoted}\"\nindex 1111111..2222222 100644\n--- \"a/{quoted}\"\n+++ \"b/{quoted}\"\n@@ -1 +1 @@\n-old\n+new\n"
+            );
+            super::parse(&patch).unwrap().path().to_string()
+        };
+        assert_eq!(path(r"tab\there.txt"), "tab\there.txt");
+        assert_eq!(path(r"\303\251t\303\251.txt"), "été.txt");
+        assert_eq!(
+            path(r"\351t\351.txt"),
+            "\u{fffd}t\u{fffd}.txt",
+            "a path that is not UTF-8"
+        );
+    }
+
     #[gpui::test]
     fn lists_the_files_and_shows_the_selected_ones_diff(cx: &mut TestAppContext) {
         let (window, view) = loaded(cx);

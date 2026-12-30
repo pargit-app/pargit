@@ -484,6 +484,16 @@ fn quotes_unusual_paths_as_git_does() {
         git_patch(&repo, &commit, &[]),
         "with core.quotePath false"
     );
+    // Git stops on a value it cannot read as true or false, and so does Pargit.
+    repo.git(&["config", "core.quotePath", "maybe"]);
+    let error = Repository::open(repo.path())
+        .unwrap()
+        .commit_diff(
+            CommitId::from_hex(&commit).unwrap(),
+            &DiffOptions::default(),
+        )
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("core.quotePath"), "{error:#}");
 }
 
 #[test]

@@ -109,7 +109,7 @@ pub(crate) fn commit_diff(
     )
     .context("preparing to compare files")?;
     let mut drivers = DiffDrivers::new(gix::AttributeStack::new(attributes, &repo));
-    let quote = QuotePath::of(&repo);
+    let quote = QuotePath::of(&repo)?;
 
     let mut files = Vec::new();
     for change in changes.into_iter().flat_map(split_type_change) {
