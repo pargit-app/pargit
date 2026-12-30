@@ -98,7 +98,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,
     with a click on a commit or `--commit <revision>` to open one (#45)
-  - [ ] `pargit-ui`: the diff's colors, the layout mockups' palette on Pargit's background (`docs/proposals/diff-colors.md`, #47);
+  - [ ] `pargit-ui`: the diff's colors, the layout mockups' palette on Pargit's background, with the lighter comment gray `#9399a5` (`docs/proposals/diff-colors.md`, #47);
     a new theme needs the bench's colored-text rule checked on its captures (`pargit-bench/src/rows.rs`)
   - [ ] `pargit-ui`: a divider to resize the graph and the diff pane, which now split the window 40 to 60: a 1 px line (`docs/proposals/pane-divider.md`, #47)
   - [ ] `pargit-ui`: grammars for languages other than Rust, the only one the spike builds in, with their effect on build time and binary size

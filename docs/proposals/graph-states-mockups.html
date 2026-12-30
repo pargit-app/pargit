@@ -65,14 +65,15 @@ const ROWS = [
 const LANE_COLORS = ["#6aa1ff", "#e5c07b", "#c678dd", "#56b6c2"];
 const LANE = 12;
 
-function lanes(active, dot, edges) {
+function lanes(row, dot, edges) {
   const width = LANE * 4;
   const x = lane => 8 + lane * LANE;
   let svg = `<svg class="lanes" width="${width}" height="26">`;
   for (const [from, to] of edges) {
     const color = LANE_COLORS[Math.max(from, to) % 4];
     svg += from === to
-      ? `<line x1="${x(from)}" y1="${from === dot && to === dot ? 0 : 0}" x2="${x(to)}" y2="26" stroke="${color}" stroke-width="1.6"/>`
+      // The newest commit's line starts at its dot, since nothing comes into it from above.
+      ? `<line x1="${x(from)}" y1="${row === 0 && from === dot ? 13 : 0}" x2="${x(to)}" y2="26" stroke="${color}" stroke-width="1.6"/>`
       : `<path d="M${x(from)} 13 L${x(to)} 26" stroke="${color}" stroke-width="1.6" fill="none"/>`;
   }
   svg += `<circle cx="${x(dot)}" cy="13" r="3.6" fill="${LANE_COLORS[dot % 4]}"/></svg>`;
@@ -84,8 +85,8 @@ function head(extra = "") {
 }
 
 function rows(count = 6, style = "ellipsis") {
-  return `<div class="${style}">` + ROWS.slice(0, count).map(([active, dot, edges, subject, author, id, date]) =>
-    `<div class="row"><div class="s">${lanes(active, dot, edges)}<span class="subject${subject.length > 44 ? " long" : ""}">${subject.replace(/</g, "&lt;")}</span></div>`
+  return `<div class="${style}">` + ROWS.slice(0, count).map(([, dot, edges, subject, author, id, date], row) =>
+    `<div class="row"><div class="s">${lanes(row, dot, edges)}<span class="subject">${subject.replace(/</g, "&lt;")}</span></div>`
     + `<div class="cell author meta">${author}</div><div class="cell commit meta">${id}</div><div class="cell date meta">${date}</div></div>`).join("") + `</div>`;
 }
 
@@ -162,6 +163,15 @@ document.getElementById("page").innerHTML = SECTIONS.map(s =>
   `<h1>${s.title}</h1><p>${s.text}</p><div class="options">`
   + s.options.map(o => `<section class="option"><h2>${o.title}</h2><p>${o.text}</p>${o.body()}</section>`).join("")
   + `</div>`).join("");
+
+// Only a subject that does not fit fades; measured again when the window resizes.
+function markLong() {
+  for (const subject of document.querySelectorAll(".subject")) {
+    subject.classList.toggle("long", subject.scrollWidth > subject.clientWidth);
+  }
+}
+markLong();
+addEventListener("resize", markLong);
 </script>
 </body>
 </html>

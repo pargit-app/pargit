@@ -12,6 +12,8 @@ This proposal asks which palette the diff uses: its background, the tint of adde
 ## Outcome
 
 The user chose B on 2026-12-30, the layout mockups' colors, with the lighter comment gray `#9399a5`.
+That gray is close to the attributes' `#8f98a8` (ΔE 2.5 instead of 8), so comments and attributes differ only by the comments' italics
+and by where they stand: an attribute is a whole line that starts with `#[`.
 
 The rest of this document is kept as written when the choices were presented.
 
@@ -36,6 +38,7 @@ The mockups draw each option on the same view, the file list and two hunks, with
 | D | Few colors | attribute and comment, 5 (both gray on purpose) | comment, 2.5 |
 
 A ΔE under about 10 reads as the same color in running text.
+Pairs given one color on purpose are left out: macros take the function color in A and C, and attributes the comment color in C.
 On a line's own tint every token of every option has a contrast of at least 3.9, and on the plain background at least 4.4.
 The lowest values above fall on changed words, which are drawn on the strongest tint.
 
@@ -47,7 +50,7 @@ but keyword and attribute are nearly the same blue, and the near-black diff stan
 **B. The layout mockups' colors.**
 The palette you saw when you chose the layout: One Dark's hues (purple keywords, blue functions, yellow types, orange constants, green strings, cyan macros),
 italic gray comments, and gray attributes, so that the three attribute lines above each function recede.
-Its comments have the least contrast of the four on a changed word;
+Its comments share the least contrast of the four on a changed word with D's, which use the same gray;
 a lighter gray (`#9399a5`) would bring that to 3.3.
 
 **C. GitHub's dark colors.**

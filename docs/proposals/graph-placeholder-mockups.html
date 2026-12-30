@@ -33,7 +33,7 @@
     background: linear-gradient(90deg, #2a2e35 0, #2a2e35 40%, #3a3f48 50%, #2a2e35 60%, #2a2e35 100%);
     background-size: 1200px 100%; background-repeat: no-repeat; background-color: #2a2e35;
     background-position: calc(var(--band) - var(--left, 0px)) 0; }
-  @keyframes sweep { from { --band: -1200px; } to { --band: 900px; } }
+  @keyframes sweep { from { --band: -1200px; } to { --band: var(--width, 900px); } }
 
   /* B. Pulse: every bar brightens and dims together. */
   .pulse .bar, .pulse .dot { animation: pulse 1.4s ease-in-out infinite; }
@@ -42,7 +42,7 @@
   /* C. Wave: the same pulse, started row by row from the top. */
   .wave .bar, .wave .dot { animation: pulse 1.4s ease-in-out infinite; animation-delay: calc(var(--row) * 90ms); }
 
-  @media (prefers-reduced-motion: reduce) { .bar, .dot, .chip .spin { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .shimmer, .bar, .dot, .chip .spin { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -78,12 +78,18 @@ document.getElementById("options").innerHTML =
   + `<section class="option"><h2>With the Reason in the Header</h2><p>Any of the three, here A, with the header slot that will hold the loading count saying why a first open takes seconds. `
   + `It shows only while Pargit writes the commit-graph file; reading the history alone shows no text.</p>${placeholder("shimmer", "Writing a commit-graph file, once for this repository")}</section>`;
 
-for (const app of document.querySelectorAll(".shimmer")) {
-  const left = app.getBoundingClientRect().left;
-  for (const bar of app.querySelectorAll(".bar, .dot")) {
-    bar.style.setProperty("--left", `${bar.getBoundingClientRect().left - left}px`);
+// Measured again when the window resizes, since the pinned columns move with its width.
+function placeBand() {
+  for (const app of document.querySelectorAll(".shimmer")) {
+    const box = app.getBoundingClientRect();
+    app.style.setProperty("--width", `${box.width + 600}px`);
+    for (const bar of app.querySelectorAll(".bar, .dot")) {
+      bar.style.setProperty("--left", `${bar.getBoundingClientRect().left - box.left}px`);
+    }
   }
 }
+placeBand();
+addEventListener("resize", placeBand);
 </script>
 </body>
 </html>

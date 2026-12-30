@@ -20,10 +20,11 @@ The user chose on 2026-12-30:
    From the animation mockups the user chose A, a shimmer: one light band sweeps across every bar from left to right, every 1.6 s.
    While Pargit writes a commit-graph file, the header's loading slot says "Writing a commit-graph file, once for this repository".
    As in every option, nothing shows for the first 300 ms.
+   With Windows' animations turned off, the rows stay still.
 2. **While the rest loads:** B, a spinner and the count of commits read, after the Subject header.
 3. **No commits:** A, "No commits yet".
 4. **A failure:** A, a centered message with Try Again before any row, and a banner above the rows after some.
-5. **A long subject:** C, a fade over its last 36 px, with the full subject in a tooltip.
+5. **A long subject:** C, a fade over its last 36 px, with the full subject in a tooltip; a subject that fits does not fade.
 
 The rest of this document is kept as written when the choices were presented.
 
