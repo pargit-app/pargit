@@ -96,10 +96,14 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
   in GPUI Kit's diff component with tree-sitter (ADR 0001, decision 6; `docs/proposals/diff-view.md`), in these PRs:
   - [x] Proposal and mockups, with the user's choices
   - [x] `pargit-git`: a commit's diff against its first parent as unified patches, with a context size, the entire file, and whitespace ignored (#43)
-  - [ ] `pargit-git`: name the enclosing function after `@@` for the diff drivers that `.gitattributes` names, such as rust-lang/rust's `*.rs diff=rust`;
-    only git's default rule is in place, so those headers differ from git's.
-    Git's built-in patterns are GPL-2.0 (`userdiff.c`), so Pargit writes its own, starting with Rust,
-    and tests compare its headers with those git writes for the same files (the user, 2026-12-30)
+  - [x] `pargit-git`: name the enclosing Rust item after `@@` for files that `.gitattributes` gives `diff=rust`, as rust-lang/rust's `*.rs` does.
+    Git's built-in patterns are GPL-2.0 (`userdiff.c`), so Pargit writes its own rules,
+    and tests compare its headers with those git writes for the same files (the user, 2026-12-30).
+    The patch of rust-lang/rust's f53c07b3ffd is now the same as git's
+  - [ ] `pargit-git`: the other built-in diff drivers, and patterns that config sets with `diff.<driver>.xfuncname`
+  - [ ] `pargit-git`: split hunks as git does.
+    On rust-lang/rust's 3b93df83b2b, 338 of git's 1,199 hunks have other line ranges in Pargit's patch;
+    the hunks whose ranges match carry the same names
   - [ ] `pargit-git`: quote unusual paths in patch headers as git does (`core.quotePath`)
   - [x] `pargit-core`: the diff view's model: the files with their line counts, the selected file, the options, prepared on a background thread (#44)
   - [x] `pargit-ui`: the diff pane under the graph: the file list, GPUI Kit's diff with tree-sitter, and the header's icons,

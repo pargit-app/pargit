@@ -8,6 +8,7 @@
 //! This crate never depends on UI code.
 
 mod diff;
+mod function_name;
 mod history;
 
 use std::ops::ControlFlow;

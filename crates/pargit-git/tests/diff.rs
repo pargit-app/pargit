@@ -313,6 +313,49 @@ fn names_the_enclosing_function_as_git_does_without_a_diff_driver() {
     );
 }
 
+#[test]
+fn names_the_enclosing_rust_item_as_git_does_for_the_rust_diff_driver() {
+    let repo = Fixture::new();
+    std::fs::write(repo.path().join(".gitattributes"), "*.rs diff=rust\n").unwrap();
+    // Each line is followed by a change, so that git names the nearest of them that starts an item;
+    // the lines that git skips show which earlier line it names instead.
+    let starts = [
+        "pub(crate) fn walk(&self) {",
+        "    fn indented() {",
+        "impl<T> Drop for Guard<T> {",
+        "\tunsafe impl Send for Handle {}",
+        "pub extern \"C\" fn entry() {",
+        "pub(in crate::graph) struct Lane {",
+        "async fn fetch() {",
+        "const fn size() -> usize {",
+        "macro_rules! check {",
+        "pub const unsafe fn two_qualifiers() {",
+        "extern fn no_abi() {",
+        "pub() fn empty_visibility() {",
+        "mod tests;",
+        "struct Unit;",
+        "let fnord = 1;",
+        "enum Shape {",
+        "pub trait Draw: Sized {",
+        "union Bits {",
+        "mod tests {",
+        "fn with_crlf() {\r",
+    ];
+    let long = format!("fn {}() {{", "long_name_".repeat(10));
+    let mut before = String::new();
+    for start in starts.iter().copied().chain([long.as_str()]) {
+        before.push_str(start);
+        before.push_str("\n    one();\n    two();\n    three();\n}\n");
+    }
+    let after = before.replace("two();", "two(2);");
+    commit_files(&repo, &[("src/lib.rs", Some(before.as_bytes()))], "first");
+    let commit = commit_files(&repo, &[("src/lib.rs", Some(after.as_bytes()))], "second");
+    assert_eq!(
+        patch(&diff(&repo, &commit, &with_context(0))),
+        git_patch(&repo, &commit, &["-U0"])
+    );
+}
+
 /// Commits the index as it stands, for changes written with `git update-index`.
 fn commit_index(repo: &Fixture, message: &str) -> String {
     repo.git(&["commit", "-q", "-m", message]);
