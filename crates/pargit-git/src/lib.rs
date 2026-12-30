@@ -57,6 +57,16 @@ impl Repository {
         )
     }
 
+    /// Whether the repository has a ref; one without commits has none.
+    /// When the refs cannot be read, it says yes, so that callers go on to report why.
+    pub fn has_refs(&self) -> bool {
+        let repo = self.inner.to_thread_local();
+        repo.references()
+            .ok()
+            .and_then(|references| references.all().ok().map(|mut all| all.next().is_some()))
+            .unwrap_or(true)
+    }
+
     /// Whether a commit-graph file written now would let the history walk stream:
     /// the walk has none to use, and the repository has a ref,
     /// is not shallow, has no replaced objects, and does not set `core.commitGraph` to false.
@@ -70,12 +80,7 @@ impl Repository {
         let replaced = !repo.objects.ignore_replacements
             && repo.objects.store_ref().replacements().next().is_some();
         // `--reachable` writes nothing without a ref to start from.
-        let has_refs = repo
-            .references()
-            .ok()
-            .and_then(|references| references.all().ok().map(|mut all| all.next().is_some()))
-            .unwrap_or(true);
-        has_refs && !disabled && !replaced && !repo.is_shallow().unwrap_or(false)
+        self.has_refs() && !disabled && !replaced && !repo.is_shallow().unwrap_or(false)
     }
 
     /// Writes a commit-graph file with `git commit-graph write --reachable` when [`Self::needs_commit_graph`],

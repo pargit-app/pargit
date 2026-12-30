@@ -62,8 +62,9 @@ impl RepositoryView {
     /// in any form that `git rev-parse` accepts.
     pub fn open(path: PathBuf, commit: Option<String>, cx: &mut Context<Self>) -> Self {
         let repo = Repository::discover(&path);
-        // Without a repository, the diff pane already says why, and no commit can be found.
-        let commit = commit.zip(repo.as_ref().ok()).map(|(revision, repo)| {
+        // Without a repository or without commits, no commit can be found, and the graph says why.
+        let has_commits = repo.as_ref().ok().filter(|repo| repo.has_refs());
+        let commit = commit.zip(has_commits).map(|(revision, repo)| {
             repo.find_commit(&revision)
                 .map_err(|error| format!("{error:#}"))
         });
@@ -450,5 +451,27 @@ mod tests {
         let diff = cx.debug_bounds("diff-pane").unwrap();
         assert_eq!(diff.size.height, MIN_PANE_HEIGHT);
         assert_eq!(diff.bottom(), px(400.));
+    }
+
+    #[gpui::test]
+    fn a_repository_without_commits_reports_no_missing_commit(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        git(dir.path(), &["init", "-q", "-b", "main"]);
+        cx.update(gpui_kit::init);
+        cx.executor().allow_parking();
+        let path = dir.path().to_owned();
+        let mut entity = None;
+        cx.add_window(|window, cx| {
+            let view = cx.new(|cx| RepositoryView::open(path, Some("HEAD".into()), cx));
+            entity = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let diff = entity.unwrap().read_with(cx, |view, _| view.diff().clone());
+        diff.read_with(cx, |diff, _| {
+            assert!(
+                !diff.has_notice(),
+                "no HEAD is expected before the first commit"
+            )
+        });
     }
 }
