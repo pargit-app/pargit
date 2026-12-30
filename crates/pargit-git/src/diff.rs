@@ -277,8 +277,8 @@ fn file_diff(
         file.lines_removed += hunk.before.len() as u32;
         file.lines_added += hunk.after.len() as u32;
     }
-    let _ = writeln!(file.patch, "--- {}", sides.old_name());
-    let _ = writeln!(file.patch, "+++ {}", sides.new_name());
+    write_file_line(&mut file.patch, "---", &sides.old_name());
+    write_file_line(&mut file.patch, "+++", &sides.new_name());
     let context = if options.entire_file {
         old_lines.len().max(new_lines.len()) as u32
     } else {
@@ -581,6 +581,13 @@ fn write_hunks(
         }
         start = end;
     }
+}
+
+/// The `---` or `+++` line, which git ends with a tab when the name has a space,
+/// so that GNU patch reads the whole name.
+fn write_file_line(patch: &mut String, marker: &str, name: &str) {
+    let tab = if name.contains(' ') { "\t" } else { "" };
+    let _ = writeln!(patch, "{marker} {name}{tab}");
 }
 
 fn as_usize(range: &Range<u32>) -> Range<usize> {

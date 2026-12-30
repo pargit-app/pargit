@@ -112,6 +112,39 @@ fn counts_the_lines_added_and_removed() {
 }
 
 #[test]
+fn ends_a_name_with_a_space_with_a_tab_as_git_does() {
+    let repo = Fixture::new();
+    let long = numbered_lines(30);
+    commit_files(
+        &repo,
+        &[
+            ("my lib.rs", Some(b"one\n")),
+            ("going away.txt", Some(b"gone\n")),
+            ("old name.txt", Some(long.as_bytes())),
+        ],
+        "first",
+    );
+    let commit = commit_files(
+        &repo,
+        &[
+            ("my lib.rs", Some(b"two\n")),
+            ("going away.txt", None),
+            ("brand new.txt", Some(b"new\n")),
+            ("old name.txt", None),
+            (
+                "new_name.txt",
+                Some(long.replace("line 9\n", "line nine\n").as_bytes()),
+            ),
+        ],
+        "second",
+    );
+    assert_eq!(
+        patch(&diff(&repo, &commit, &DiffOptions::default())),
+        git_patch(&repo, &commit, &[])
+    );
+}
+
+#[test]
 fn adds_deletes_and_renames_files_as_git_does() {
     let repo = Fixture::new();
     let long = numbered_lines(30);
