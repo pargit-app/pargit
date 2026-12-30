@@ -7,7 +7,8 @@ use std::ops::ControlFlow;
 use std::process::Stdio;
 
 use pargit_core::graph::{
-    CommitGraph, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history, load_history,
+    CommitGraph, CommitGraphWrite, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history,
+    load_history,
 };
 use pargit_git::{ReaderLimit, Repository};
 
@@ -105,10 +106,21 @@ fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
     assert!(!repo.has_commit_graph());
 
     let mut parts = Vec::new();
-    lay_out_history(&repo, &ReaderLimit::lifted(), |part| {
-        parts.push(part);
-        ControlFlow::Continue(())
-    })
+    let writes = std::cell::RefCell::new(Vec::new());
+    lay_out_history(
+        &repo,
+        &ReaderLimit::lifted(),
+        |write| writes.borrow_mut().push(write),
+        |part| {
+            assert_eq!(
+                *writes.borrow(),
+                [CommitGraphWrite::Started, CommitGraphWrite::Ended],
+                "the write starts and ends before any part"
+            );
+            parts.push(part);
+            ControlFlow::Continue(())
+        },
+    )
     .unwrap();
 
     assert!(
@@ -137,10 +149,15 @@ fn nothing_more_arrives_once_the_receiver_stops() {
     let dir = repository();
     let repo = Repository::open(dir.path()).unwrap();
     let mut parts = 0;
-    lay_out_history(&repo, &ReaderLimit::lifted(), |_| {
-        parts += 1;
-        ControlFlow::Break(())
-    })
+    lay_out_history(
+        &repo,
+        &ReaderLimit::lifted(),
+        |_| {},
+        |_| {
+            parts += 1;
+            ControlFlow::Break(())
+        },
+    )
     .unwrap();
     assert_eq!(parts, 1);
 }
@@ -150,19 +167,35 @@ fn a_background_load_sends_the_parts_and_then_the_outcome() {
     let dir = repository();
     let subdirectory = dir.path().join("src");
     std::fs::create_dir(&subdirectory).unwrap();
-    let messages: Vec<HistoryMessage> =
-        futures::executor::block_on_stream(load_history(subdirectory).unwrap().messages).collect();
+    let load = || -> Vec<HistoryMessage> {
+        futures::executor::block_on_stream(load_history(subdirectory.clone()).unwrap().messages)
+            .collect()
+    };
 
-    let (last, parts) = messages.split_last().unwrap();
+    let messages = load();
+    let [
+        HistoryMessage::CommitGraph(CommitGraphWrite::Started),
+        HistoryMessage::CommitGraph(CommitGraphWrite::Ended),
+        rest @ ..,
+    ] = messages.as_slice()
+    else {
+        panic!("the first load writes a commit-graph file: {messages:?}");
+    };
+    let (last, parts) = rest.split_last().unwrap();
     assert!(matches!(last, HistoryMessage::Finished(Ok(()))));
     let rows: usize = parts
         .iter()
         .map(|message| match message {
             HistoryMessage::Part(part) => part.len(),
-            HistoryMessage::Finished(_) => panic!("a second outcome"),
+            other => panic!("expected a part, got {other:?}"),
         })
         .sum();
     assert_eq!(rows, COMMITS + 2);
+
+    assert!(
+        matches!(load().first(), Some(HistoryMessage::Part(_))),
+        "a second load finds the commit-graph file written"
+    );
 }
 
 #[test]

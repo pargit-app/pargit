@@ -14,7 +14,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use pargit_core::format::{commit_date, grouped_count, short_hash};
-use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
+use pargit_core::graph::{
+    CommitGraph, CommitGraphWrite, HistoryMessage, LoadingHistory, Segment, load_history,
+};
 use pargit_git::{CommitId, ReaderLimit};
 
 use crate::diff_view::TooltipText as _;
@@ -71,6 +73,8 @@ pub struct CommitSelected {
 pub struct TriedAgain;
 
 enum Status {
+    /// Git writes a commit-graph file before the history is read, which takes seconds on a large repository.
+    WritingCommitGraph,
     Loading,
     Loaded,
     Failed(String),
@@ -164,6 +168,10 @@ impl GraphView {
 
     pub fn receive(&mut self, message: HistoryMessage, cx: &mut Context<Self>) {
         match message {
+            HistoryMessage::CommitGraph(CommitGraphWrite::Started) => {
+                self.status = Status::WritingCommitGraph
+            }
+            HistoryMessage::CommitGraph(CommitGraphWrite::Ended) => self.status = Status::Loading,
             HistoryMessage::Part(part) => self.graph.append(part),
             HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
             HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
@@ -180,7 +188,11 @@ impl GraphView {
     }
 
     pub fn is_loading(&self) -> bool {
-        matches!(self.status, Status::Loading)
+        matches!(self.status, Status::WritingCommitGraph | Status::Loading)
+    }
+
+    pub fn is_writing_commit_graph(&self) -> bool {
+        matches!(self.status, Status::WritingCommitGraph)
     }
 
     pub fn selected(&self) -> Option<CommitId> {
@@ -473,7 +485,7 @@ impl Render for GraphView {
             )
             .test_support()
             .into_any_element(),
-            Status::Loading | Status::Loaded | Status::Failed(_) => {
+            Status::WritingCommitGraph | Status::Loading | Status::Loaded | Status::Failed(_) => {
                 let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
                     view.read(cx).render_rows(range, &view)
                 })
@@ -589,7 +601,7 @@ mod tests {
         AppContext, Entity, ScrollDelta, TestAppContext, TestBackgroundExecutorExt as _,
         WindowHandle, point, px,
     };
-    use pargit_core::graph::{CommitGraph, GraphBuilder, HistoryMessage};
+    use pargit_core::graph::{CommitGraph, CommitGraphWrite, GraphBuilder, HistoryMessage};
     use pargit_git::{Commit, CommitId, ReaderLimit};
 
     fn commit(name: u32, parents: &[u32]) -> Commit {
@@ -677,6 +689,12 @@ mod tests {
         builder.push(commit(1, &[]));
         let second = builder.take();
         view.update(cx, |view, cx| {
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Started), cx);
+            assert!(view.is_writing_commit_graph());
+            assert!(view.is_loading());
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Ended), cx);
+            assert!(!view.is_writing_commit_graph());
+            assert!(view.is_loading());
             view.receive(HistoryMessage::Part(first), cx);
             view.receive(HistoryMessage::Part(second), cx);
             view.receive(HistoryMessage::Finished(Ok(())), cx);
