@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Graph View States Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  h1 { font: 600 17px var(--font-sans, system-ui, sans-serif); margin: 8px 0 4px; }
+  h1 + p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 14px; opacity: .8; max-width: 900px; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; margin-bottom: 36px; }
+  .option h2 { font: 600 14px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 12.5px var(--font-sans, system-ui, sans-serif); margin: 0 0 8px; opacity: .8; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12.5px "Segoe UI", system-ui, sans-serif; position: relative; }
+  .head { display: flex; height: 26px; align-items: center; border-bottom: 1px solid #2c3038; color: #8b919c; white-space: nowrap; }
+  .head .s { flex: 1; padding: 0 8px; display: flex; align-items: center; gap: 8px; }
+  .cell { flex: none; padding: 0 8px; overflow: hidden; }
+  .author { width: 90px; } .commit { width: 66px; } .date { width: 104px; }
+  .body { height: 156px; position: relative; overflow: hidden; }
+  .row { display: flex; height: 26px; align-items: center; white-space: nowrap; }
+  .row .s { flex: 1; display: flex; align-items: center; min-width: 0; overflow: hidden; }
+  .row .meta { color: #8b919c; }
+  .lanes { flex: none; height: 26px; }
+  .subject { padding-left: 4px; overflow: hidden; }
+  .clip .subject { text-overflow: clip; }
+  .ellipsis .subject { text-overflow: ellipsis; }
+  .fade .subject.long { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+                   mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  .wrap-under .row { height: auto; min-height: 26px; }
+  .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 0 24px; }
+  .center b { color: #e6e9ef; font-weight: 600; font-size: 13.5px; }
+  .muted { color: #8b919c; }
+  .button { display: inline-block; border: 1px solid #3a404b; border-radius: 4px; padding: 3px 12px; color: #e6e9ef; background: #262a31; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #3a404b; border-top-color: #6aa1ff; }
+  .skeleton { height: 9px; border-radius: 4px; background: #2a2e35; }
+  .progress { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: #2a2e35; overflow: hidden; }
+  .progress::after { content: ""; position: absolute; left: 30%; width: 25%; top: 0; bottom: 0; background: #6aa1ff; }
+  .chip { font-size: 11.5px; color: #8b919c; display: inline-flex; align-items: center; gap: 6px; }
+  .chip .spinner { width: 10px; height: 10px; border-width: 1.5px; }
+  .banner { display: flex; align-items: center; gap: 10px; padding: 0 10px; height: 28px; background: #3a2124; color: #f1c7c4;
+            border-bottom: 1px solid #5a2e31; white-space: nowrap; overflow: hidden; }
+  .banner .msg { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .banner .link { color: #ffd9d6; text-decoration: underline; }
+  .status { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px; border-top: 1px solid #2c3038; color: #8b919c; font-size: 11.5px; }
+  .status .err { color: #f08a84; }
+  .note { font: 11.5px var(--font-sans, system-ui, sans-serif); opacity: .7; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script>
+// A history shaped like the top of rust-lang/rust: merges by bors on the main line, with pull request branches beside it.
+const ROWS = [
+  [[0], 0, [[0, 0], [0, 1]], "Auto merge of #168275 - mati865:push-toyupyuzllxq, r=bjorn3", "bors", "f2e36bc8", "27 Dec 2026 15:26"],
+  [[0, 1], 1, [[0, 0], [1, 1]], "Use the new target spec loader for the windows-gnullvm targets instead of hard-coding them", "Mateusz Mikuła", "2dba022b", "27 Dec 2026 15:26"],
+  [[0, 1], 0, [[0, 0], [1, 1], [0, 2]], "Auto merge of #168202 - 0xdeafbeef:cache-the-hash, r=<try>", "bors", "a6049c01", "27 Dec 2026 13:55"],
+  [[0, 1, 2], 2, [[0, 0], [1, 1], [2, 2]], "rustc_data_structures: cache the 32-bit hash in CtxtInterners so that interning a type no longer hashes it twice", "0xdeafbeef", "f28725ab", "27 Dec 2026 13:55"],
+  [[0, 1, 2], 1, [[0, 0], [1, 0], [2, 2]], "Fix `*-windows-gnullvm` maintainer list", "Mateusz Mikuła", "c1d8febd", "27 Dec 2026 13:33"],
+  [[0, 2], 0, [[0, 0], [2, 2]], "Auto merge of #168271 - jhpratt:rollup-Ibn3Gro, r=jhpratt", "bors", "0142cff3", "27 Dec 2026 10:58"],
+  [[0, 2], 2, [[0, 0], [2, 0]], "Rollup merge of #166245 - tgross35:formatter-debug, r=clarfonthey", "Jacob Pratt", "e44d5c6c", "27 Dec 2026 10:32"],
+  [[0], 0, [[0, 0]], "fmt: Implement `Debug` for `Formatter`", "Trevor Gross", "b986650b", "20 Nov 2026 11:38"],
+  [[0], 0, [[0, 0]], "Auto merge of #168190 - matthiaskrgr:rollup-k2x9p7m, r=matthiaskrgr", "bors", "880d6449", "25 Dec 2026 14:23"],
+];
+const LANE_COLORS = ["#6aa1ff", "#e5c07b", "#c678dd", "#56b6c2"];
+const LANE = 12;
+
+function lanes(active, dot, edges) {
+  const width = LANE * 4;
+  const x = lane => 8 + lane * LANE;
+  let svg = `<svg class="lanes" width="${width}" height="26">`;
+  for (const [from, to] of edges) {
+    const color = LANE_COLORS[Math.max(from, to) % 4];
+    svg += from === to
+      ? `<line x1="${x(from)}" y1="${from === dot && to === dot ? 0 : 0}" x2="${x(to)}" y2="26" stroke="${color}" stroke-width="1.6"/>`
+      : `<path d="M${x(from)} 13 L${x(to)} 26" stroke="${color}" stroke-width="1.6" fill="none"/>`;
+  }
+  svg += `<circle cx="${x(dot)}" cy="13" r="3.6" fill="${LANE_COLORS[dot % 4]}"/></svg>`;
+  return svg;
+}
+
+function head(extra = "") {
+  return `<div class="head"><div class="s">Subject${extra}</div><div class="cell author">Author</div><div class="cell commit">Commit</div><div class="cell date">Date</div></div>`;
+}
+
+function rows(count = 6, style = "ellipsis") {
+  return `<div class="${style}">` + ROWS.slice(0, count).map(([active, dot, edges, subject, author, id, date]) =>
+    `<div class="row"><div class="s">${lanes(active, dot, edges)}<span class="subject${subject.length > 44 ? " long" : ""}">${subject.replace(/</g, "&lt;")}</span></div>`
+    + `<div class="cell author meta">${author}</div><div class="cell commit meta">${id}</div><div class="cell date meta">${date}</div></div>`).join("") + `</div>`;
+}
+
+function skeleton() {
+  const widths = [62, 48, 70, 40, 55, 66];
+  return widths.map((w, i) => `<div class="row"><div class="s"><svg class="lanes" width="48" height="26"><circle cx="8" cy="13" r="3.6" fill="#2a2e35"/></svg>`
+    + `<div class="skeleton" style="width:${w}%"></div></div><div class="cell author"><div class="skeleton" style="width:${50 + (i * 13) % 30}%"></div></div>`
+    + `<div class="cell commit"><div class="skeleton" style="width:80%"></div></div><div class="cell date"><div class="skeleton" style="width:85%"></div></div></div>`).join("");
+}
+
+const app = (inner, after = "") => `<div class="app">${inner}${after}</div>`;
+const center = inner => `<div class="body"><div class="center">${inner}</div></div>`;
+
+const SECTIONS = [
+  { title: "1. Before the First Rows",
+    text: "Pargit opens a repository and has no rows yet. On rust-lang/rust that lasts about 300 ms, "
+        + "but several seconds the first time, when the repository has no commit-graph file and Pargit writes one (ADR 0001, decision 6). "
+        + "In each option nothing shows for the first 300 ms, so a quick load does not flash.",
+    options: [
+      { title: "A. Blank, as Now", text: "The header and an empty list until the rows come.",
+        body: () => app(head() + `<div class="body"></div>`) },
+      { title: "B. Spinner and What It Does", text: "A spinner with what Pargit is doing: reading the history, or writing the commit-graph file, which the first open of a large repository needs.",
+        body: () => app(head() + center(`<div class="spinner"></div><b>Writing a commit-graph file</b><span class="muted">Once only for this repository; later opens read it.</span>`)) },
+      { title: "C. Placeholder Rows", text: "Gray bars where rows will be, which the real rows replace. It says nothing about the commit-graph file.",
+        body: () => app(head() + `<div class="body">${skeleton()}</div>`) },
+    ] },
+  { title: "2. While the Rest of the History Loads",
+    text: "The first rows are on screen and the walk goes on: about one more second on rust-lang/rust, longer on bigger histories or slow disks. "
+        + "Pargit cannot know the total beforehand, so no option shows a percentage.",
+    options: [
+      { title: "A. Nothing, as Now", text: "The rows simply grow; the scrollbar's thumb shrinks as they come.",
+        body: () => app(head() + `<div class="body">${rows()}</div>`) },
+      { title: "B. Count in the Header", text: "A small spinner and the number of commits read so far, after the Subject header; it goes away when the walk ends.",
+        body: () => app(head(`<span class="chip"><span class="spinner"></span>Loading · 124,816 commits</span>`) + `<div class="body">${rows()}</div>`) },
+      { title: "C. Thin Bar Under the Header", text: "A thin moving bar along the top of the list while the walk goes on, with no text.",
+        body: () => app(head() + `<div class="body"><div class="progress"></div>${rows()}</div>`) },
+    ] },
+  { title: "3. A Repository With No Commits",
+    text: "A new repository, `git init` with nothing committed. Now the view shows an empty list, which looks like a load that never ended.",
+    options: [
+      { title: "A. A Short Message", text: "Centered text that says so.",
+        body: () => app(head() + center(`<b>No commits yet</b><span class="muted">Commits show here once the first one is made.</span>`)) },
+      { title: "B. Message and the Branch", text: "The same, with the branch the first commit will go to, as `git status` says it.",
+        body: () => app(head() + center(`<b>No commits yet</b><span class="muted">The first commit will start the branch <span style="color:#d5d8de">main</span>.</span>`)) },
+    ] },
+  { title: "4. When Reading the History Fails",
+    text: "Pargit cannot read the repository, or the walk stops on a broken object. Before any row the view shows the error's text alone, centered; "
+        + "after some rows it shows the rows and writes the error only to the terminal.",
+    options: [
+      { title: "A. Centered Before Rows, Banner After", text: "Before any row: what failed, git's message, and a button to try again. "
+          + "After some rows: a red banner above them, with Try Again, and the rows read so far stay.",
+        body: () => app(head() + center(`<b>Pargit could not read this repository's history</b><span class="muted">object 4f1c2a9e is missing: unable to read tree</span><span class="button">Try Again</span>`))
+          + `<div style="height:10px"></div>`
+          + app(`<div class="banner"><span>⚠</span><span class="msg">Stopped after 48,210 commits: object 4f1c2a9e is missing</span><span class="link">Try again</span></div>` + head() + `<div class="body">${rows()}</div>`) },
+      { title: "B. A Status Line Under the List", text: "One line under the list for both cases, which also carries the count while loading. "
+          + "Before any row the list stays empty above it.",
+        body: () => app(head() + `<div class="body">${rows()}</div>`
+          + `<div class="status"><span class="err">⚠ Stopped after 48,210 commits: object 4f1c2a9e is missing.</span><span class="link" style="text-decoration:underline">Try again</span></div>`) },
+    ] },
+  { title: "5. How a Long Subject Ends",
+    text: "Each subject starts after its row's lanes and ends at the Author column, which stays pinned to the right. "
+        + "Now the text is cut off at the column's edge, mid-letter.",
+    options: [
+      { title: "A. Cut at the Edge, as Now", text: "No sign that the text goes on.",
+        body: () => app(head() + `<div class="body" style="height:134px">${rows(5, "clip")}</div>`) },
+      { title: "B. Ellipsis", text: "The subject ends with … before the Author column; the full subject shows in a tooltip.",
+        body: () => app(head() + `<div class="body" style="height:134px">${rows(5, "ellipsis")}</div>`) },
+      { title: "C. Fade", text: "The last 36 px of a long subject fade out; the full subject shows in a tooltip.",
+        body: () => app(head() + `<div class="body" style="height:134px">${rows(5, "fade")}</div>`) },
+    ] },
+];
+
+document.getElementById("page").innerHTML = SECTIONS.map(s =>
+  `<h1>${s.title}</h1><p>${s.text}</p><div class="options">`
+  + s.options.map(o => `<section class="option"><h2>${o.title}</h2><p>${o.text}</p>${o.body()}</section>`).join("")
+  + `</div>`).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pargit: Pane Divider Mockups</title>
+<style>
+  /* The app colors are fixed here: they show the app, not the page around it. */
+  body { margin: 16px; }
+  .option { margin: 0 0 30px; }
+  .option h2 { font: 600 15px var(--font-sans, system-ui, sans-serif); margin: 0 0 4px; }
+  .option p { font: 13px var(--font-sans, system-ui, sans-serif); margin: 0 0 10px; opacity: .8; max-width: 900px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .caption { font: 12px var(--font-sans, system-ui, sans-serif); opacity: .7; margin: 0 0 4px; }
+  .app { background: #1c1e23; color: #d5d8de; border-radius: 8px; overflow: hidden; border: 1px solid #2c3038;
+         font: 12px "Segoe UI", system-ui, sans-serif; position: relative; }
+  .row { display: flex; height: 22px; align-items: center; white-space: nowrap; padding-right: 8px; }
+  .row .s { flex: 1; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+  .row .m { width: 64px; flex: none; color: #8b919c; overflow: hidden; }
+  .row.selected { background: #2b3a55; color: #e6e9ef; }
+  .dot { width: 30px; flex: none; display: flex; justify-content: flex-start; padding-left: 8px; }
+  .dot i { width: 7px; height: 7px; border-radius: 50%; background: #6aa1ff; display: block; }
+  .graph { height: 112px; overflow: hidden; }
+  .diffpane { display: flex; height: 120px; overflow: hidden; }
+  .files { width: 112px; flex: none; border-right: 1px solid #2c3038; padding: 6px 8px; color: #8b919c; line-height: 20px; overflow: hidden; white-space: nowrap; }
+  .files b { color: #e6e9ef; font-weight: 600; display: block; }
+  .code { flex: 1; font: 11.5px "Cascadia Mono", Consolas, monospace; line-height: 19px; overflow: hidden; white-space: pre; padding-left: 8px; }
+  .code .a { background: rgba(46,160,67,.12); } .code .d { background: rgba(248,81,73,.12); }
+  .k { color: #c678dd; } .f { color: #61afef; } .t { color: #e5c07b; }
+  /* Option A: a line, with a wider grab area that does not show. */
+  .line-divider { height: 1px; background: #2c3038; position: relative; }
+  .line-divider.hover { height: 2px; background: #6aa1ff; margin-bottom: -1px; }
+  /* Option B: a bar with a grip. */
+  .bar-divider { height: 7px; background: #23262c; border-top: 1px solid #2c3038; border-bottom: 1px solid #2c3038; display: flex; justify-content: center; align-items: center; }
+  .bar-divider span { width: 28px; height: 3px; border-top: 1px solid #5b616c; border-bottom: 1px solid #5b616c; }
+  .bar-divider.hover { background: #2b3a55; }
+  .bar-divider.hover span { border-color: #a9c3f0; }
+  /* Option C: the diff's commit bar is the divider. */
+  .head-divider { height: 26px; background: #23262c; border-top: 1px solid #2c3038; border-bottom: 1px solid #2c3038; display: flex; align-items: center; gap: 8px; padding: 0 8px; white-space: nowrap; }
+  .head-divider .subject { flex: 1; overflow: hidden; text-overflow: ellipsis; color: #e6e9ef; font-weight: 600; }
+  .head-divider .meta { color: #8b919c; }
+  .head-divider .btn { width: 20px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 3px; color: #8b919c; }
+  .head-divider.hover { background: #2a2f38; }
+  .head-divider.hover .btn { color: #d5d8de; }
+  .cursor { position: absolute; width: 14px; height: 22px; pointer-events: none; }
+  .add { color: #57b26a; } .del { color: #e0605a; }
+</style>
+</head>
+<body>
+<div id="options"></div>
+<script>
+const COMMITS = [
+  ["Auto merge of #168275 - mati865:push-toyupyuzllxq, r=bjorn3", "bors", false],
+  ["fix doctest for __m128d", "usamoi", false],
+  ["mark AVX512 & AVXNECONVERT intrinsics as safe", "usamoi", true],
+  ["mark PCLMULQDQ intrinsics as safe", "usamoi", false],
+  ["Auto merge of #168202 - 0xdeafbeef:cache-the-hash", "bors", false],
+];
+
+const graph = () => `<div class="graph">` + COMMITS.map(([s, a, selected]) =>
+  `<div class="row${selected ? " selected" : ""}"><span class="dot"><i></i></span><span class="s">${s}</span><span class="m">${a}</span></div>`).join("") + `</div>`;
+
+const diff = (withMeta = true) => `<div class="diffpane">`
+  + (withMeta ? `<div class="files"><b>mark AVX512…</b>x86/avx512bf16.rs<br>x86/avx512bitalg.rs<br>x86/avx512bw.rs</div>`
+              : `<div class="files">x86/avx512bf16.rs<br>x86/avx512bitalg.rs<br>x86/avx512bw.rs<br>x86/avx512cd.rs</div>`)
+  + `<div class="code"><div>#[cfg_attr(test, assert_instr(vpabsd))]</div>`
+  + `<div class="d"><span class="k">pub unsafe fn</span> <span class="f">_mm512_abs_epi32</span>(a: <span class="t">__m512i</span>) -> <span class="t">__m512i</span> {</div>`
+  + `<div class="a"><span class="k">pub fn</span> <span class="f">_mm512_abs_epi32</span>(a: <span class="t">__m512i</span>) -> <span class="t">__m512i</span> {</div>`
+  + `<div class="a">    <span class="k">unsafe</span> {</div><div class="a">        <span class="k">let</span> a = a.<span class="f">as_i32x16</span>();</div></div></div>`;
+
+// The Windows up-down resize cursor, drawn where the pointer rests.
+const cursor = (top) => `<svg class="cursor" style="left:46%;top:${top}px" viewBox="0 0 14 22"><path d="M7 1 L12 6 H8.5 V16 H12 L7 21 L2 16 H5.5 V6 H2 Z" fill="#fff" stroke="#000" stroke-width="1"/></svg>`;
+
+const head = (hover) => `<div class="head-divider${hover ? " hover" : ""}"><span class="subject">mark AVX512 & AVXNECONVERT intrinsics as safe</span>`
+  + `<span class="meta"><span class="add">+21,802</span> <span class="del">−18,456</span> · 16 files</span>`
+  + `<span class="btn" title="Graph only">⌃</span><span class="btn" title="Diff only">⌄</span></div>`;
+
+const OPTIONS = [
+  { title: "A. A Line, as Now",
+    text: "The 1 px border between the panes stays as it is. The pointer turns into the resize cursor within 3 px of it, "
+        + "and while it is there or dragging, the line turns blue and 2 px thick. Nothing on screen says the line can be dragged until the pointer finds it.",
+    states: [["At rest", () => graph() + `<div class="line-divider"></div>` + diff()],
+             ["Pointer over it", () => graph() + `<div class="line-divider hover"></div>` + diff() + cursor(103)]] },
+  { title: "B. A Bar With a Grip",
+    text: "A 7 px bar with a small grip in its middle, which says it can be dragged; it turns blue under the pointer. It takes 6 px more height than the line.",
+    states: [["At rest", () => graph() + `<div class="bar-divider"><span></span></div>` + diff()],
+             ["Pointer over it", () => graph() + `<div class="bar-divider hover"><span></span></div>` + diff() + cursor(106)]] },
+  { title: "C. The Commit's Bar Is the Divider",
+    text: "The selected commit's subject and counts move out of the file list into a full-width bar between the panes, which is dragged to resize. "
+        + "Two buttons at its right end give the window to the graph or to the diff, and click again to restore. The file list gets back the rows the subject used.",
+    states: [["At rest", () => graph() + head(false) + diff(false)],
+             ["Pointer over it", () => graph() + head(true) + diff(false) + cursor(106)]] },
+];
+
+document.getElementById("options").innerHTML = OPTIONS.map(o =>
+  `<section class="option"><h2>${o.title}</h2><p>${o.text}</p><div class="pair">`
+  + o.states.map(([caption, body]) => `<div><div class="caption">${caption}</div><div class="app">${body()}</div></div>`).join("")
+  + `</div></section>`).join("");
+</script>
+</body>
+</html>
