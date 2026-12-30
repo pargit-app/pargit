@@ -14,7 +14,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use pargit_core::format::{commit_date, grouped_count, short_hash};
-use pargit_core::graph::{CommitGraph, HistoryMessage, LoadingHistory, Segment, load_history};
+use pargit_core::graph::{
+    CommitGraph, CommitGraphWrite, HistoryMessage, LoadingHistory, Segment, load_history,
+};
 use pargit_git::{CommitId, ReaderLimit};
 
 use crate::diff_view::TooltipText as _;
@@ -166,11 +168,11 @@ impl GraphView {
 
     pub fn receive(&mut self, message: HistoryMessage, cx: &mut Context<Self>) {
         match message {
-            HistoryMessage::WritingCommitGraph => self.status = Status::WritingCommitGraph,
-            HistoryMessage::Part(part) => {
-                self.graph.append(part);
-                self.status = Status::Loading;
+            HistoryMessage::CommitGraph(CommitGraphWrite::Started) => {
+                self.status = Status::WritingCommitGraph
             }
+            HistoryMessage::CommitGraph(CommitGraphWrite::Ended) => self.status = Status::Loading,
+            HistoryMessage::Part(part) => self.graph.append(part),
             HistoryMessage::Finished(Ok(())) => self.status = Status::Loaded,
             HistoryMessage::Finished(Err(error)) => self.status = Status::Failed(error),
         }
@@ -599,7 +601,7 @@ mod tests {
         AppContext, Entity, ScrollDelta, TestAppContext, TestBackgroundExecutorExt as _,
         WindowHandle, point, px,
     };
-    use pargit_core::graph::{CommitGraph, GraphBuilder, HistoryMessage};
+    use pargit_core::graph::{CommitGraph, CommitGraphWrite, GraphBuilder, HistoryMessage};
     use pargit_git::{Commit, CommitId, ReaderLimit};
 
     fn commit(name: u32, parents: &[u32]) -> Commit {
@@ -687,14 +689,13 @@ mod tests {
         builder.push(commit(1, &[]));
         let second = builder.take();
         view.update(cx, |view, cx| {
-            view.receive(HistoryMessage::WritingCommitGraph, cx);
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Started), cx);
             assert!(view.is_writing_commit_graph());
             assert!(view.is_loading());
+            view.receive(HistoryMessage::CommitGraph(CommitGraphWrite::Ended), cx);
+            assert!(!view.is_writing_commit_graph());
+            assert!(view.is_loading());
             view.receive(HistoryMessage::Part(first), cx);
-            assert!(
-                !view.is_writing_commit_graph(),
-                "the file is written once rows come"
-            );
             view.receive(HistoryMessage::Part(second), cx);
             view.receive(HistoryMessage::Finished(Ok(())), cx);
         });

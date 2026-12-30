@@ -97,6 +97,30 @@ fn walks_the_same_order_with_a_commit_graph() {
     );
 }
 
+#[test]
+fn needs_no_commit_graph_without_a_ref_or_with_replaced_objects() {
+    let repo = Fixture::new();
+    let opened = Repository::open(repo.path()).unwrap();
+    assert!(
+        !opened.needs_commit_graph(),
+        "git writes nothing for a repository without commits"
+    );
+
+    repo.commit(100, "a", "root");
+    repo.commit(200, "a", "child");
+    let opened = Repository::open(repo.path()).unwrap();
+    assert!(opened.needs_commit_graph());
+
+    let root = repo.git(&["rev-parse", "HEAD~1"]);
+    let child = repo.git(&["rev-parse", "HEAD"]);
+    repo.git(&["replace", &root, &child]);
+    let opened = Repository::open(repo.path()).unwrap();
+    assert!(
+        !opened.needs_commit_graph(),
+        "the walk would not use a commit-graph file with replaced objects"
+    );
+}
+
 /// Git sets `GIT_DIR` and `GIT_INDEX_FILE` for the hooks it runs,
 /// and `GIT_OBJECT_DIRECTORY` for those that check a push it receives.
 /// The test runs again in a child process with them pointing at another repository,

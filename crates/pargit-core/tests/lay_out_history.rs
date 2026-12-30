@@ -7,7 +7,8 @@ use std::ops::ControlFlow;
 use std::process::Stdio;
 
 use pargit_core::graph::{
-    CommitGraph, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history, load_history,
+    CommitGraph, CommitGraphWrite, FIRST_PART_ROWS, GraphBuilder, HistoryMessage, lay_out_history,
+    load_history,
 };
 use pargit_git::{ReaderLimit, Repository};
 
@@ -105,15 +106,16 @@ fn parts_add_up_to_the_whole_history_and_the_first_is_at_most_a_screen() {
     assert!(!repo.has_commit_graph());
 
     let mut parts = Vec::new();
-    let writing_reported = std::cell::Cell::new(false);
+    let writes = std::cell::RefCell::new(Vec::new());
     lay_out_history(
         &repo,
         &ReaderLimit::lifted(),
-        || writing_reported.set(true),
+        |write| writes.borrow_mut().push(write),
         |part| {
-            assert!(
-                writing_reported.get(),
-                "the write is reported before any part"
+            assert_eq!(
+                *writes.borrow(),
+                [CommitGraphWrite::Started, CommitGraphWrite::Ended],
+                "the write starts and ends before any part"
             );
             parts.push(part);
             ControlFlow::Continue(())
@@ -150,7 +152,7 @@ fn nothing_more_arrives_once_the_receiver_stops() {
     lay_out_history(
         &repo,
         &ReaderLimit::lifted(),
-        || {},
+        |_| {},
         |_| {
             parts += 1;
             ControlFlow::Break(())
@@ -171,8 +173,14 @@ fn a_background_load_sends_the_parts_and_then_the_outcome() {
     };
 
     let messages = load();
-    let (first, rest) = messages.split_first().unwrap();
-    assert!(matches!(first, HistoryMessage::WritingCommitGraph));
+    let [
+        HistoryMessage::CommitGraph(CommitGraphWrite::Started),
+        HistoryMessage::CommitGraph(CommitGraphWrite::Ended),
+        rest @ ..,
+    ] = messages.as_slice()
+    else {
+        panic!("the first load writes a commit-graph file: {messages:?}");
+    };
     let (last, parts) = rest.split_last().unwrap();
     assert!(matches!(last, HistoryMessage::Finished(Ok(()))));
     let rows: usize = parts
