@@ -79,6 +79,8 @@ const PLACEHOLDER_BAR_HEIGHT: Pixels = px(9.);
 const PLACEHOLDER_DOT: Pixels = px(8.);
 const PLACEHOLDER_GAP: Pixels = px(10.);
 const CELL_PADDING: Pixels = px(8.);
+/// How much of a subject too long for its column fades out at the column's edge.
+const SUBJECT_FADE: Pixels = px(36.);
 const LANE_COLORS: [u32; 8] = [
     0x5aa9e6, 0xe6a23c, 0x67c23a, 0xe05d8a, 0xa58bf2, 0x3cc8c0, 0xd9d46a, 0xf07c5a,
 ];
@@ -127,6 +129,8 @@ pub struct GraphView {
     /// Set `PLACEHOLDER_DELAY` after a load starts: from then on, placeholder rows stand in for rows not read yet.
     placeholders_due: bool,
     placeholder_delay: Option<Task<()>>,
+    /// The list's width at its last layout, from which each row tells whether its subject fits; zero before the first.
+    list_width: Pixels,
 }
 
 impl EventEmitter<CommitSelected> for GraphView {}
@@ -147,6 +151,7 @@ impl GraphView {
             loading: None,
             placeholders_due: false,
             placeholder_delay: None,
+            list_width: Pixels::ZERO,
         }
     }
 
@@ -300,7 +305,16 @@ impl GraphView {
         }
     }
 
-    fn render_rows(&self, range: Range<usize>, view: &Entity<Self>) -> Vec<AnyElement> {
+    fn render_rows(
+        &self,
+        range: Range<usize>,
+        view: &Entity<Self>,
+        window: &mut Window,
+    ) -> Vec<AnyElement> {
+        let subject_column =
+            (self.list_width - AUTHOR_WIDTH - COMMIT_WIDTH - DATE_WIDTH).max(Pixels::ZERO);
+        let text_style = window.text_style();
+        let font_size = text_style.font_size.to_pixels(window.rem_size());
         let mut rows = self.graph.rows(range.clone());
         let mut elements = Vec::with_capacity(range.len());
         let mut index = range.start;
@@ -313,6 +327,20 @@ impl GraphView {
                 dot_color: row.color,
                 segments: row.segments().collect(),
             };
+            let subject = SharedString::from(commit.subject.clone());
+            let subject_width = window
+                .text_system()
+                .shape_line(
+                    subject.clone(),
+                    font_size,
+                    &[text_style.to_run(subject.len())],
+                    None,
+                )
+                .width;
+            let lanes = lanes_width(row.lanes_used());
+            let overflows = !self.list_width.is_zero()
+                && lanes + SUBJECT_GAP + subject_width - self.scroll_x > subject_column;
+            let selected = self.selected == Some(commit.id);
             let lanes_and_subject = div()
                 .absolute()
                 .top_0()
@@ -325,16 +353,17 @@ impl GraphView {
                         |_, _, _| {},
                         move |bounds, (), window, _| drawing.paint(bounds, window),
                     )
-                    .w(lanes_width(row.lanes_used()))
+                    .w(lanes)
                     .h_full(),
                 )
                 .child(
                     div()
                         .id(("subject", index))
+                        .when(overflows, |cell| cell.tooltip_text(subject.clone()))
                         .test_support()
                         .pl(SUBJECT_GAP)
                         .whitespace_nowrap()
-                        .child(SharedString::from(commit.subject.clone())),
+                        .child(subject),
                 );
             let view = view.clone();
             elements.push(
@@ -344,7 +373,7 @@ impl GraphView {
                     .h(ROW_HEIGHT)
                     .w_full()
                     .flex()
-                    .when(self.selected == Some(commit.id), |row| {
+                    .when(selected, |row| {
                         row.bg(rgb(SELECTED_BACKGROUND))
                             .text_color(rgb(STRONG_TEXT))
                     })
@@ -356,7 +385,10 @@ impl GraphView {
                             .h_full()
                             .relative()
                             .overflow_hidden()
-                            .child(lanes_and_subject),
+                            .child(lanes_and_subject)
+                            .when(overflows, |column| {
+                                column.child(subject_fade(index, selected))
+                            }),
                     )
                     .child(
                         fixed_cell(AUTHOR_WIDTH, commit.author_name.clone())
@@ -486,6 +518,34 @@ fn centered(id: &'static str, title: &'static str, detail: String) -> Stateful<D
                 .text_center()
                 .child(SharedString::from(detail)),
         )
+}
+
+/// Over the right end of a subject too long for its column, a gradient into the row's background.
+fn subject_fade(index: usize, selected: bool) -> impl IntoElement {
+    let background = rgb(if selected {
+        SELECTED_BACKGROUND
+    } else {
+        BACKGROUND
+    });
+    div()
+        .id(("subject-fade", index))
+        .test_support()
+        .absolute()
+        .top_0()
+        .right_0()
+        .h_full()
+        .w(SUBJECT_FADE)
+        .bg(linear_gradient(
+            90.,
+            linear_color_stop(
+                Rgba {
+                    a: 0.,
+                    ..background
+                },
+                0.,
+            ),
+            linear_color_stop(background, 1.),
+        ))
 }
 
 /// A spinner and `text`, in small muted type.
@@ -665,6 +725,14 @@ impl Render for GraphView {
             // Runs once the frame being rendered now, the first with rows, has been drawn.
             window.on_next_frame(move |_, _| reader_limit.lift());
         }
+        // Rows tell from the list's width whether their subjects fit, and it is known only once the list is laid out.
+        cx.on_next_frame(window, |view, _, cx| {
+            let width = view.list.0.borrow().base_handle.bounds().size.width;
+            if width != view.list_width {
+                view.list_width = width;
+                cx.notify();
+            }
+        });
         let view = cx.entity();
         let header = div()
             .h(ROW_HEIGHT)
@@ -731,11 +799,12 @@ impl Render for GraphView {
                 }
             }
             Status::WritingCommitGraph | Status::Loading | Status::Loaded | Status::Failed(_) => {
-                let mut list = uniform_list("commits", self.graph.len(), move |range, _, cx| {
-                    view.read(cx).render_rows(range, &view)
-                })
-                .track_scroll(&self.list)
-                .flex_1();
+                let mut list =
+                    uniform_list("commits", self.graph.len(), move |range, window, cx| {
+                        view.read(cx).render_rows(range, &view, window)
+                    })
+                    .track_scroll(&self.list)
+                    .flex_1();
                 // Otherwise the list turns a sideways scroll into a vertical one.
                 list.style().restrict_scroll_to_axis = Some(true);
                 list.into_any_element()
@@ -1174,6 +1243,31 @@ mod tests {
             assert!(window.find(("subject", 3usize)).visible());
             assert!(window.try_find("history-failed").is_none());
             assert!(window.find("history-stopped").visible());
+        })
+        .unwrap();
+    }
+
+    #[gpui::test]
+    fn only_a_subject_too_long_for_its_column_fades(cx: &mut TestAppContext) {
+        let mut builder = GraphBuilder::new();
+        let mut long = commit(2, &[1]);
+        long.subject = "a subject much too long for any window ".repeat(40);
+        builder.push(long);
+        builder.push(commit(1, &[]));
+        let (window, _) = open(cx, GraphView::new(builder.take()));
+        // The first frame lays the list out, and the rows learn its width at the next.
+        cx.run_until_parked_with_frame();
+        cx.run_until_parked_with_frame();
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let fade = window.find(("subject-fade", 0usize)).bounds();
+            let author = window.find(("author", 0usize)).bounds();
+            assert_eq!(
+                fade.right(),
+                author.left(),
+                "the fade ends at the column's edge"
+            );
+            assert!(window.try_find(("subject-fade", 1usize)).is_none());
         })
         .unwrap();
     }
