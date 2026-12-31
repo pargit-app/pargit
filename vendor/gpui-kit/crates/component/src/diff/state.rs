@@ -220,7 +220,7 @@ impl SelectedLines {
 /// owns the patch and chooses when to install new files.
 /// Syntax and inline emphasis are prepared on a background thread,
 /// one hunk at a time from the top of the viewport,
-/// and each hunk's appears once it is ready.
+/// and each hunk's emphasis appears once it is ready.
 pub struct DiffState {
     files: Vec<DiffFile>,
     /// Each path's index in `files`; the first file wins a duplicated path.
@@ -1747,24 +1747,27 @@ impl DiffState {
         });
     }
 
-    /// The hunks still to prepare, as file and hunk indices:
-    /// from the hunk at the top of the viewport to the end of its file,
-    /// then the rest of that file,
-    /// then the files after it and those before it.
+    /// The next hunks to prepare, at most [`PREPARATION_ORDER_LIMIT`], as file and hunk indices:
+    /// from the hunk at the top of the viewport to the end of the patch,
+    /// then from the start of the patch.
     fn presentation_order(&self) -> Vec<(usize, usize)> {
         let (top_file, top_hunk) = self.top_hunk().unwrap_or((0, 0));
         let files = self.presentations.len();
-        let mut order = Vec::new();
-        for file in (top_file..files).chain(0..top_file) {
-            let pending = self.presentations[file].pending_hunks();
-            if file == top_file {
-                let (before, after): (Vec<_>, Vec<_>) = pending.partition(|hunk| *hunk < top_hunk);
-                order.extend(after.into_iter().chain(before).map(|hunk| (file, hunk)));
-            } else {
-                order.extend(pending.map(|hunk| (file, hunk)));
-            }
-        }
-        order
+        let pending = |files: Range<usize>| {
+            files.flat_map(move |file| {
+                self.presentations[file]
+                    .pending_hunks()
+                    .map(move |hunk| (file, hunk))
+            })
+        };
+        let from_top = pending(top_file.min(files)..files)
+            .filter(|&(file, hunk)| file > top_file || hunk >= top_hunk);
+        let before_top = pending(0..(top_file + 1).min(files))
+            .filter(|&(file, hunk)| file < top_file || hunk < top_hunk);
+        from_top
+            .chain(before_top)
+            .take(PREPARATION_ORDER_LIMIT)
+            .collect()
     }
 
     /// The file and hunk of the first row of a hunk at or below the top of the viewport.
@@ -1797,6 +1800,10 @@ impl DiffState {
 /// How long one pass of [`DiffState::ensure_presentation`] prepares hunks before it installs them.
 /// A pass prepares at least one hunk.
 const PREPARATION_PASS: Duration = Duration::from_millis(8);
+
+/// How many hunks one pass is offered, so that ordering them stays cheap in a patch of many hunks.
+/// A pass that prepares them all before [`PREPARATION_PASS`] ends just starts the next one sooner.
+const PREPARATION_ORDER_LIMIT: usize = 256;
 
 /// A presentation with no hunk prepared for each file.
 fn empty_presentations(files: &[DiffFile]) -> Vec<Arc<FilePresentation>> {
