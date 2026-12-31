@@ -123,8 +123,11 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     - [x] `--diff <revision>`: time to the first screen of the diff and to its syntax colors (#46; ADR 0001, Results So Far)
     - [ ] Memory with the diff open and the scroll through it, from a run at the desk (Pending User Actions)
     - [ ] Fork's side, timed with the commit opened by hand, since Fork's command line cannot open a commit
-  - [ ] GPUI Kit's diff: show each hunk's syntax colors as soon as they are ready;
-    on `3b93df83b2b` the colors come 1.3 s after the text, since the Kit highlights every hunk of the file first
+  - [x] GPUI Kit's diff: show each hunk's syntax colors as soon as they are ready, starting from the top of the viewport.
+    On `3b93df83b2b` the colors come 25 to 36 ms after the text in each launch, instead of 1.3 s (ADR 0001, Results So Far)
+  - [ ] GPUI Kit's diff: a hunk of `3b93df83b2b` holds 1.6 MB of source and takes 720 ms to highlight when scrolled to.
+    The Kit reads the text for tree-sitter from a rope, which takes 520 ms to parse it,
+    while tree-sitter parses a 2.1 MB file of the same commit from a string in 320 ms
   - [x] `pargit-ui`: the diff pane's empty and error states; designs chosen in `docs/proposals/diff-pane-states.md`
 - [ ] Measure against Fork on the same repository (ADR 0001, decision 6), with `crates/pargit-bench`:
   warm startup, time to the first screen of graph rows and to the whole history, idle memory,

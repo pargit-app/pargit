@@ -1030,7 +1030,7 @@ fn body_focused(state: &DiffState, window: &Window, cx: &mut Context<DiffState>)
 
 struct CodePresentation {
     files: Vec<DiffFile>,
-    presentations: Vec<Option<Arc<FilePresentation>>>,
+    presentations: Vec<Arc<FilePresentation>>,
     mode: DiffMode,
     content_width: Pixels,
     /// The original column in split mode; the whole width in unified mode.
@@ -1962,7 +1962,7 @@ fn line_highlights(
     cx: &App,
 ) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
     let line = &code.files[file].lines(side)[ix];
-    let presentation = code.presentations.get(file).and_then(Option::as_ref);
+    let presentation = code.presentations.get(file);
     let mut highlights = match presentation {
         Some(presentation) if code.syntax_highlight => {
             presentation.syntax_highlights(line, side, ix, cx.theme().highlight_theme.as_ref())

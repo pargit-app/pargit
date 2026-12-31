@@ -613,9 +613,7 @@ fn setting_or_clearing_a_syntax_highlighter_prepares_the_files_again(cx: &mut Te
         });
         cx.run_until_parked();
         state.read_with(cx, |state, _| {
-            let presentation = state.presentations()[0]
-                .as_ref()
-                .expect("the file is prepared");
+            let presentation = &state.presentations()[0];
             let line = &file.lines(DiffSide::Modified)[0];
             presentation
                 .syntax_highlights(line, DiffSide::Modified, 0, &KeywordTheme)
