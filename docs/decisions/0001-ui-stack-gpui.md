@@ -242,6 +242,16 @@ Three launches each with the new palette gave first screens at 280-331 ms and 42
 On `f53c07b3ffd` that is 30 to 40 ms earlier than the table, which these runs cannot tell apart from run-to-run variation;
 the gap between the text and its colors stayed under 50 ms on one commit and about 1.3 s on the other.
 
+Since 2026-12-31 the Kit prepares a diff's colors one hunk at a time, starting from the hunk at the top of the viewport,
+and paints the hunks it has prepared every 8 ms.
+The stress case's file has 24 hunks: those on its first screen take under 1 ms each, and the largest takes 720 ms.
+Three launches each, alternated with `main` in one session, gave these colors:
+
+| Commit | First screen of diff | Colors before | Colors after |
+|---|---|---|---|
+| `f53c07b3ffd` | 314-323 ms | 315-347 ms | 314-323 ms |
+| `3b93df83b2b` (stress case) | 416-486 ms | 1,670-1,689 ms | 441-522 ms |
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.

@@ -348,8 +348,6 @@ fn builders_after_new_shape_the_prepared_emphasis(cx: &mut TestAppContext) {
             let file = &state.files()[0];
             let line = &file.lines(DiffSide::Modified)[0];
             state.presentations()[0]
-                .as_ref()
-                .expect("prepared in the background")
                 .inline_changes(line, DiffSide::Modified, 0)
                 .count()
         })

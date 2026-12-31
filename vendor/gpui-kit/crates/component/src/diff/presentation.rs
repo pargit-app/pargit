@@ -7,7 +7,10 @@ use gpui::{HighlightStyle, SharedString};
 use gpui_base::input::HighlightStyleResolver;
 use similar::{ChangeTag, TextDiff};
 
-use super::{DiffFile, DiffSide, document::SourceLine};
+use super::{
+    DiffFile, DiffSide,
+    document::{LinePair, SourceLine},
+};
 use crate::{Rope, highlighter::SyntaxHighlighter};
 
 /// The unit inline changes are compared and emphasized in.
@@ -52,9 +55,19 @@ enum SyntaxPaint {
     Style(HighlightStyle),
 }
 
-/// Prepared presentation for one file.
-#[derive(Default)]
+/// Prepared presentation for one file, filled in one hunk at a time,
+/// so that the hunks on screen are painted before the rest of a large file is parsed.
+#[derive(Clone)]
 pub(crate) struct FilePresentation {
+    /// The lines of each side that each hunk holds, by hunk.
+    lines: Arc<[[Range<usize>; 2]]>,
+    hunks: Vec<Option<Arc<HunkPresentation>>>,
+}
+
+/// Prepared presentation for one hunk, or for a whole file without hunks.
+/// Its spans are indexed by line from the hunk's first line on each side.
+#[derive(Default)]
+pub(crate) struct HunkPresentation {
     names: Vec<SharedString>,
     syntax: [LineSpans<SyntaxPaint>; 2],
     inline: [LineSpans<()>; 2],
@@ -96,21 +109,137 @@ impl<T> LineSpans<T> {
     }
 }
 
+/// The lines of each side that hunk `ix` holds.
+/// A file without hunks is one hunk of all its lines.
+pub(crate) fn hunk_lines(file: &DiffFile, ix: usize) -> [Range<usize>; 2] {
+    match file.hunks().get(ix) {
+        Some(hunk) => [
+            hunk.lines(DiffSide::Original),
+            hunk.lines(DiffSide::Modified),
+        ],
+        None => [
+            0..file.lines_count(DiffSide::Original),
+            0..file.lines_count(DiffSide::Modified),
+        ],
+    }
+}
+
 impl FilePresentation {
-    /// Blocking; run it on a background thread. `custom` replaces the
-    /// built-in highlighters when the application set one.
+    /// A presentation with no hunk prepared yet.
+    pub(crate) fn new(file: &DiffFile) -> Self {
+        let lines: Arc<[_]> = (0..file.hunks().len().max(1))
+            .map(|ix| hunk_lines(file, ix))
+            .collect();
+        Self {
+            hunks: vec![None; lines.len()],
+            lines,
+        }
+    }
+
+    /// Prepares every hunk at once. Blocking; run it on a background thread.
+    #[cfg(test)]
     pub(crate) fn prepare(
         file: &DiffFile,
         options: PresentationOptions,
         highlighters: &mut SyntaxHighlighters,
         custom: Option<&DiffSyntaxHighlighter>,
     ) -> Self {
+        let mut presentation = Self::new(file);
+        for ix in 0..presentation.hunks.len() {
+            let hunk = HunkPresentation::prepare(file, ix, options, highlighters, custom);
+            presentation.set_hunk(ix, Arc::new(hunk));
+        }
+        presentation
+    }
+
+    /// The hunks not prepared yet, in order.
+    pub(crate) fn pending_hunks(&self) -> impl Iterator<Item = usize> + '_ {
+        self.hunks
+            .iter()
+            .enumerate()
+            .filter(|(_, hunk)| hunk.is_none())
+            .map(|(ix, _)| ix)
+    }
+
+    pub(crate) fn set_hunk(&mut self, ix: usize, hunk: Arc<HunkPresentation>) {
+        if let Some(slot) = self.hunks.get_mut(ix) {
+            *slot = Some(hunk);
+        }
+    }
+
+    /// The prepared hunk that holds line `ix` of `side`, and the line's index within it.
+    fn hunk_line(&self, side: DiffSide, ix: usize) -> Option<(&HunkPresentation, usize)> {
+        let side_lines = |lines: &[Range<usize>; 2]| lines[side as usize].clone();
+        let hunk = self
+            .lines
+            .partition_point(|lines| side_lines(lines).end <= ix);
+        let lines = side_lines(self.lines.get(hunk)?);
+        if !lines.contains(&ix) {
+            return None;
+        }
+        Some((self.hunks[hunk].as_deref()?, ix - lines.start))
+    }
+
+    /// Theme styles for one line's syntax, as display ranges.
+    pub(crate) fn syntax_highlights(
+        &self,
+        line: &SourceLine,
+        side: DiffSide,
+        ix: usize,
+        theme: &dyn HighlightStyleResolver,
+    ) -> Vec<(Range<usize>, HighlightStyle)> {
+        let Some((hunk, ix)) = self.hunk_line(side, ix) else {
+            return Vec::new();
+        };
+        hunk.syntax[side as usize]
+            .line(ix)
+            .iter()
+            .filter_map(|(range, paint)| {
+                let style = match paint {
+                    SyntaxPaint::Name(name) => theme.style(&hunk.names[*name as usize])?,
+                    SyntaxPaint::Style(style) => *style,
+                };
+                Some((
+                    line.display_range(range.start as usize..range.end as usize),
+                    style,
+                ))
+            })
+            .collect()
+    }
+
+    /// Changed runs within one line, as display ranges.
+    pub(crate) fn inline_changes<'a>(
+        &'a self,
+        line: &'a SourceLine,
+        side: DiffSide,
+        ix: usize,
+    ) -> impl Iterator<Item = Range<usize>> + 'a {
+        self.hunk_line(side, ix)
+            .into_iter()
+            .flat_map(move |(hunk, ix)| hunk.inline[side as usize].line(ix))
+            .map(|(range, _)| line.display_range(range.start as usize..range.end as usize))
+    }
+}
+
+impl HunkPresentation {
+    /// Prepares hunk `ix` of `file`.
+    /// Blocking; run it on a background thread.
+    /// `custom` replaces the built-in highlighters when the application set one.
+    pub(crate) fn prepare(
+        file: &DiffFile,
+        ix: usize,
+        options: PresentationOptions,
+        highlighters: &mut SyntaxHighlighters,
+        custom: Option<&DiffSyntaxHighlighter>,
+    ) -> Self {
         let mut presentation = Self::default();
         let mut name_ixs = HashMap::<SharedString, u16>::new();
+        let lines = hunk_lines(file, ix);
         for side in [DiffSide::Original, DiffSide::Modified] {
             let per_line = syntax_spans(
                 file,
                 side,
+                lines[side as usize].clone(),
                 options.syntax_max_line_length,
                 &mut |language, text| match custom {
                     // A range that splits a character, such as one counted in
@@ -141,118 +270,79 @@ impl FilePresentation {
             presentation.syntax[side as usize] = LineSpans::from_lines(per_line);
         }
         if let Some(unit) = options.inline_unit {
-            presentation.inline = inline_changes(file, unit, options.inline_max_line_length);
+            let pairs = match file.hunks().get(ix) {
+                Some(hunk) => &file.pairs()[hunk.pairs()],
+                None => file.pairs(),
+            };
+            presentation.inline =
+                inline_changes(file, pairs, &lines, unit, options.inline_max_line_length);
         }
         presentation
     }
-
-    /// Theme styles for one line's syntax, as display ranges.
-    pub(crate) fn syntax_highlights(
-        &self,
-        line: &SourceLine,
-        side: DiffSide,
-        ix: usize,
-        theme: &dyn HighlightStyleResolver,
-    ) -> Vec<(Range<usize>, HighlightStyle)> {
-        self.syntax[side as usize]
-            .line(ix)
-            .iter()
-            .filter_map(|(range, paint)| {
-                let style = match paint {
-                    SyntaxPaint::Name(name) => theme.style(&self.names[*name as usize])?,
-                    SyntaxPaint::Style(style) => *style,
-                };
-                Some((
-                    line.display_range(range.start as usize..range.end as usize),
-                    style,
-                ))
-            })
-            .collect()
-    }
-
-    /// Changed runs within one line, as display ranges.
-    pub(crate) fn inline_changes<'a>(
-        &'a self,
-        line: &'a SourceLine,
-        side: DiffSide,
-        ix: usize,
-    ) -> impl Iterator<Item = Range<usize>> + 'a {
-        self.inline[side as usize]
-            .line(ix)
-            .iter()
-            .map(|(range, _)| line.display_range(range.start as usize..range.end as usize))
-    }
 }
 
-/// Parses each hunk of one side independently, so an unterminated comment or
-/// string in one hunk cannot affect the next.
+/// Parses one side of one hunk on its own,
+/// so that an unterminated comment or string in one hunk cannot affect the next.
+/// Spans are indexed by line from the start of `range`.
 fn syntax_spans(
     file: &DiffFile,
     side: DiffSide,
+    range: Range<usize>,
     max_line_length: usize,
     highlight: &mut dyn FnMut(&SharedString, &str) -> Vec<(Range<usize>, SyntaxPaint)>,
 ) -> Vec<Vec<(Range<u32>, SyntaxPaint)>> {
-    let lines = file.lines(side);
     let mut per_line: Vec<Vec<(Range<u32>, SyntaxPaint)>> =
-        (0..lines.len()).map(|_| Vec::new()).collect();
+        (0..range.len()).map(|_| Vec::new()).collect();
     let language = match (file.language_override(), file.side_path(side)) {
         (Some(language), _) => language.clone(),
         (None, Some(path)) => detected_language(path),
         (None, None) => return per_line,
     };
-    if language.as_str() == "text" || lines.is_empty() {
+    if language.as_str() == "text" || range.is_empty() {
         return per_line;
     }
-    let ranges = if file.hunks().is_empty() {
-        vec![0..lines.len()]
-    } else {
-        file.hunks().iter().map(|hunk| hunk.lines(side)).collect()
-    };
-    let source = file.source(side);
-    for range in ranges.into_iter().filter(|range| !range.is_empty()) {
-        let base = lines[range.start].source().start;
-        let text = &source[base..lines[range.end - 1].source().end];
-        let hunk_lines = &lines[range.clone()];
-        for (capture, paint) in highlight(&language, text) {
-            let capture = capture.start + base..capture.end + base;
-            let first = hunk_lines.partition_point(|line| line.source().end <= capture.start);
-            for (offset, line) in hunk_lines[first..].iter().enumerate() {
-                let line_start = line.source().start;
-                if line_start >= capture.end {
-                    break;
-                }
-                if line.content_end() - line_start > max_line_length {
-                    continue;
-                }
-                let start = capture.start.max(line_start);
-                let end = capture.end.min(line.content_end());
-                if start < end {
-                    per_line[range.start + first + offset].push((
-                        (start - line_start) as u32..(end - line_start) as u32,
-                        paint,
-                    ));
-                }
+    let hunk_lines = &file.lines(side)[range];
+    let base = hunk_lines[0].source().start;
+    let text = &file.source(side)[base..hunk_lines[hunk_lines.len() - 1].source().end];
+    for (capture, paint) in highlight(&language, text) {
+        let capture = capture.start + base..capture.end + base;
+        let first = hunk_lines.partition_point(|line| line.source().end <= capture.start);
+        for (offset, line) in hunk_lines[first..].iter().enumerate() {
+            let line_start = line.source().start;
+            if line_start >= capture.end {
+                break;
+            }
+            if line.content_end() - line_start > max_line_length {
+                continue;
+            }
+            let start = capture.start.max(line_start);
+            let end = capture.end.min(line.content_end());
+            if start < end {
+                per_line[first + offset].push((
+                    (start - line_start) as u32..(end - line_start) as u32,
+                    paint,
+                ));
             }
         }
     }
     per_line
 }
 
-/// Compares each deleted line with the added line paired with it.
+/// Compares each deleted line of `pairs` with the added line paired with it.
+/// Spans are indexed by line from the start of `lines` on each side.
 fn inline_changes(
     file: &DiffFile,
+    pairs: &[LinePair],
+    lines: &[Range<usize>; 2],
     unit: DiffInlineUnit,
     max_line_length: usize,
 ) -> [LineSpans<()>; 2] {
+    let [original_lines, modified_lines] = lines;
     let mut sides: [Vec<Vec<(Range<u32>, ())>>; 2] = [
-        (0..file.lines_count(DiffSide::Original))
-            .map(|_| Vec::new())
-            .collect(),
-        (0..file.lines_count(DiffSide::Modified))
-            .map(|_| Vec::new())
-            .collect(),
+        (0..original_lines.len()).map(|_| Vec::new()).collect(),
+        (0..modified_lines.len()).map(|_| Vec::new()).collect(),
     ];
-    for pair in file.pairs() {
+    for pair in pairs {
         let (true, Some(old_ix), Some(new_ix)) =
             (pair.is_changed(), pair.original(), pair.modified())
         else {
@@ -264,8 +354,10 @@ fn inline_changes(
             continue;
         }
         let (old_runs, new_runs) = changed_runs(old, new, unit);
-        sides[0][old_ix] = old_runs.into_iter().map(|range| (range, ())).collect();
-        sides[1][new_ix] = new_runs.into_iter().map(|range| (range, ())).collect();
+        sides[0][old_ix - original_lines.start] =
+            old_runs.into_iter().map(|range| (range, ())).collect();
+        sides[1][new_ix - modified_lines.start] =
+            new_runs.into_iter().map(|range| (range, ())).collect();
     }
     let [original, modified] = sides;
     [
@@ -554,11 +646,14 @@ mod tests {
         let presentation =
             FilePresentation::prepare(&file, OPTIONS, &mut SyntaxHighlighters::default(), None);
         let names = |presentation: &FilePresentation, ix: usize| {
-            presentation.syntax[DiffSide::Modified as usize]
+            let Some((hunk, ix)) = presentation.hunk_line(DiffSide::Modified, ix) else {
+                return Vec::new();
+            };
+            hunk.syntax[DiffSide::Modified as usize]
                 .line(ix)
                 .iter()
                 .filter_map(|(_, paint)| match paint {
-                    SyntaxPaint::Name(name) => Some(presentation.names[*name as usize].to_string()),
+                    SyntaxPaint::Name(name) => Some(hunk.names[*name as usize].to_string()),
                     SyntaxPaint::Style(_) => None,
                 })
                 .collect::<Vec<_>>()
