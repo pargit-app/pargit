@@ -55,26 +55,81 @@ enum SyntaxPaint {
     Style(HighlightStyle),
 }
 
-/// Prepared presentation for one file, filled in one hunk at a time,
-/// so that the hunks on screen are painted before the rest of a large file is parsed.
+/// Prepared presentation for one file, filled in one syntax part or hunk's inline changes at a time,
+/// so that what is on screen is painted before the rest of a large file is parsed.
 #[derive(Clone)]
 pub(crate) struct FilePresentation {
-    /// The lines of each side that each hunk holds, by hunk.
-    lines: Arc<[[Range<usize>; 2]]>,
-    hunks: Vec<Option<Arc<HunkPresentation>>>,
+    hunks: Arc<[HunkLayout]>,
+    /// Per side, the lines of each syntax part, in order across the file's hunks.
+    part_lines: [Arc<[Range<usize>]>; 2],
+    syntax: [Vec<Option<Arc<SyntaxPart>>>; 2],
+    /// By hunk.
+    inline: Vec<Option<Arc<[LineSpans<()>; 2]>>>,
 }
 
-/// Prepared presentation for one hunk, or for a whole file without hunks.
-/// Its spans are indexed by line from the hunk's first line on each side.
+/// One hunk's lines and pairs, and its syntax parts on each side.
+/// A file without hunks is one hunk of all its lines.
+struct HunkLayout {
+    lines: [Range<usize>; 2],
+    /// Indices into [`DiffFile::pairs`].
+    pairs: Range<usize>,
+    /// Per side, indices into [`FilePresentation::part_lines`].
+    parts: [Range<usize>; 2],
+}
+
+/// The size at which one side of a hunk is split into syntax parts that are parsed on their own,
+/// in source bytes.
+/// On a hunk of rust-lang/rust's commit `3b93df83b2b` that holds 1.6 MB of source,
+/// parts of 64 KB took at most 20 ms each to parse and query, against 559 ms for the whole hunk,
+/// and gave 274,000 captures against 222,000:
+/// the hunk starts inside an expression, and the error recovery that follows dropped captures until the hunk's end.
+const MAX_PART_BYTES: usize = 64 * 1024;
+
+/// Names a syntax part or a hunk's inline changes: the emphasis that is prepared and installed at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EmphasisId {
+    /// The syntax part at this index on a side.
+    Syntax(DiffSide, usize),
+    /// The inline changes of the hunk at this index.
+    Inline(usize),
+}
+
+/// The lines, and pairs for inline changes, that preparing one [`EmphasisId`] reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum EmphasisLines {
+    Syntax {
+        side: DiffSide,
+        lines: Range<usize>,
+    },
+    Inline {
+        lines: [Range<usize>; 2],
+        pairs: Range<usize>,
+    },
+}
+
+/// The prepared emphasis of one [`EmphasisId`].
+pub(crate) enum PreparedEmphasis {
+    Syntax(SyntaxPart),
+    Inline([LineSpans<()>; 2]),
+}
+
+/// The syntax of one part of one side of a hunk.
+/// Its spans are indexed by line from the part's first line.
 #[derive(Default)]
-pub(crate) struct HunkPresentation {
+pub(crate) struct SyntaxPart {
     names: Vec<SharedString>,
-    syntax: [LineSpans<SyntaxPaint>; 2],
-    inline: [LineSpans<()>; 2],
+    spans: LineSpans<SyntaxPaint>,
+}
+
+/// Where preparation starts in a file: a hunk, and the line at the top of the viewport on each side it shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PresentationStart {
+    pub hunk: usize,
+    pub lines: [Option<usize>; 2],
 }
 
 /// Byte ranges relative to each line's source start, with a payload.
-struct LineSpans<T> {
+pub(crate) struct LineSpans<T> {
     /// `starts[ix]..starts[ix + 1]` index the spans of line `ix`.
     starts: Vec<u32>,
     spans: Vec<(Range<u32>, T)>,
@@ -109,34 +164,88 @@ impl<T> LineSpans<T> {
     }
 }
 
-/// The lines of each side that hunk `ix` holds.
-/// A file without hunks is one hunk of all its lines.
-pub(crate) fn hunk_lines(file: &DiffFile, ix: usize) -> [Range<usize>; 2] {
-    match file.hunks().get(ix) {
-        Some(hunk) => [
-            hunk.lines(DiffSide::Original),
-            hunk.lines(DiffSide::Modified),
-        ],
-        None => [
-            0..file.lines_count(DiffSide::Original),
-            0..file.lines_count(DiffSide::Modified),
-        ],
+/// Splits `lines` of `side` into parts of about [`MAX_PART_BYTES`], each starting at a line that [`starts_part`].
+fn split_lines(
+    file: &DiffFile,
+    side: DiffSide,
+    lines: Range<usize>,
+    parts: &mut Vec<Range<usize>>,
+) {
+    if lines.is_empty() {
+        return;
     }
+    let source = file.lines(side);
+    let mut start = lines.start;
+    let mut bytes = 0;
+    for ix in lines.clone() {
+        if bytes >= MAX_PART_BYTES && starts_part(source[ix - 1].text(), source[ix].text()) {
+            parts.push(start..ix);
+            start = ix;
+            bytes = 0;
+        }
+        bytes += source[ix].source().len();
+    }
+    parts.push(start..lines.end);
+}
+
+/// Whether a part may start at `line`, which follows `previous`:
+/// `line` is unindented text after a blank line or after an unindented closing bracket.
+/// That is usually a top-level item, outside any comment or string the part before it opened.
+/// When it is not, as in a block comment or a multi-line string that holds such a line,
+/// the colors are wrong from that line to the end of the part (the user accepted this, 2026-12-31).
+/// The closing bracket covers files without blank lines between items,
+/// such as rust-lang/rust's generated `neon/generated.rs` before commit `3b93df83b2b`.
+fn starts_part(previous: &str, line: &str) -> bool {
+    let closes = |text: &str| text.starts_with(['}', ')', ']']);
+    line.starts_with(|first: char| !first.is_whitespace())
+        && !closes(line)
+        && (previous.trim().is_empty() || closes(previous))
 }
 
 impl FilePresentation {
-    /// A presentation with no hunk prepared yet.
+    /// A presentation with nothing prepared yet.
     pub(crate) fn new(file: &DiffFile) -> Self {
-        let lines: Arc<[_]> = (0..file.hunks().len().max(1))
-            .map(|ix| hunk_lines(file, ix))
+        let sides = [DiffSide::Original, DiffSide::Modified];
+        let hunk_lines: Vec<([Range<usize>; 2], Range<usize>)> = if file.hunks().is_empty() {
+            vec![(
+                sides.map(|side| 0..file.lines_count(side)),
+                0..file.pairs().len(),
+            )]
+        } else {
+            file.hunks()
+                .iter()
+                .map(|hunk| (sides.map(|side| hunk.lines(side)), hunk.pairs()))
+                .collect()
+        };
+        let mut part_lines = [Vec::new(), Vec::new()];
+        let hunks: Arc<[HunkLayout]> = hunk_lines
+            .into_iter()
+            .map(|(lines, pairs)| {
+                let parts = sides.map(|side| {
+                    let side_parts = &mut part_lines[side as usize];
+                    let start = side_parts.len();
+                    split_lines(file, side, lines[side as usize].clone(), side_parts);
+                    start..side_parts.len()
+                });
+                HunkLayout {
+                    lines,
+                    pairs,
+                    parts,
+                }
+            })
             .collect();
         Self {
-            hunks: vec![None; lines.len()],
-            lines,
+            syntax: [
+                vec![None; part_lines[0].len()],
+                vec![None; part_lines[1].len()],
+            ],
+            inline: vec![None; hunks.len()],
+            part_lines: part_lines.map(Arc::from),
+            hunks,
         }
     }
 
-    /// Prepares every hunk at once. Blocking; run it on a background thread.
+    /// Prepares all emphasis at once. Blocking; run it on a background thread.
     #[cfg(test)]
     pub(crate) fn prepare(
         file: &DiffFile,
@@ -145,39 +254,127 @@ impl FilePresentation {
         custom: Option<&DiffSyntaxHighlighter>,
     ) -> Self {
         let mut presentation = Self::new(file);
-        for ix in 0..presentation.hunks.len() {
-            let hunk = HunkPresentation::prepare(file, ix, options, highlighters, custom);
-            presentation.set_hunk(ix, Arc::new(hunk));
+        let ids = presentation
+            .pending_emphasis(PresentationStart::default())
+            .collect::<Vec<_>>();
+        for id in ids {
+            let lines = presentation.emphasis_lines(id);
+            let prepared = PreparedEmphasis::prepare(file, &lines, options, highlighters, custom);
+            presentation.set_emphasis(id, prepared);
         }
         presentation
     }
 
-    /// The hunks not prepared yet, in order.
-    pub(crate) fn pending_hunks(&self) -> impl Iterator<Item = usize> + '_ {
+    /// The emphasis not prepared yet, from `start`:
+    /// the syntax parts that hold its lines and those after them, interleaving the two sides,
+    /// then the hunks after it, then the hunk's earlier parts, closest first, and the hunks before it.
+    /// A hunk's inline changes come after its first two parts.
+    pub(crate) fn pending_emphasis(
+        &self,
+        start: PresentationStart,
+    ) -> impl Iterator<Item = EmphasisId> + '_ {
+        let hunk = start.hunk.min(self.hunks.len().saturating_sub(1));
+        let first_parts = [DiffSide::Original, DiffSide::Modified].map(|side| {
+            let parts = self
+                .hunks
+                .get(hunk)
+                .map_or(0..0, |layout| layout.parts[side as usize].clone());
+            start.lines[side as usize]
+                .map_or(parts.start, |line| self.part_at_line(side, line))
+                .clamp(parts.start, parts.end)
+        });
+        let from_start = self
+            .hunk_emphasis(hunk, first_parts)
+            .chain((hunk + 1..self.hunks.len()).flat_map(|hunk| self.hunk_emphasis(hunk, [0; 2])));
+        let earlier_parts = self.hunks.get(hunk).into_iter().flat_map(move |layout| {
+            let parts = layout.parts.clone();
+            let earlier = interleave(
+                parts[0].start..first_parts[0],
+                parts[1].start..first_parts[1],
+            );
+            earlier.collect::<Vec<_>>().into_iter().rev()
+        });
+        let before_start =
+            earlier_parts.chain((0..hunk).flat_map(|hunk| self.hunk_emphasis(hunk, [0; 2])));
+        from_start
+            .chain(before_start)
+            .filter(|id| self.is_pending(*id))
+    }
+
+    /// The emphasis of the hunk at `hunk`: its parts on each side from `first_parts` on, interleaved,
+    /// with its inline changes after the first two.
+    fn hunk_emphasis(
+        &self,
+        hunk: usize,
+        first_parts: [usize; 2],
+    ) -> impl Iterator<Item = EmphasisId> {
+        let [original, modified] = [0, 1].map(|side| {
+            let parts = self.hunks[hunk].parts[side].clone();
+            first_parts[side].clamp(parts.start, parts.end)..parts.end
+        });
+        let count = original.len() + modified.len();
+        let syntax = interleave(original, modified);
+        let inline_after = count.min(2);
+        (count == 0)
+            .then_some(EmphasisId::Inline(hunk))
+            .into_iter()
+            .chain(syntax.enumerate().flat_map(move |(ix, id)| {
+                [
+                    Some(id),
+                    (ix + 1 == inline_after).then_some(EmphasisId::Inline(hunk)),
+                ]
+                .into_iter()
+                .flatten()
+            }))
+    }
+
+    fn is_pending(&self, id: EmphasisId) -> bool {
+        match id {
+            EmphasisId::Syntax(side, part) => self.syntax[side as usize][part].is_none(),
+            EmphasisId::Inline(hunk) => self.inline[hunk].is_none(),
+        }
+    }
+
+    /// The lines that preparing `id` reads.
+    pub(crate) fn emphasis_lines(&self, id: EmphasisId) -> EmphasisLines {
+        match id {
+            EmphasisId::Syntax(side, part) => EmphasisLines::Syntax {
+                side,
+                lines: self.part_lines[side as usize][part].clone(),
+            },
+            EmphasisId::Inline(hunk) => EmphasisLines::Inline {
+                lines: self.hunks[hunk].lines.clone(),
+                pairs: self.hunks[hunk].pairs.clone(),
+            },
+        }
+    }
+
+    /// Installs prepared emphasis, ignoring an id this presentation does not have.
+    pub(crate) fn set_emphasis(&mut self, id: EmphasisId, prepared: PreparedEmphasis) {
+        match (id, prepared) {
+            (EmphasisId::Syntax(side, part), PreparedEmphasis::Syntax(syntax)) => {
+                if let Some(slot) = self.syntax[side as usize].get_mut(part) {
+                    *slot = Some(Arc::new(syntax));
+                }
+            }
+            (EmphasisId::Inline(hunk), PreparedEmphasis::Inline(inline)) => {
+                if let Some(slot) = self.inline.get_mut(hunk) {
+                    *slot = Some(Arc::new(inline));
+                }
+            }
+            _ => debug_assert!(false, "emphasis prepared as another kind"),
+        }
+    }
+
+    /// The index of the hunk that holds line `ix` of `side`, or of the first hunk after it.
+    pub(crate) fn hunk_at_line(&self, side: DiffSide, ix: usize) -> usize {
         self.hunks
-            .iter()
-            .enumerate()
-            .filter(|(_, hunk)| hunk.is_none())
-            .map(|(ix, _)| ix)
+            .partition_point(|hunk| hunk.lines[side as usize].end <= ix)
     }
 
-    pub(crate) fn set_hunk(&mut self, ix: usize, hunk: Arc<HunkPresentation>) {
-        if let Some(slot) = self.hunks.get_mut(ix) {
-            *slot = Some(hunk);
-        }
-    }
-
-    /// The prepared hunk that holds line `ix` of `side`, and the line's index within it.
-    fn hunk_line(&self, side: DiffSide, ix: usize) -> Option<(&HunkPresentation, usize)> {
-        let side_lines = |lines: &[Range<usize>; 2]| lines[side as usize].clone();
-        let hunk = self
-            .lines
-            .partition_point(|lines| side_lines(lines).end <= ix);
-        let lines = side_lines(self.lines.get(hunk)?);
-        if !lines.contains(&ix) {
-            return None;
-        }
-        Some((self.hunks[hunk].as_deref()?, ix - lines.start))
+    /// The index of the syntax part that holds line `ix` of `side`, or of the first part after it.
+    fn part_at_line(&self, side: DiffSide, ix: usize) -> usize {
+        self.part_lines[side as usize].partition_point(|lines| lines.end <= ix)
     }
 
     /// Theme styles for one line's syntax, as display ranges.
@@ -188,15 +385,22 @@ impl FilePresentation {
         ix: usize,
         theme: &dyn HighlightStyleResolver,
     ) -> Vec<(Range<usize>, HighlightStyle)> {
-        let Some((hunk, ix)) = self.hunk_line(side, ix) else {
+        let part_ix = self.part_at_line(side, ix);
+        let (Some(lines), Some(Some(part))) = (
+            self.part_lines[side as usize].get(part_ix),
+            self.syntax[side as usize].get(part_ix),
+        ) else {
             return Vec::new();
         };
-        hunk.syntax[side as usize]
-            .line(ix)
+        if !lines.contains(&ix) {
+            return Vec::new();
+        }
+        part.spans
+            .line(ix - lines.start)
             .iter()
             .filter_map(|(range, paint)| {
                 let style = match paint {
-                    SyntaxPaint::Name(name) => theme.style(&hunk.names[*name as usize])?,
+                    SyntaxPaint::Name(name) => theme.style(&part.names[*name as usize])?,
                     SyntaxPaint::Style(style) => *style,
                 };
                 Some((
@@ -214,74 +418,115 @@ impl FilePresentation {
         side: DiffSide,
         ix: usize,
     ) -> impl Iterator<Item = Range<usize>> + 'a {
-        self.hunk_line(side, ix)
+        let hunk = self.hunk_at_line(side, ix);
+        let spans = self.hunks.get(hunk).and_then(|layout| {
+            let lines = &layout.lines[side as usize];
+            let inline = self.inline[hunk].as_deref()?;
+            lines
+                .contains(&ix)
+                .then(|| inline[side as usize].line(ix - lines.start))
+        });
+        spans
             .into_iter()
-            .flat_map(move |(hunk, ix)| hunk.inline[side as usize].line(ix))
+            .flatten()
             .map(|(range, _)| line.display_range(range.start as usize..range.end as usize))
     }
 }
 
-impl HunkPresentation {
-    /// Prepares hunk `ix` of `file`.
+/// The syntax parts of the original side in `original` and of the modified side in `modified`, alternating.
+fn interleave(original: Range<usize>, modified: Range<usize>) -> impl Iterator<Item = EmphasisId> {
+    let count = original.len().max(modified.len());
+    (0..count).flat_map(move |ix| {
+        let original = (original.start + ix < original.end)
+            .then(|| EmphasisId::Syntax(DiffSide::Original, original.start + ix));
+        let modified = (modified.start + ix < modified.end)
+            .then(|| EmphasisId::Syntax(DiffSide::Modified, modified.start + ix));
+        original.into_iter().chain(modified)
+    })
+}
+
+impl PreparedEmphasis {
+    /// Prepares the emphasis of `lines` of `file`.
     /// Blocking; run it on a background thread.
     /// `custom` replaces the built-in highlighters when the application set one.
     pub(crate) fn prepare(
         file: &DiffFile,
-        ix: usize,
+        lines: &EmphasisLines,
         options: PresentationOptions,
         highlighters: &mut SyntaxHighlighters,
         custom: Option<&DiffSyntaxHighlighter>,
     ) -> Self {
-        let mut presentation = Self::default();
-        let mut name_ixs = HashMap::<SharedString, u16>::new();
-        let lines = hunk_lines(file, ix);
-        for side in [DiffSide::Original, DiffSide::Modified] {
-            let per_line = syntax_spans(
+        match lines {
+            EmphasisLines::Syntax { side, lines } => Self::Syntax(SyntaxPart::prepare(
                 file,
-                side,
-                lines[side as usize].clone(),
-                options.syntax_max_line_length,
-                &mut |language, text| match custom {
-                    // A range that splits a character, such as one counted in
-                    // characters rather than bytes, cannot be painted.
-                    Some(highlight) => highlight(language, text)
-                        .into_iter()
-                        .filter(|(range, _)| {
-                            text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
-                        })
-                        .map(|(range, style)| (range, SyntaxPaint::Style(style)))
-                        .collect(),
-                    None => highlighters
-                        .entry(language.clone())
-                        .or_insert_with(|| SyntaxHighlighter::new(language))
-                        .capture_names(&Rope::from_str(text))
-                        .into_iter()
-                        .map(|(range, name)| {
-                            let next = name_ixs.len().min(u16::MAX as usize) as u16;
-                            let ix = *name_ixs.entry(name.clone()).or_insert_with(|| {
-                                presentation.names.push(name.clone());
-                                next
-                            });
-                            (range, SyntaxPaint::Name(ix))
-                        })
-                        .collect(),
-                },
-            );
-            presentation.syntax[side as usize] = LineSpans::from_lines(per_line);
+                *side,
+                lines.clone(),
+                options,
+                highlighters,
+                custom,
+            )),
+            EmphasisLines::Inline { lines, pairs } => Self::Inline(match options.inline_unit {
+                Some(unit) => inline_changes(
+                    file,
+                    &file.pairs()[pairs.clone()],
+                    lines,
+                    unit,
+                    options.inline_max_line_length,
+                ),
+                None => Default::default(),
+            }),
         }
-        if let Some(unit) = options.inline_unit {
-            let pairs = match file.hunks().get(ix) {
-                Some(hunk) => &file.pairs()[hunk.pairs()],
-                None => file.pairs(),
-            };
-            presentation.inline =
-                inline_changes(file, pairs, &lines, unit, options.inline_max_line_length);
-        }
-        presentation
     }
 }
 
-/// Parses one side of one hunk on its own,
+impl SyntaxPart {
+    fn prepare(
+        file: &DiffFile,
+        side: DiffSide,
+        lines: Range<usize>,
+        options: PresentationOptions,
+        highlighters: &mut SyntaxHighlighters,
+        custom: Option<&DiffSyntaxHighlighter>,
+    ) -> Self {
+        let mut part = Self::default();
+        let mut name_ixs = HashMap::<SharedString, u16>::new();
+        let per_line = syntax_spans(
+            file,
+            side,
+            lines,
+            options.syntax_max_line_length,
+            &mut |language, text| match custom {
+                // A range that splits a character, such as one counted in characters rather than bytes,
+                // cannot be painted.
+                Some(highlight) => highlight(language, text)
+                    .into_iter()
+                    .filter(|(range, _)| {
+                        text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
+                    })
+                    .map(|(range, style)| (range, SyntaxPaint::Style(style)))
+                    .collect(),
+                None => highlighters
+                    .entry(language.clone())
+                    .or_insert_with(|| SyntaxHighlighter::new(language))
+                    .capture_names(&Rope::from_str(text))
+                    .into_iter()
+                    .map(|(range, name)| {
+                        let next = name_ixs.len().min(u16::MAX as usize) as u16;
+                        let ix = *name_ixs.entry(name.clone()).or_insert_with(|| {
+                            part.names.push(name.clone());
+                            next
+                        });
+                        (range, SyntaxPaint::Name(ix))
+                    })
+                    .collect(),
+            },
+        );
+        part.spans = LineSpans::from_lines(per_line);
+        part
+    }
+}
+
+/// Parses one part of one side of a hunk on its own,
 /// so that an unterminated comment or string in one hunk cannot affect the next.
 /// Spans are indexed by line from the start of `range`.
 fn syntax_spans(
@@ -646,14 +891,22 @@ mod tests {
         let presentation =
             FilePresentation::prepare(&file, OPTIONS, &mut SyntaxHighlighters::default(), None);
         let names = |presentation: &FilePresentation, ix: usize| {
-            let Some((hunk, ix)) = presentation.hunk_line(DiffSide::Modified, ix) else {
+            let side = DiffSide::Modified as usize;
+            let part_ix = presentation.part_at_line(DiffSide::Modified, ix);
+            let (Some(lines), Some(Some(part))) = (
+                presentation.part_lines[side].get(part_ix),
+                presentation.syntax[side].get(part_ix),
+            ) else {
                 return Vec::new();
             };
-            hunk.syntax[DiffSide::Modified as usize]
-                .line(ix)
+            if !lines.contains(&ix) {
+                return Vec::new();
+            }
+            part.spans
+                .line(ix - lines.start)
                 .iter()
                 .filter_map(|(_, paint)| match paint {
-                    SyntaxPaint::Name(name) => Some(hunk.names[*name as usize].to_string()),
+                    SyntaxPaint::Name(name) => Some(part.names[*name as usize].to_string()),
                     SyntaxPaint::Style(_) => None,
                 })
                 .collect::<Vec<_>>()
