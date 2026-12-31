@@ -20,8 +20,8 @@ use super::{
     DiffLinePosition, DiffLineRange, DiffMode, DiffSide,
     conflict::ConflictPart,
     presentation::{
-        DiffSyntaxHighlighter, FilePresentation, HunkPresentation, PresentationOptions,
-        SyntaxHighlighters,
+        DiffSyntaxHighlighter, FilePresentation, PreparedUnit, PresentationOptions,
+        PresentationStart, PresentationUnit, SyntaxHighlighters, UnitId,
     },
     selection::SelectionGeometry,
 };
@@ -221,6 +221,7 @@ impl SelectedLines {
 /// Syntax and inline emphasis are prepared on a background thread,
 /// one hunk at a time from the top of the viewport,
 /// and each hunk's emphasis appears once it is ready.
+/// A side of a hunk over 64 KB is prepared in parts.
 pub struct DiffState {
     files: Vec<DiffFile>,
     /// Each path's index in `files`; the first file wins a duplicated path.
@@ -1674,11 +1675,11 @@ impl DiffState {
         self._presentation = Task::ready(());
     }
 
-    /// Prepares syntax and inline emphasis for the hunks that lack it on the background executor,
+    /// Prepares the syntax and inline emphasis that are missing on the background executor,
     /// reusing highlighters per language.
-    /// Each pass prepares hunks for about [`PREPARATION_PASS`] and installs them,
+    /// Each pass prepares units for about [`PREPARATION_PASS`] and installs them,
     /// then orders the rest again from the top of the viewport,
-    /// so that a hunk scrolled to is prepared next.
+    /// so that a unit scrolled to is prepared next.
     /// Starts on first render, so builders applied after `new` take effect.
     pub(crate) fn ensure_presentation(&mut self, cx: &mut Context<Self>) {
         let generation = self.presentation_generation;
@@ -1707,15 +1708,15 @@ impl DiffState {
                 let prepare = async move {
                     let started = Instant::now();
                     let mut prepared = Vec::new();
-                    for (file, hunk) in order {
-                        let presentation = HunkPresentation::prepare(
+                    for (file, id, unit) in order {
+                        let presentation = PreparedUnit::prepare(
                             &files[file],
-                            hunk,
+                            &unit,
                             options,
                             &mut highlighters,
                             custom.as_ref(),
                         );
-                        prepared.push((file, hunk, Arc::new(presentation)));
+                        prepared.push((file, id, presentation));
                         if started.elapsed() >= PREPARATION_PASS {
                             break;
                         }
@@ -1732,9 +1733,9 @@ impl DiffState {
                     if state.presentation_generation != generation {
                         return false;
                     }
-                    for (file, hunk, presentation) in prepared {
+                    for (file, id, presentation) in prepared {
                         if let Some(slot) = state.presentations.get_mut(file) {
-                            Arc::make_mut(slot).set_hunk(hunk, presentation);
+                            Arc::make_mut(slot).set_unit(id, presentation);
                         }
                     }
                     cx.notify();
@@ -1747,65 +1748,76 @@ impl DiffState {
         });
     }
 
-    /// The next hunks to prepare, at most [`PREPARATION_ORDER_LIMIT`], as file and hunk indices:
-    /// from the hunk at the top of the viewport to the end of the patch,
-    /// then from the start of the patch.
-    fn presentation_order(&self) -> Vec<(usize, usize)> {
-        let (top_file, top_hunk) = self.top_hunk().unwrap_or((0, 0));
+    /// The next units to prepare, at most [`PREPARATION_ORDER_LIMIT`], with their file indices:
+    /// from the top of the viewport to the end of the patch, then from the start of the patch.
+    fn presentation_order(&self) -> Vec<(usize, UnitId, PresentationUnit)> {
+        let (top_file, top) = self.presentation_start().unwrap_or_default();
         let files = self.presentations.len();
-        let pending = |files: Range<usize>| {
-            files.flat_map(move |file| {
-                self.presentations[file]
-                    .pending_hunks()
-                    .map(move |hunk| (file, hunk))
-            })
+        let pending = |file: usize, start: PresentationStart| {
+            self.presentations[file]
+                .pending_units(start)
+                .map(move |id| (file, id))
         };
-        let from_top = pending(top_file.min(files)..files)
-            .filter(|&(file, hunk)| file > top_file || hunk >= top_hunk);
-        let before_top = pending(0..(top_file + 1).min(files))
-            .filter(|&(file, hunk)| file < top_file || hunk < top_hunk);
-        from_top
-            .chain(before_top)
+        let top_file_units = (top_file < files)
+            .then(|| pending(top_file, top))
+            .into_iter()
+            .flatten();
+        let other_files = (top_file + 1..files)
+            .chain(0..top_file.min(files))
+            .flat_map(|file| pending(file, PresentationStart::default()));
+        top_file_units
+            .chain(other_files)
             .take(PREPARATION_ORDER_LIMIT)
+            .map(|(file, id)| (file, id, self.presentations[file].unit(id)))
             .collect()
     }
 
-    /// The file and hunk of the first row of a hunk at or below the top of the viewport.
-    fn top_hunk(&self) -> Option<(usize, usize)> {
+    /// The file index and the start of preparation in it,
+    /// from the first row of a hunk at or below the top of the viewport.
+    fn presentation_start(&self) -> Option<(usize, PresentationStart)> {
         let top = self.list.logical_scroll_top().item_ix;
         self.rows.iter().skip(top).find_map(|row| match row {
-            DisplayRow::Hunk { file, hunk } => Some((*file, *hunk)),
+            DisplayRow::Hunk { file, hunk } => Some((
+                *file,
+                PresentationStart {
+                    hunk: *hunk,
+                    lines: [None; 2],
+                },
+            )),
             DisplayRow::Code {
                 file,
                 original,
                 modified,
                 ..
             } => {
-                let hunks = self.files.get(*file)?.hunks();
-                let hunk =
-                    match (original, modified) {
-                        (Some(line), _) => hunks
-                            .partition_point(|hunk| hunk.lines(DiffSide::Original).end <= *line),
-                        (None, Some(line)) => hunks
-                            .partition_point(|hunk| hunk.lines(DiffSide::Modified).end <= *line),
-                        (None, None) => 0,
-                    };
-                Some((*file, hunk))
+                let presentation = self.presentations.get(*file)?;
+                let hunk = match (original, modified) {
+                    (Some(line), _) => presentation.hunk_at_line(DiffSide::Original, *line),
+                    (None, Some(line)) => presentation.hunk_at_line(DiffSide::Modified, *line),
+                    (None, None) => 0,
+                };
+                Some((
+                    *file,
+                    PresentationStart {
+                        hunk,
+                        lines: [*original, *modified],
+                    },
+                ))
             }
             _ => None,
         })
     }
 }
 
-/// How long one pass of [`DiffState::ensure_presentation`] prepares hunks before it installs them.
-/// A pass prepares at least one hunk.
+/// How long one pass of [`DiffState::ensure_presentation`] prepares units before it installs them.
+/// A pass prepares at least one unit.
 const PREPARATION_PASS: Duration = Duration::from_millis(8);
 
-/// How many hunks one pass is offered, so that ordering them stays cheap in a patch of many hunks.
+/// How many units one pass is offered, so that ordering them stays cheap in a patch of many hunks.
 /// A pass that prepares them all before [`PREPARATION_PASS`] ends just starts the next one sooner.
 const PREPARATION_ORDER_LIMIT: usize = 256;
 
-/// A presentation with no hunk prepared for each file.
+/// A presentation with no unit prepared for each file.
 fn empty_presentations(files: &[DiffFile]) -> Vec<Arc<FilePresentation>> {
     files
         .iter()

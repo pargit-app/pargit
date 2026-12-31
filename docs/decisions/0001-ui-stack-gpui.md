@@ -252,6 +252,13 @@ Three launches each, alternated with `main` in one session, gave these colors:
 | `f53c07b3ffd` | 314-323 ms | 315-347 ms | 314-323 ms |
 | `3b93df83b2b` (stress case) | 416-486 ms | 1,670-1,689 ms | 441-522 ms |
 
+The Kit also splits a side of a hunk over 64 KB into parts of about 64 KB, each starting at an unindented line after a blank line or a closing bracket,
+and highlights each part on its own (2026-12-31).
+The stress case's largest hunk then takes at most 31 ms per part to color when scrolled to, instead of 720 ms for the whole hunk,
+and the file takes 0.98 s of highlighting in all instead of 1.27 s.
+Parsed whole, the hunk lost colors after its first line, which starts inside an expression:
+parts of 64 KB gave tree-sitter 274,000 captures against 222,000.
+
 ## Consequences
 
 - We get GPUI fixes and features as they land, and we see breaking changes in small weekly steps.
