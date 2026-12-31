@@ -29,7 +29,7 @@ if ! grep -q '^pub mod gpui_main_compat;' "$lib"; then
     printf '\n#[cfg(any(test, feature = "test-support"))]\npub mod gpui_main_compat;\n' >> "$lib"
 fi
 
-grep -rlE --include='*.rs' '\b(TestAppContext|VisualTestContext|TestApp|gpui::test)\b' "$kit/crates" |
+grep -rlE --include='*.rs' '\b(TestAppContext|VisualTestContext|TestApp|gpui::test)\b|^[[:space:]]*#\[gpui_kit::test\b' "$kit/crates" |
     grep -v '/gpui_main_compat\.rs$' |
     while IFS= read -r file; do
         if grep -q 'gpui_main_compat::\*' "$file"; then
@@ -61,7 +61,8 @@ grep -rlE --include='*.rs' '\b(TestAppContext|VisualTestContext|TestApp|gpui::te
             }
             # After each inline `mod name {` line, indented one level deeper.
             s/^([ \t]*)((?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{[ \t]*\n)/$1 . $2 . import("$1    ")/mge;
-            # At the top of the file, after its inner doc comments and attributes.
-            s/\A((?:[ \t]*(?:\/\/!|#!\[)[^\n]*\n)*)/$1 . import("")/e;
+            # At the top of the file, after its inner doc comments and attributes, an attribute over several lines included,
+            # and after a blank line only when more of them follow it.
+            s/\A((?:[ \t]*\n(?=(?:[ \t]*\n)*[ \t]*(?:\/\/!|#!\[))|[ \t]*\/\/![^\n]*\n|[ \t]*#!\[[^\n]*\][ \t]*\n|[ \t]*#!\[[^\n]*\n(?:[^\n]*\n)*?[ \t]*\)?\][ \t]*\n)*)/$1 . import("")/e;
         ' "$file"
     done

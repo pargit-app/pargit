@@ -44,7 +44,10 @@ Kit's tests did not compile on `main`, with about 2,480 errors, so Pargit's edit
 - Each skipped test is a question still open: a difference between 0.3.0 and `main` in the harness, or in Kit's behavior on `main`, as the set positions were.
 - A sync that brings tests using other 0.3.0 harness calls fails to build them until the shims or the rewrites cover those calls.
 - Frames that `run_until_parked` delivers approximate 0.3.0's drawing, and tests that count frames or what one frame draws still see the difference.
-- A run adds missing packages to the copied lockfile, so it cannot use `--locked`.
+- A run adds Kit's own dependencies to the copied lockfile, so it cannot use `--locked`,
+  and a CI run, which starts without the copy, resolves them to their latest releases.
+- `#[gpui_kit::test]` itself still expands to the 0.3.0 harness, so Pargit's own tests use `#[gpui::test]`,
+  and Kit's test of that attribute tests `#[gpui::test]` once ported.
 
 ## Alternatives Considered
 

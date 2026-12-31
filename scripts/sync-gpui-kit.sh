@@ -124,6 +124,10 @@ TOML
     # Kit's tests ask for the `runtime_shaders` feature of GPUI's Apple platform crate, which `main` does not have.
     sed -i -E 's/^(gpui_apple = \{ workspace = true, features = \["font-kit"), "runtime_shaders"\]/\1]/' \
         "$out/crates/component/Cargo.toml"
+    if grep -q runtime_shaders "$out/crates/component/Cargo.toml"; then
+        echo "error: crates/component/Cargo.toml still asks for runtime_shaders; update the sed pattern above" >&2
+        exit 1
+    fi
     "$scripts/port-gpui-kit-tests.sh" "$out"
 
     git -C "$clone" rev-parse HEAD
