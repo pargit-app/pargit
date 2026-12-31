@@ -4953,7 +4953,8 @@ mod tests {
             root.covered = false;
             cx.notify();
         });
-        cx.run_until_parked_and_draw();
+        // Pargit: `run_until_parked_and_draw` would also deliver the frame this test looks for.
+        cx.run_until_parked();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(
             cx.update(|window, cx| window.simulate_next_frame(cx)),

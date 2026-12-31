@@ -16,6 +16,8 @@
 # - `TestApp` and `TestDispatcher` are gone from `gpui`, so their paths point at the shims instead.
 # - `#[gpui_kit::test]` comes from Kit's `gpui-pre-macros`, whose expansion calls the 0.3.0 test harness,
 #   so tests take `main`'s `#[gpui::test]` instead.
+# - `main` draws a window as it opens, which 0.3.0's `skip_drawing` prevented,
+#   so a component test that skips drawing loads the theme its views read as they draw.
 #
 # It also imports the shim module into every module of a file that uses a test context.
 # The import is behind `cfg(test)` or the `test-support` feature, so the crates build as before outside tests.
@@ -39,7 +41,13 @@ grep -rlE --include='*.rs' '\b(TestAppContext|VisualTestContext|TestApp|gpui::te
             "$kit"/crates/base/src/*) path=crate ;;
             *) path=gpui_base ;;
         esac
-        PATH_PREFIX=$path perl -0pi -e '
+        case $file in
+            "$kit"/crates/component/src/*) component=crate ;;
+            "$kit"/crates/component/*) component=gpui_component ;;
+            *) component= ;;
+        esac
+        PATH_PREFIX=$path COMPONENT=$component perl -0pi -e '
+            s/^([ \t]*)cx\.skip_drawing\(\);\n/$1cx.skip_drawing();\n$1cx.update($ENV{COMPONENT}::theme::init);\n/mg if $ENV{COMPONENT};
             s/\.add_window_view\(/.add_window_view_leaked(/g;
             s/\.add_empty_window\(\)/.add_empty_window_leaked()/g;
             s/\.run_until_parked\(\)/.run_until_parked_and_draw()/g;

@@ -992,7 +992,7 @@ mod tests {
         #[gpui::test]
         fn first_frame_schedules_a_refresh_to_install_the_tab_stop(cx: &mut TestAppContext) {
             let activated: Rc<RefCell<Vec<usize>>> = Rc::default();
-            let (view, cx) = cx.add_window_view_leaked({
+            let (view, cx) = cx.add_window_view({
                 let activated = activated.clone();
                 move |window, cx| {
                     let before = cx.focus_handle().tab_stop(true);
@@ -1007,17 +1007,19 @@ mod tests {
                     }
                 }
             });
+            // Pargit: `main` draws the first frame as the window opens.
+            // `add_window_view_leaked` would go on to deliver the follow-up frame this test looks for.
+            let cx = cx.into_mut();
             let after = view.read_with(cx, |this, _| this.after.clone());
 
-            cx.run_until_parked_and_draw();
-            let scheduled = cx.update(|window, cx| window.simulate_next_frame(cx));
+            let scheduled = cx.update(|window, cx| window.run_next_frame_callbacks(cx));
             assert!(
                 scheduled > 0,
                 "prepaint must schedule a follow-up frame when the tab stop changes"
             );
             cx.run_until_parked_and_draw();
             assert_eq!(
-                cx.update(|window, cx| window.simulate_next_frame(cx)),
+                cx.update(|window, cx| window.run_next_frame_callbacks(cx)),
                 0,
                 "once installed, the tab list stops requesting frames"
             );

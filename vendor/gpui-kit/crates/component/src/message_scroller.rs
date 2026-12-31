@@ -1310,7 +1310,8 @@ mod tests {
                 // list's uniform height, so the list knows at once that it is
                 // still at its end; the default backend leaves it with no
                 // height until it is laid out, so the list cannot yet tell.
-                let at_end = cfg!(feature = "gpui-fast").then_some(true);
+                // Pargit: GPUI `main` also gives the row the list's uniform height, as GPUI Fast does.
+                let at_end = Some(true);
                 cx.update(|_, cx| {
                     state.update(cx, |state, cx| {
                         assert!(state.splice(in_view..in_view, 1, cx));

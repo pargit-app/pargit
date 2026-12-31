@@ -166,7 +166,9 @@ fn unmark_reports_the_kept_preedit_as_one_change(cx: &mut TestAppContext) {
             handler.unmark_text(window, cx);
         });
         assert_eq!(after, 1);
-        cx.update_window(handle.into(), |_, window, _| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            // Pargit: GPUI 0.3.0 drew the window at the end of each step, and the value is read from the drawn frame.
+            window.render_frame(cx);
             assert_eq!(window.find(id).value(), Some("slider"));
         })
         .unwrap();

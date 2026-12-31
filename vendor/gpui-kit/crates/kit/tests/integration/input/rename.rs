@@ -409,7 +409,9 @@ fn a_late_answer_is_dropped(cx: &mut TestAppContext) {
             fixture.view.update(cx, |view, cx| {
                 view.readonly = true;
                 cx.notify();
-            })
+            });
+            // Pargit: GPUI 0.3.0 drew the window at the end of the update above.
+            fixture.update(cx, |_, _| {});
         },
     ];
     let fixture = Fixture::new(cx);

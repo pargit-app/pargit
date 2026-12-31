@@ -1107,8 +1107,11 @@ mod tests {
         };
 
         cx.simulate_mouse_move(point(px(-10.), px(-10.)), None, Default::default());
+        // Pargit: GPUI `main` hovers the chart under the pointer's starting point, (0, 0), before any mouse move,
+        // so the titles are counted from here.
+        let titles_before = titles.get();
         let still = reads_in_a_frame(cx);
-        assert_eq!(titles.get(), 0, "nothing is hovered");
+        assert_eq!(titles.get(), titles_before, "nothing is hovered");
 
         cx.simulate_mouse_move(point(px(200.), px(100.)), None, Default::default());
         let titles_before = titles.get();

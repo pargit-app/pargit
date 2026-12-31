@@ -153,11 +153,19 @@ impl TestAppContextCompat for TestAppContext {
 
 pub trait VisualTestContextCompat {
     fn into_mut(self) -> &'static mut VisualTestContext;
+    /// Draws the window if an update asked for a frame, as GPUI 0.3.0 did at the end of every update,
+    /// and returns whether it drew.
+    /// Unlike 0.3.0, the frame also runs the callbacks queued for the next frame.
+    fn draw_scheduled_frame(&mut self) -> bool;
 }
 
 impl VisualTestContextCompat for VisualTestContext {
     fn into_mut(self) -> &'static mut VisualTestContext {
         leak(self)
+    }
+
+    fn draw_scheduled_frame(&mut self) -> bool {
+        self.platform_window().simulate_scheduled_frame()
     }
 }
 

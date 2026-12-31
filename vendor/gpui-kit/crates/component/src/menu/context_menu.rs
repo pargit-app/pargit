@@ -1052,6 +1052,8 @@ mod tests {
             MouseButton::Right,
             Default::default(),
         );
+        // Pargit: GPUI 0.3.0 drew the window at the end of the press.
+        cx.draw_scheduled_frame();
 
         assert!(
             !content_focused_at_render.get(),
@@ -1134,6 +1136,8 @@ mod tests {
             MouseButton::Right,
             Default::default(),
         );
+        // Pargit: GPUI 0.3.0 drew the window at the end of the press.
+        cx.draw_scheduled_frame();
 
         assert_eq!(
             frames.get(),

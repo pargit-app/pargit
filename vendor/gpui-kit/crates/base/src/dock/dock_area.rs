@@ -3056,6 +3056,9 @@ mod tests {
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
             panels
         });
+        // Pargit: GPUI 0.3.0 drew the frame an update asked for at the end of the update,
+        // so the tree's sizes came from a laid-out area.
+        cx.draw_scheduled_frame();
         (area, panels, cx)
     }
 

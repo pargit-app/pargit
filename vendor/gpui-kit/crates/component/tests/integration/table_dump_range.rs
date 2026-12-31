@@ -54,6 +54,7 @@ fn new_table(
     Rc<Cell<usize>>,
 ) {
     cx.skip_drawing();
+    cx.update(gpui_component::theme::init);
     let cell_text_calls = Rc::new(Cell::new(0));
     let delegate_calls = cell_text_calls.clone();
     let window = cx.add_window(move |window, cx| {
