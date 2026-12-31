@@ -391,6 +391,663 @@ fn names_the_enclosing_rust_item_as_git_does_for_the_rust_diff_driver() {
     );
 }
 
+/// The installed git's version as major and minor numbers, such as `(2, 49)`.
+fn git_version(repo: &Fixture) -> (u32, u32) {
+    let version = repo.git(&["--version"]);
+    let mut numbers = version
+        .trim_start_matches("git version ")
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0));
+    (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0))
+}
+
+/// Lines to try with each built-in driver,
+/// and the git version whose patterns for it Pargit's match, which later versions keep.
+/// The lines include some that start no item, so that git names an earlier line instead.
+const DRIVER_LINES: &[(&str, (u32, u32), &[&str])] = &[
+    (
+        "ada",
+        (2, 40),
+        &[
+            "procedure Walk is",
+            "   function Size return Natural is",
+            "PACKAGE BODY Graph IS",
+            "task type Worker is",
+            "procedure Free is new Ada.Unchecked_Deallocation",
+            "protected Counter is",
+            "function Renamed return T renames Other;",
+            "package Sub is separate;",
+            "with Ada.Text_IO;",
+            "   With Ada.Strings;",
+            "procedureX is",
+            "procedure",
+        ],
+    ),
+    (
+        "bash",
+        (2, 50),
+        &[
+            "walk() {",
+            "  walk_more ( ) {",
+            "function named {",
+            "function named_too() {",
+            "function   () {",
+            "function no_brace",
+            "function trailing_blank ",
+            "x () echo hello",
+            "9bad() {",
+            "if [ -f x ]; then",
+        ],
+    ),
+    (
+        "bibtex",
+        (2, 40),
+        &[
+            "@article{key2020,",
+            "@Book {knuth, title",
+            "  @misc{indented,",
+            "note = {see @online{x}}",
+            "@@weird",
+            "@string{ abbrev = \"x\" }",
+            "title = {Title},",
+        ],
+    ),
+    (
+        "cpp",
+        (2, 40),
+        &[
+            "int main(int argc, char **argv)",
+            "::std::size_t count()",
+            "public:",
+            ":: spaced()",
+            "  private:  // members",
+            "label: /* jump */",
+            "default:",
+            "    indented_call();",
+            "class Lane : public Base {",
+            "#include <stdio.h>",
+            "Foo::Foo() : x(1) {",
+            "{",
+        ],
+    ),
+    (
+        "csharp",
+        (2, 45),
+        &[
+            "public void Walk(int steps)",
+            "    private static async Task<int> CountAsync(string path, CancellationToken token)",
+            "public Dictionary<string, List<int>> Map { get; set; }",
+            "public int Count",
+            "if (x)",
+            "public string Name { get",
+            "    return Walk(x);",
+            "public class Graph<T> : IGraph",
+            "new Foo(bar)",
+            "internal sealed partial record Point(int X, int Y);",
+            "namespace Pargit.Graph",
+            "Walk(x)",
+            "namespace Pargit.Lanes;",
+            "var x = Foo(1);",
+            "[Test] public void Runs()",
+            "case 1:",
+            "foreach (var x in y)",
+        ],
+    ),
+    (
+        "css",
+        (2, 40),
+        &[
+            "body {",
+            "  color: red;",
+            ".nav-item:hover,",
+            "a:",
+            "#main > p {",
+            "  indented {",
+            "@media screen and (max-width: 600px) {",
+            "-moz-thing {",
+            "H1 {",
+            ":root {",
+            "[data-x] {",
+        ],
+    ),
+    (
+        "dts",
+        (2, 40),
+        &[
+            "/ {",
+            "/dts-v1/;",
+            "&uart0 {",
+            "  #address-cells = <1>;",
+            "\tcpus {",
+            "compatible = \"x\";",
+            "node@1000 {",
+            "}",
+            "/\t{",
+        ],
+    ),
+    (
+        "elixir",
+        (2, 40),
+        &[
+            "defmodule Graph do",
+            "  def walk(x) do",
+            "  define x",
+            "  defp helper, do: 1",
+            "  defstruct [:a]",
+            "  defmacro check(x) do",
+            "  defimpl String.Chars, for: Lane do",
+            "  defprotocol Size do",
+            "describe \"x\" do",
+            "  test \"walks\" do",
+        ],
+    ),
+    (
+        "fortran",
+        (2, 40),
+        &[
+            "      PROGRAM MAIN",
+            "      subroutine walk(n)",
+            "      module procedure foo",
+            "      INTEGER FUNCTION SIZE(X)",
+            "C     COMMENT FUNCTION X",
+            "      end subroutine walk",
+            "c     lower comment",
+            "      MODULE GRAPH",
+            "* star comment",
+            "      BLOCK DATA INIT",
+            "      ! function comment",
+            "      pure elemental function f(x)",
+            "CHARACTER FUNCTION NAME(X)",
+            "      function 1bad",
+        ],
+    ),
+    (
+        "fountain",
+        (2, 40),
+        &[
+            "INT. KITCHEN - NIGHT",
+            "INTERIOR",
+            "EXT. STREET - DAY",
+            "..not a heading",
+            "int/ext car - moving",
+            "John",
+            "I/E. CAR",
+            "EST. CITY",
+            ".FORCED HEADING",
+        ],
+    ),
+    (
+        "golang",
+        (2, 40),
+        &[
+            "func main() {",
+            "var x = 1",
+            "func (g *Graph) Walk(n int) error {",
+            "type Alias = int",
+            "\tfunc() {",
+            "type Graph struct {",
+            "type Walker interface {",
+            "type X struct{ a int } // trailing",
+            "funcs := 1",
+            "type Pair struct { a, b interface{} }",
+        ],
+    ),
+    (
+        "html",
+        (2, 40),
+        &[
+            "<h1>Title</h1>",
+            "<h7>no</h7>",
+            "  <H2 class=\"x\">Section</H2>",
+            "<header>",
+            "<h3>",
+            "<h4class>",
+            "<p>text</p>",
+        ],
+    ),
+    (
+        "ini",
+        (2, 50),
+        &[
+            "[core]",
+            "key = value",
+            "  [remote \"origin\"]",
+            "[]",
+            "[section] trailing",
+            "\t[tabbed]",
+        ],
+    ),
+    (
+        "java",
+        (2, 40),
+        &[
+            "public class Graph {",
+            "  public static void main(String[] args) {",
+            "  double size() {",
+            "  private Map<String, List<Integer>> index(final int x) {",
+            "  return walk(x);",
+            "  sealed interface Shape permits A, B {",
+            "  new Thread(r).start();",
+            "  record Point(int x, int y) {",
+            "  Graph(int n) {",
+            "  enum Color {",
+            "  x = foo(1);",
+            "  non-sealed class Branch {",
+            "  @Override",
+            "  int[] values() throws IOException {",
+            "  instanceofThing x(",
+        ],
+    ),
+    (
+        "kotlin",
+        (2, 40),
+        &[
+            "fun main() {",
+            "  val x = 1",
+            "  private fun walk(n: Int): Int {",
+            "object Singleton {",
+            "class Graph(val n: Int) {",
+            "funny()",
+            "data class Point(val x: Int)",
+            "interface Shape {",
+            "  suspend inline fun <T> run() {",
+        ],
+    ),
+    (
+        "markdown",
+        (2, 40),
+        &[
+            "# Title",
+            "text",
+            "## Section",
+            "    #### four spaces",
+            "   ### Indented three",
+            "####### seven",
+            "#\ttab heading",
+            "#hashtag",
+        ],
+    ),
+    (
+        "matlab",
+        (2, 40),
+        &[
+            "function y = walk(x)",
+            "x = 1;",
+            "  function nested()",
+            "functional = 2",
+            "classdef Graph < handle",
+            "  %% indented section",
+            "%% Section one",
+            "%%no space",
+            "%%% Octave section",
+            "## Octave hash",
+        ],
+    ),
+    (
+        "objc",
+        (2, 40),
+        &[
+            "- (void)walk:(int)steps {",
+            "  if (x) {",
+            "+ (instancetype) graphWithSize:(NSUInteger)size",
+            "  double size(void)",
+            "static int helper(int x)",
+            "  return foo(x);",
+            "@implementation Graph",
+            "  [self walk:1];",
+            "@interface Graph : NSObject",
+            "@end",
+            "@protocol Walker <NSObject>",
+            "int main(int argc, char *argv[])",
+        ],
+    ),
+    (
+        "pascal",
+        (2, 40),
+        &[
+            "procedure Walk(N: Integer);",
+            "  procedure Indented;",
+            "function Size: Integer;",
+            "x := 1;",
+            "class procedure Create;",
+            "constructor TGraph.Create;",
+            "destructor TGraph.Destroy;",
+            "interface",
+            "implementation",
+            "initialization",
+            "finalization",
+            "  TGraph = class(TObject)",
+            "  TPoint = record",
+            "functionality",
+        ],
+    ),
+    (
+        "perl",
+        (2, 40),
+        &[
+            "package Graph::Lane;",
+            "sub walk {",
+            "sub declared;",
+            "sub walk_proto($$) {",
+            "sub one_line { return 1; }",
+            "sub with_attr :lvalue {",
+            "my $x = 1;",
+            "sub proto_attr($) :method {",
+            "sub comment # trailing",
+            "  sub indented {",
+            "BEGIN {",
+            "=head1",
+            "END",
+            "DESTROY { # cleanup",
+            "=head1 NAME",
+            "=head2 Methods",
+        ],
+    ),
+    (
+        "php",
+        (2, 40),
+        &[
+            "function walk($x) {",
+            "  return 1;",
+            "  public static function create(): self",
+            "$x = function() {};",
+            "  private function helper()",
+            "class Graph extends Base",
+            "final class Lane",
+            "abstract class Shape",
+            "enum Suit: string",
+            "interface Walker",
+            "trait Sized",
+            "classify($x);",
+        ],
+    ),
+    (
+        "python",
+        (2, 40),
+        &[
+            "def walk(n):",
+            "define = 1",
+            "    def nested(self):",
+            "classes = []",
+            "class Graph(Base):",
+            "@decorator",
+            "async def fetch():",
+            "  async   def spaced():",
+        ],
+    ),
+    (
+        "r",
+        (2, 51),
+        &[
+            "walk <- function(n) {",
+            "x <- 1",
+            "  size = function(x) x + 1",
+            "9bad <- function()",
+            "my.fun<-function()",
+            "_hidden <- function()",
+            "`quoted` <- function()",
+            "`x <- function()",
+            "f <- functional",
+        ],
+    ),
+    (
+        "ruby",
+        (2, 40),
+        &[
+            "class Graph < Base",
+            "define_method(:x)",
+            "  def walk(n)",
+            "  classify",
+            "module Lanes",
+            "  def self.create",
+        ],
+    ),
+    (
+        "rust",
+        (2, 40),
+        &[
+            "fn walk() {",
+            "pub(a\\b) fn escaped() {",
+            "pub(super) fn visible() {",
+        ],
+    ),
+    (
+        "scheme",
+        (2, 55),
+        &[
+            "(define (walk n)",
+            "x",
+            "  (define-syntax swap!",
+            "  (let ((x 1))",
+            "(library (graph)",
+            "   (defun three-spaces)",
+            "  (defun lisp-fn (x)",
+            "(foo bar)",
+            " (DEFMACRO upper)",
+            "  (struct point (x y))",
+        ],
+    ),
+    (
+        "swift",
+        (2, 56),
+        &[
+            "func walk(n: Int) -> Int {",
+            "let x = 1",
+            "  public static func create() {",
+            "initialize()",
+            "@objc func tapped() {",
+            "@available(iOS 13, *) public func modern() {",
+            "init(size: Int) {",
+            "  convenience init?(name: String) {",
+            "deinit {",
+            "subscript(index: Int) -> Int {",
+            "struct Point {",
+            "enum Color<T> {",
+            "extension Graph: Walkable {",
+            "actor Counter {",
+            "protocol Shape {",
+            "final class Graph<T> {",
+        ],
+    ),
+    (
+        "tex",
+        (2, 40),
+        &[
+            "\\section{Introduction}",
+            "text",
+            "\\subsection*{Details}",
+            "\\paragraph{no}",
+            "\\subsubsection{Deep}",
+            "  \\section{indented}",
+            "\\chapter{One}",
+            "\\section [opt]{x}",
+            "\\part{First}",
+        ],
+    ),
+];
+
+/// Each line of `lines` followed by a line that the next commit changes,
+/// so that git names the nearest of them that starts an item.
+fn lines_then_changes(lines: &[&str]) -> (String, String) {
+    let before: String = lines.iter().map(|line| format!("{line}\n\n")).collect();
+    let after = lines
+        .iter()
+        .map(|line| format!("{line}\nchanged\n"))
+        .collect();
+    (before, after)
+}
+
+#[test]
+fn names_items_as_git_does_for_each_built_in_driver() {
+    let repo = Fixture::new();
+    let version = git_version(&repo);
+    let drivers: Vec<_> = DRIVER_LINES
+        .iter()
+        .filter(|(_, since, _)| version >= *since)
+        .collect();
+    let attributes: String = drivers
+        .iter()
+        .map(|(driver, _, _)| format!("{driver}.txt diff={driver}\n"))
+        .collect();
+    std::fs::write(repo.path().join(".gitattributes"), attributes).unwrap();
+    let texts: Vec<_> = drivers
+        .iter()
+        .map(|(driver, _, lines)| (format!("{driver}.txt"), lines_then_changes(lines)))
+        .collect();
+    let files = |after: bool| -> Vec<(&str, Option<&[u8]>)> {
+        texts
+            .iter()
+            .map(|(path, (before, changed))| {
+                let text = if after { changed } else { before };
+                (path.as_str(), Some(text.as_bytes()))
+            })
+            .collect()
+    };
+    commit_files(&repo, &files(false), "first");
+    let commit = commit_files(&repo, &files(true), "second");
+    assert_eq!(
+        file_and_hunk_lines(&patch(&diff(&repo, &commit, &with_context(0)))),
+        file_and_hunk_lines(&git_patch(&repo, &commit, &["-U0"]))
+    );
+}
+
+/// The `+++` and `@@` lines of `patch`, which a failed comparison lists one per line.
+fn file_and_hunk_lines(patch: &str) -> Vec<&str> {
+    patch
+        .lines()
+        .filter(|line| line.starts_with("+++") || line.starts_with("@@"))
+        .collect()
+}
+
+#[test]
+fn names_items_with_the_patterns_config_sets_as_git_does() {
+    let repo = Fixture::new();
+    // Each driver below is named once per file; `default` applies to files without a driver git knows.
+    std::fs::write(
+        repo.path().join(".gitattributes"),
+        "mine.txt diff=mine\n\
+         basic.txt diff=basic\n\
+         overridden.c diff=cpp\n\
+         unknown.txt diff=nosuchdriver\n\
+         set.txt diff\n\
+         empty.txt diff=empty\n\
+         configured.txt diff=configured\n\
+         renamed.py diff=python\n\
+         renamed.rb diff=ruby\n",
+    )
+    .unwrap();
+    for (key, value) in [
+        // The first pattern skips what the second would name; the group picks the part shown.
+        (
+            "diff.mine.xfuncname",
+            "!^item skipped\n^item (.*)$\n^section",
+        ),
+        // The last of funcname and xfuncname wins, here a basic pattern with GNU's \| and a literal ( and +.
+        ("diff.basic.xfuncname", "^never"),
+        ("diff.basic.funcname", r"^\(proc\|func\)+ \{1,\}(x"),
+        ("diff.cpp.xfuncname", "^custom .*"),
+        ("diff.default.xfuncname", "^DEFAULT(.*)"),
+        // An empty name is shown as none, and still taken over the one above it.
+        ("diff.empty.xfuncname", "^marker()\n^named.*"),
+        // A driver that config names without patterns gets the default rule, not default's patterns.
+        ("diff.configured.binary", "false"),
+    ] {
+        repo.git(&["config", key, value]);
+    }
+    let files = [
+        (
+            "mine.txt",
+            "item shown here\nitem skipped\nsection one\nplain\n",
+        ),
+        (
+            "basic.txt",
+            "proc+  (x one\nnever\nfunc (x two\nfunc+ (x three\n",
+        ),
+        (
+            "overridden.c",
+            "int main(void)\ncustom name\nint other(void)\n",
+        ),
+        ("unknown.txt", "DEFAULT unknown\nplain\n"),
+        ("set.txt", "DEFAULT set\nnamed by the default rule\n"),
+        ("plain.txt", "DEFAULT none\nalso plain\n"),
+        ("empty.txt", "named first\nmarker\nnot a marker\n"),
+        (
+            "configured.txt",
+            "DEFAULT configured\nnamed by the default rule too\n",
+        ),
+        ("renamed.py", "def walk():\nclass Graph:\nmodule Lane\n"),
+    ];
+    let mut first = Vec::new();
+    let mut second = Vec::new();
+    for (path, lines) in files {
+        let lines: Vec<&str> = lines.lines().collect();
+        let (before, after) = lines_then_changes(&lines);
+        first.push((path, Some(before)));
+        // The rename keeps the old path's driver, python, over the new path's, ruby.
+        if path == "renamed.py" {
+            second.push((path, None));
+            second.push(("renamed.rb", Some(after)));
+        } else {
+            second.push((path, Some(after)));
+        }
+    }
+    commit_files(&repo, &borrowed(&first), "first");
+    let commit = commit_files(&repo, &borrowed(&second), "second");
+    let flags = ["-U0", "-M"];
+    assert_eq!(
+        file_and_hunk_lines(&patch(&diff(&repo, &commit, &with_context(0)))),
+        file_and_hunk_lines(&git_patch(&repo, &commit, &flags))
+    );
+}
+
+/// `files` as [`commit_files`] takes them.
+fn borrowed<'a>(files: &'a [(&'a str, Option<String>)]) -> Vec<(&'a str, Option<&'a [u8]>)> {
+    files
+        .iter()
+        .map(|(path, text)| (*path, text.as_ref().map(|text| text.as_bytes())))
+        .collect()
+}
+
+#[test]
+fn falls_back_from_a_pattern_config_sets_that_pargit_cannot_read() {
+    // Git refuses the first, reads the second with a back-reference, refuses the third,
+    // and gives every hunk an empty name with the fourth, which Pargit takes as unset.
+    // Pargit then names with the built-in patterns when git has some for the driver, as for cpp,
+    // or else with the default rule.
+    let lines = "int main(void)\nlabel:\n";
+    for (driver, pattern) in [
+        ("cpp", "(unclosed"),
+        ("backreference", r"^(a)\1"),
+        ("negated", "^a\n!^b"),
+        ("empty", ""),
+    ] {
+        let repo = Fixture::new();
+        std::fs::write(
+            repo.path().join(".gitattributes"),
+            format!("*.txt diff={driver}\n"),
+        )
+        .unwrap();
+        repo.git(&["config", &format!("diff.{driver}.xfuncname"), pattern]);
+        let (before, after) = lines_then_changes(&lines.lines().collect::<Vec<_>>());
+        commit_files(&repo, &[("a.txt", Some(before.as_bytes()))], "first");
+        let commit = commit_files(&repo, &[("a.txt", Some(after.as_bytes()))], "second");
+        let second_name = if driver == "cpp" {
+            "int main(void)"
+        } else {
+            "label:"
+        };
+        assert_eq!(
+            file_and_hunk_lines(&patch(&diff(&repo, &commit, &with_context(0)))),
+            [
+                "+++ b/a.txt",
+                "@@ -2 +2 @@ int main(void)",
+                &format!("@@ -4 +4 @@ {second_name}"),
+            ],
+            "{driver}"
+        );
+    }
+}
+
 /// Commits the index as it stands, for changes written with `git update-index`.
 fn commit_index(repo: &Fixture, message: &str) -> String {
     repo.git(&["commit", "-q", "-m", message]);

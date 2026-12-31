@@ -27,6 +27,8 @@ gpui = "=0.3.0"
 anyhow = "1"
 futures = "0.3"
 jiff = "1"
+# The function-name patterns of diff drivers, built in and from config.
+regex = "1.10"
 tempfile = "3"
 # Reads only; writes and network go through the git CLI (ADR 0002).
 gix = { version = "0.91", default-features = false, features = ["sha1", "max-performance", "blob-diff", "revision"] }

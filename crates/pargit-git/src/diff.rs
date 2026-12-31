@@ -1,10 +1,13 @@
 //! A commit's changes as unified patches, in the text `git diff --full-index` writes.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::ops::Range;
+use std::sync::Arc;
 
 use anyhow::{Context as _, Result, anyhow};
-use gix::bstr::{BStr, ByteSlice as _};
+use gix::attrs::StateRef;
+use gix::bstr::{BStr, BString, ByteSlice as _};
 use gix::diff::blob::platform::prepare_diff::Operation;
 use gix::diff::blob::{Algorithm, Diff, InternedInput};
 use gix::diff::tree_with_rewrites::Change;
@@ -12,7 +15,7 @@ use gix::object::tree::EntryKind;
 use gix::worktree::stack::state::attributes::Source as AttributeSource;
 
 use crate::CommitId;
-use crate::function_name::FunctionRule;
+use crate::function_name::{FunctionPatterns, FunctionRule};
 use crate::quote::QuotePath;
 
 /// What a diff shows around each change, and what it counts as a change.
@@ -108,7 +111,11 @@ pub(crate) fn commit_diff(
         Default::default(),
     )
     .context("preparing to compare files")?;
-    let mut drivers = DiffDrivers::new(gix::AttributeStack::new(attributes, &repo));
+    let config = repo.config_snapshot();
+    let mut drivers = DiffDrivers::new(
+        gix::AttributeStack::new(attributes, &repo),
+        config.plumbing(),
+    );
     let quote = QuotePath::of(&repo)?;
 
     let mut files = Vec::new();
@@ -130,42 +137,125 @@ pub(crate) fn commit_diff(
     Ok(files)
 }
 
-/// The diff drivers that the `diff` attribute names.
+/// The diff drivers that the `diff` attribute names, and the function-name patterns that git gives them.
 struct DiffDrivers<'repo> {
     attributes: gix::AttributeStack<'repo>,
     matches: gix::attrs::search::Outcome,
+    /// Each driver that config names in a `diff.<driver>.<key>` value,
+    /// with the last `funcname` or `xfuncname` it sets and whether that is an extended pattern.
+    configured: HashMap<BString, Option<(BString, bool)>>,
+    /// The patterns found so far for each driver, `None` for one without patterns.
+    patterns: HashMap<BString, Option<Arc<FunctionPatterns>>>,
 }
 
 impl<'repo> DiffDrivers<'repo> {
-    fn new(attributes: gix::AttributeStack<'repo>) -> Self {
+    fn new(attributes: gix::AttributeStack<'repo>, config: &gix::config::File) -> Self {
         let matches = attributes.selected_attribute_matches(["diff"]);
+        let mut configured = HashMap::new();
+        for section in config.sections_by_name("diff").into_iter().flatten() {
+            let Some(driver) = section.header().subsection_name() else {
+                continue;
+            };
+            let body = section.body();
+            let mut values =
+                [body.values("funcname"), body.values("xfuncname")].map(Vec::into_iter);
+            let mut pattern = None;
+            for key in body.value_names() {
+                let extended = key.eq_ignore_ascii_case("xfuncname");
+                // An empty value counts as unset: git refuses a key without one,
+                // which gix reads as empty, and an empty pattern would give every hunk an empty name.
+                if (extended || key.eq_ignore_ascii_case("funcname"))
+                    && let Some(value) = values[usize::from(extended)].next()
+                    && !value.is_empty()
+                {
+                    pattern = Some((value, extended));
+                }
+            }
+            if body.num_values() > 0 {
+                let entry: &mut Option<_> = configured.entry(driver.to_owned()).or_default();
+                if pattern.is_some() {
+                    *entry = pattern;
+                }
+            }
+        }
         Self {
             attributes,
             matches,
+            configured,
+            patterns: HashMap::new(),
         }
     }
 
-    /// The rule for the line after each hunk's `@@`, from the old path's driver, or else the new path's, as git picks it.
+    /// The rule for the line after each hunk's `@@`, as git picks it:
+    /// the patterns of the old side's driver, or else those of the new side's, or else the default rule.
     fn function_rule(&mut self, sides: &ChangeSides) -> Result<FunctionRule> {
-        for path in [sides.old_path, sides.new_path].into_iter().flatten() {
-            let entry = self
-                .attributes
-                .at_entry(path, None)
-                .with_context(|| format!("reading the attributes of {path}"))?;
-            entry.matching_attributes(&mut self.matches);
-            let driver = self
-                .matches
-                .iter_selected()
-                .next()
-                .and_then(|found| found.assignment.state.as_bstr().map(ToOwned::to_owned));
-            if let Some(rule) = driver
-                .as_deref()
-                .and_then(|name| FunctionRule::for_driver(name.as_bstr()))
+        let sides = [
+            (sides.old_path, sides.old_mode),
+            (sides.new_path, sides.new_mode),
+        ];
+        for (path, mode) in sides {
+            let driver = match (path, mode) {
+                (Some(path), Some(mode)) if entry_type(mode) == EntryKind::Blob => {
+                    self.driver_of(path)?
+                }
+                // Git looks up no attributes for a symlink, or for the missing side of an added or deleted file.
+                _ => Some(BString::from("default")),
+            };
+            if let Some(driver) = driver
+                && let Some(patterns) = self.patterns_of(driver)
             {
-                return Ok(rule);
+                return Ok(FunctionRule::Patterns(patterns));
             }
         }
         Ok(FunctionRule::Default)
+    }
+
+    /// The driver that `path`'s `diff` attribute names, `default` when it names none that git knows,
+    /// or `None` when it is set or unset rather than given a name.
+    fn driver_of(&mut self, path: &BStr) -> Result<Option<BString>> {
+        let entry = self
+            .attributes
+            .at_entry(path, None)
+            .with_context(|| format!("reading the attributes of {path}"))?;
+        entry.matching_attributes(&mut self.matches);
+        let state = self
+            .matches
+            .iter_selected()
+            .next()
+            .map(|found| found.assignment.state);
+        Ok(match state {
+            Some(StateRef::Set | StateRef::Unset) => None,
+            Some(StateRef::Value(name)) => {
+                let name = name.as_bstr();
+                let known =
+                    self.configured.contains_key(name) || FunctionPatterns::is_builtin(name);
+                Some(if known {
+                    name.to_owned()
+                } else {
+                    "default".into()
+                })
+            }
+            Some(StateRef::Unspecified) | None => Some("default".into()),
+        })
+    }
+
+    /// The patterns that config sets for `driver`, or else those git builds in for it.
+    /// Config patterns that Pargit cannot read count as unset:
+    /// git refuses to diff with some of them and reads others that Pargit cannot rewrite, such as back-references,
+    /// but a hunk's name is not worth failing the diff for.
+    fn patterns_of(&mut self, driver: BString) -> Option<Arc<FunctionPatterns>> {
+        if let Some(found) = self.patterns.get(&driver) {
+            return found.clone();
+        }
+        let configured = match self.configured.get(&driver) {
+            Some(Some((value, extended))) => FunctionPatterns::from_config(value, *extended).ok(),
+            _ => None,
+        };
+        let patterns = configured
+            .map(Arc::new)
+            .or_else(|| FunctionPatterns::builtin(driver.as_bstr()));
+        self.patterns.insert(driver, patterns.clone());
+        patterns
     }
 }
 
@@ -301,7 +391,7 @@ fn file_diff(
         &new_lines,
         &hunks,
         context,
-        function_rule,
+        &function_rule,
     );
     Ok(Some(file))
 }
@@ -531,7 +621,7 @@ fn write_hunks(
     new: &[&[u8]],
     changes: &[gix::diff::blob::Hunk],
     context: u32,
-    function_rule: FunctionRule,
+    function_rule: &FunctionRule,
 ) {
     // As git does, each hunk looks for its name only in the lines from the previous hunk's start,
     // and keeps the previous hunk's name when none of them starts an item.
@@ -564,7 +654,7 @@ fn write_hunks(
             function = Some(found);
         }
         searched_from = old_range.start as usize;
-        if let Some(function) = &function {
+        if let Some(function) = function.as_deref().filter(|name| !name.is_empty()) {
             let _ = write!(patch, " {function}");
         }
         patch.push('\n');

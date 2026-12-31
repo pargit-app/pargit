@@ -22,3 +22,4 @@ Each file here records one accepted decision: the context, the choice, what it c
 | [0007](0007-testing-and-iteration-speed.md) | Testing layers, time budgets, layered hooks with lefthook | Accepted, amended by 0008 |
 | [0008](0008-macos-ci-nightly.md) | macOS CI runs nightly and on demand, outside the PR gate | Accepted |
 | [0009](0009-diff-round-trip.md) | A diff must rebuild the commit, and speed comes before git's hunks | Accepted |
+| [0010](0010-function-name-patterns.md) | Pargit's own function-name patterns, on the `regex` crate | Accepted |
