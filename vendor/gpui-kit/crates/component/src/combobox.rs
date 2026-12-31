@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, DismissEvent, Edges, ElementId, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, Length,
@@ -1192,6 +1195,9 @@ fn render_popup_shell<D: SearchableListDelegate + 'static>(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{
@@ -1237,7 +1243,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["Rust", "Go", "C++"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).searchable(true));
@@ -1327,7 +1333,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_search_filters_items(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["Rust", "Go", "C++"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).searchable(true));
@@ -1366,7 +1372,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_set_query_updates_text_and_filters_items(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["Rust", "Go", "C++"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).searchable(true));
@@ -1391,7 +1397,7 @@ mod tests {
     #[gpui::test]
     fn test_multi_combo_box_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| {
@@ -1414,7 +1420,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_set_selected_values_uses_current_delegate(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1488,7 +1494,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1522,7 +1528,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_set_selected_values_does_not_emit_events(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true))
@@ -1543,7 +1549,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_initial_selection_seeds_cursor(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| {
@@ -1563,7 +1569,7 @@ mod tests {
     #[gpui::test]
     fn test_multi_combo_box_toggle(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1582,7 +1588,7 @@ mod tests {
     #[gpui::test]
     fn replacing_items_reconciles_the_selection_and_snapshot(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let state = cx.new(|cx| {
                 ComboboxState::new(
@@ -1627,7 +1633,7 @@ mod tests {
     #[gpui::test]
     fn test_remove_selected_index_notifies(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             cx.new(|cx| {
@@ -1663,7 +1669,7 @@ mod tests {
     #[gpui::test]
     fn test_multi_combo_box_search_selection_uses_value_identity(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1706,7 +1712,7 @@ mod tests {
     #[gpui::test]
     fn test_add_selected_index_uses_value_identity_after_filtering(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1738,7 +1744,7 @@ mod tests {
     #[gpui::test]
     fn test_multi_combo_box_search_deselects_by_value(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true));
@@ -1764,7 +1770,7 @@ mod tests {
     #[gpui::test]
     fn test_searchable_list_default_change_uses_value_identity(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let mut delegate = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let mut selection = vec![(IndexPath::new(1), "Vue")];
@@ -1791,7 +1797,7 @@ mod tests {
     #[gpui::test]
     fn test_multi_combo_box_clear(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             let state = cx.new(|cx| {
@@ -1813,7 +1819,7 @@ mod tests {
     #[gpui::test]
     fn test_single_combo_box_mode(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["Rust", "Go", "C++"]);
             let state = cx.new(|cx| ComboboxState::new(items, vec![], window, cx));
@@ -1861,7 +1867,7 @@ mod tests {
     #[gpui::test]
     fn test_on_will_change_veto(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let delegate = VetoDelegate(SearchableVec::new(vec!["Rust", "Go", "C++"]));
             let state = cx.new(|cx| ComboboxState::new(delegate, vec![], window, cx));
@@ -1922,7 +1928,7 @@ mod tests {
     fn single_select_confirms_delegate_replacement(cx: &mut TestAppContext) {
         use crate::list::ListDelegate as _;
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         for through_list in [false, true] {
             let confirmations = Rc::new(Cell::new(0));
             let state = cx.update(|window, cx| {
@@ -1958,7 +1964,7 @@ mod tests {
                     }
                 });
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|_, cx| {
                 assert_eq!(state.read(cx).selected_values(), vec!["C++"]);
                 assert!(!state.read(cx).state.open);
@@ -1981,7 +1987,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_dismiss_ignores_press_on_trigger(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             cx.new(|cx| ComboboxState::new(items, vec![], window, cx).multiple(true))
@@ -2028,7 +2034,7 @@ mod tests {
     #[gpui::test]
     fn test_combo_box_confirms_when_it_closes_on_blur(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             let items = SearchableVec::new(vec!["React", "Vue", "Angular"]);
             cx.new(|cx| {
@@ -2115,7 +2121,7 @@ mod tests {
     #[gpui::test]
     fn variable_item_height_follows_the_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let items = GrowingDelegate(SearchableVec::new(vec!["React", "Vue", "Svelte"]));
             GrowingProbe(cx.new(|cx| {
                 ComboboxState::new(items, vec![IndexPath::new(1)], window, cx).multiple(true)
@@ -2152,7 +2158,7 @@ mod tests {
         use crate::list::ListDelegate as _;
 
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             cx.new(|cx| {
                 ComboboxState::new(
@@ -2221,7 +2227,7 @@ mod tests {
     fn current_item_acceptance_closes_without_change(cx: &mut TestAppContext) {
         use crate::list::ListDelegate as _;
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         for through_list in [false, true] {
             let state = cx.update(|window, cx| {
                 cx.new(|cx| {
@@ -2247,7 +2253,7 @@ mod tests {
                     }
                 })
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|_, cx| {
                 assert!(!state.read(cx).state.open);
                 assert_eq!(state.read(cx).selected_values(), vec!["React"]);
@@ -2263,6 +2269,9 @@ mod tests {
     /// A page holding a combobox under retained views.
     #[cfg(feature = "gpui-fast")]
     mod retained {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -2299,7 +2308,7 @@ mod tests {
         fn drawing_a_combobox_again_leaves_the_page_around_it_retained(cx: &mut TestAppContext) {
             cx.update(crate::init);
             let renders = Rc::new(Cell::new(0));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let renders = renders.clone();
                 move |window, cx| {
                     let items = SearchableVec::new(vec!["Rust", "Go", "C++"]);

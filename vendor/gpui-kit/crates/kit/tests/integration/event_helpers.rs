@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::test::{TestEventExt, TestSupportExt, TestWindowExt};
 use gpui_kit::{
@@ -67,7 +70,7 @@ impl Render for Surface {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn ordinary_pointer_helpers_retain_held_modifiers(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Events::default()));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -103,7 +106,7 @@ fn ordinary_pointer_helpers_retain_held_modifiers(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn keyboard_steps_combine_held_and_parsed_modifiers(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Events::default()));
     let (handle, content) = common::open_window(cx, None, |_, cx| {
@@ -134,7 +137,7 @@ fn keyboard_steps_combine_held_and_parsed_modifiers(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn individual_pointer_steps_preserve_held_modifiers_and_button(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Events::default()));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -168,7 +171,7 @@ fn individual_pointer_steps_preserve_held_modifiers_and_button(cx: &mut TestAppC
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn key_steps_expose_repeat_and_allow_updates_before_release(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Events::default()));
     let (handle, content) = common::open_window(cx, None, |_, cx| {

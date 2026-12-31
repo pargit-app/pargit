@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -224,6 +227,9 @@ impl RenderOnce for Textarea {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[gpui::test]
@@ -242,7 +248,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let _ = cx.add_window_view(|window, cx| {
+        let _ = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| TextareaState::new(window, cx));
             assert!(Textarea::new(&state).paste_handler.is_none());
             let textarea = Textarea::new(&state).on_paste(|_, _, _| true);
@@ -267,7 +273,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let _ = cx.add_window_view(|window, cx| {
+        let _ = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| TextareaState::new(window, cx));
             assert!(Textarea::new(&state).token_hover_listener.is_none());
             let textarea = Textarea::new(&state).on_token_hover(|_, _, _| {});
@@ -297,7 +303,7 @@ mod tests {
 
         cx.update(crate::init);
         for soft_wrap in [true, false] {
-            let (view, cx) = cx.add_window_view(|window, cx| {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| {
                 Limited(cx.new(|cx| {
                     TextareaState::new(window, cx)
                         .auto_grow(1, 10)
@@ -305,7 +311,7 @@ mod tests {
                         .default_value("1\n2\n3\n4\n5\n6\n7\n8")
                 }))
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let field = view.read_with(cx, |view, _| view.0.clone());
             let text = field.read_with(cx, |field, _| field.text_bounds().unwrap());
             assert!(
@@ -318,7 +324,7 @@ mod tests {
                 delta: ScrollDelta::Pixels(point(px(0.), px(-1000.))),
                 ..Default::default()
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             field.read_with(cx, |field, _| {
                 assert_eq!(
                     text.size.height - field.scroll_offset().y,

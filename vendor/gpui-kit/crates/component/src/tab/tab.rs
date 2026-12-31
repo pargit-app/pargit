@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use crate::animation::{Lerp, ease_in_out_cubic};
@@ -1133,6 +1136,9 @@ impl RenderOnce for Tab {
 
 #[cfg(test)]
 pub(super) mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::tab::TabBar;
     use gpui::{Context, Corners, Render, ScaledPixels, TestAppContext, VisualTestContext};
@@ -1174,12 +1180,12 @@ pub(super) mod tests {
         build: fn(Tab) -> Tab,
     ) -> &mut VisualTestContext {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| TabBarTest {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| TabBarTest {
             variant,
             max_width,
             build,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx
     }
 
@@ -1373,7 +1379,7 @@ pub(super) mod tests {
         let cx = show(cx, TabVariant::Folder, None, |tab| tab.label("One"));
         // The list makes a tab its stop in one frame, for Tab to find in the next.
         cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.focus_next(cx));
         cx.simulate_keystrokes("right");
 

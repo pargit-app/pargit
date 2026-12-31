@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement, Interactivity, IntoElement, ParentElement,
@@ -332,13 +335,16 @@ impl RenderOnce for TableCaption {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Element as _, Modifiers, Render, TestAppContext, accesskit, point, px};
     use std::{cell::Cell, rc::Rc};
 
     #[gpui::test]
     fn table_projects_its_accessible_name(cx: &mut TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let mut node = accesskit::Node::new(Role::Table);
             Table::new("positions")
@@ -355,7 +361,7 @@ mod tests {
 
     #[gpui::test]
     fn row_and_cells_project_accessibility_indices(cx: &mut TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let mut row = accesskit::Node::new(Role::Row);
             TableRow::new("row", 3)
@@ -406,7 +412,7 @@ mod tests {
     #[gpui::test]
     fn table_forwards_children_instance_style_and_pointer_interaction(cx: &mut TestAppContext) {
         let clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, _| TableHarness { clicks }
         });

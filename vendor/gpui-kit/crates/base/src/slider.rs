@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use crate::ValueMapping;
 use std::ops::Range;
@@ -1202,6 +1205,9 @@ impl SliderState {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -1332,7 +1338,7 @@ mod tests {
         }
 
         for disabled in [false, true] {
-            let (_, cx) = cx.add_window_view(|_, cx| Thumb {
+            let (_, cx) = cx.add_window_view_leaked(|_, cx| Thumb {
                 state: cx.new(|_| SliderState::new()),
                 disabled,
             });
@@ -1362,7 +1368,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, cx| Focusable {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Focusable {
             state: cx.new(|_| SliderState::new()),
             focus: cx.focus_handle(),
         });
@@ -1391,7 +1397,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, cx| Volume {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Volume {
             state: cx.new(|_| SliderState::new().min(-50.).default_value(-20.)),
         });
         cx.update(|window, cx| {
@@ -1446,7 +1452,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, cx| Focusable {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Focusable {
             state: cx.new(|_| SliderState::new().step(5.).default_value(50.)),
             focus: cx.focus_handle(),
             disabled: false,
@@ -1617,7 +1623,7 @@ mod tests {
         state: SliderState,
         cx: &mut gpui::TestAppContext,
     ) -> (Entity<SliderState>, &mut gpui::VisualTestContext) {
-        let (holder, cx) = cx.add_window_view(|_, cx| Holder(cx.new(|_| state)));
+        let (holder, cx) = cx.add_window_view_leaked(|_, cx| Holder(cx.new(|_| state)));
         let state = holder.read_with(cx, |holder, _| holder.0.clone());
         state.update(cx, |state, _| {
             state.set_bounds(Bounds::new(
@@ -1868,7 +1874,7 @@ mod tests {
         }
 
         let reported = Rc::new(Cell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let reported = reported.clone();
             move |_, _| Probe(reported)
         });
@@ -1886,6 +1892,9 @@ mod tests {
     /// A slider's bar beside a view that reads its state, under retained views.
     #[cfg(feature = "gpui-fast")]
     mod retained {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -1943,7 +1952,7 @@ mod tests {
         #[gpui::test]
         fn drawing_a_slider_again_leaves_its_readers_retained(cx: &mut TestAppContext) {
             let renders = Rc::new(Cell::new(0));
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let renders = renders.clone();
                 move |_, cx| {
                     let state = cx.new(|_| SliderState::new());

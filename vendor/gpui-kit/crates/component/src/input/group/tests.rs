@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use super::*;
 use crate::input::{InputState, TextareaState};
 use gpui::{AppContext as _, TestAppContext};
@@ -82,6 +85,9 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
 
 #[cfg(feature = "test-support")]
 mod interaction {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::{Root, WindowExt as _};
     use gpui::{
@@ -200,7 +206,7 @@ mod interaction {
     }
 
     fn draw(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 

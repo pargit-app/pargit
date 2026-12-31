@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, AnyView, App, Bounds, ClickEvent, Element, ElementId, Entity, GlobalElementId,
     HighlightStyle, InspectorElementId, IntoElement, LayoutId, Pixels, Refineable as _, RenderOnce,
@@ -552,6 +555,9 @@ pub fn html(source: impl Into<SharedString>) -> TextView {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -579,16 +585,16 @@ mod tests {
     fn stateless_markdown_facade_settles_after_parsing(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let renders = Arc::new(AtomicUsize::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let renders = renders.clone();
             move |_, _| StatelessMarkdown { renders }
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let renders_after_redraw = renders.load(Ordering::Relaxed);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             renders.load(Ordering::Relaxed),
             renders_after_redraw,

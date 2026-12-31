@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::OnceCell, rc::Rc, time::Duration};
 
 use gpui::{App, Context, EventEmitter, Pixels, SharedString, Subscription, Task, WeakEntity};
@@ -395,6 +398,9 @@ pub(super) fn defer_session_update(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc, time::Duration};
 
     use gpui::{App, AppContext as _, Entity, Subscription, TestAppContext};
@@ -548,7 +554,7 @@ mod tests {
             f.audio().push(vec![i16::MAX / 2; 2_560], cx);
             f.sink().hypothesis("hello", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(f.status(cx), SpeechStatus::Recording);
         assert_eq!(f.recognizer.recorded.borrow().samples, 2_560);
         cx.read(|cx| {
@@ -561,7 +567,7 @@ mod tests {
             f.sink().phrase("Hello.", cx);
             f.sink().hypothesis(" How", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             cx.read(|cx| f.state.read(cx).transcript()),
             SharedString::from("Hello. How")
@@ -576,7 +582,7 @@ mod tests {
             f.sink().phrase(" How are you?", cx);
             f.sink().finish(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(f.status(cx), SpeechStatus::Idle);
         assert!(f.recognizer.recorded.borrow().dropped);
         assert_eq!(
@@ -597,13 +603,13 @@ mod tests {
         let f = Fixture::new(FakeRecognizer::default(), cx);
         f.state.update(cx, |state, cx| state.start(cx));
         cx.update(|cx| f.sink().hypothesis("half a sentence", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         f.state.update(cx, |state, cx| state.stop(cx));
         cx.executor().advance_clock(Duration::from_millis(900));
         assert_eq!(f.status(cx), SpeechStatus::Stopping);
         cx.executor().advance_clock(Duration::from_millis(200));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(f.status(cx), SpeechStatus::Idle);
         assert_eq!(f.take_events().last().unwrap(), "final:half a sentence");
@@ -615,7 +621,7 @@ mod tests {
         f.state.update(cx, |state, cx| state.start(cx));
         let stale = f.sink();
         cx.update(|cx| stale.phrase("draft", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         f.state.update(cx, |state, cx| state.cancel(cx));
         assert_eq!(f.status(cx), SpeechStatus::Idle);
@@ -628,7 +634,7 @@ mod tests {
             stale.phrase("late", cx);
             stale.finish(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(f.status(cx), SpeechStatus::Connecting);
         assert_eq!(
@@ -646,7 +652,7 @@ mod tests {
         let f = Fixture::new(FakeRecognizer::default(), cx);
         f.state.update(cx, |state, cx| state.start(cx));
         cx.update(|cx| f.audio().error(SpeechError::NoInputDevice, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(f.status(cx), SpeechStatus::Idle);
         assert!(f.recognizer.recorded.borrow().dropped);

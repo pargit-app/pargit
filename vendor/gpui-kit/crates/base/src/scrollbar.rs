@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{cell::Cell, ops::Deref, panic::Location, rc::Rc};
 
 use std::time::Duration;
@@ -2081,6 +2084,9 @@ impl Element for Scrollbar {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     use std::cell::{Cell, RefCell};
@@ -2544,7 +2550,7 @@ mod tests {
         content_size: Size<Pixels>,
     ) -> (&mut VisualTestContext, TestHandle) {
         let handle = TestHandle::new(content_size);
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollbarHarness {
                 handle,
@@ -2561,7 +2567,7 @@ mod tests {
     #[gpui::test]
     fn thumb_drag_reaches_content_end_when_track_includes_padding(cx: &mut TestAppContext) {
         let handle = TestHandle::new(size(px(100.), px(160.)));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollbarHarness {
                 handle,
@@ -2797,7 +2803,7 @@ mod tests {
             }
         }
         let handle = TestHandle::new(size(px(500.), px(500.)));
-        let (_, cx) = cx.add_window_view(|_, _| FixedGutterHarness(handle.clone()));
+        let (_, cx) = cx.add_window_view_leaked(|_, _| FixedGutterHarness(handle.clone()));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_click(point(px(90.), px(95.)), Modifiers::default());
         assert_eq!(
@@ -3050,7 +3056,7 @@ mod tests {
         cover: Bounds<Pixels>,
     ) -> (&mut VisualTestContext, TestHandle) {
         let handle = TestHandle::new(size(px(100.), px(500.)));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| CoveredHarness {
                 handle,
@@ -3079,7 +3085,7 @@ mod tests {
         let cover = Bounds::new(point(px(50.), px(0.)), size(px(50.), px(50.)));
         let (cx, handle) = covered_harness(cx, ScrollbarMode::Hover, cover);
         cx.simulate_mouse_move(point(px(95.), px(20.)), None, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Uncovered, but the bar never showed, so it takes no press.
         cx.simulate_click(point(px(95.), px(80.)), Modifiers::default());
@@ -3129,7 +3135,7 @@ mod tests {
     ) {
         let handle = TestHandle::new(size(px(100.), px(500.)));
         handle.set_offset(opens_at);
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollingContent {
                 handle,
@@ -3220,7 +3226,7 @@ mod tests {
         );
         // Base ships no motion, so the reveal is immediate.
         cx.simulate_mouse_move(point(px(95.), px(50.)), None, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.simulate_click(point(px(95.), px(80.)), Modifiers::default());
         assert!(handle.offset().y < px(0.));
@@ -3229,7 +3235,7 @@ mod tests {
     #[gpui::test]
     fn drag_notifications_are_throttled_and_deliver_the_latest_offset(cx: &mut TestAppContext) {
         let handle = TestHandle::new(size(px(100.), px(1000.)));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollbarHarness {
                 handle,
@@ -3259,7 +3265,7 @@ mod tests {
             cx.update(|window, cx| {
                 state.notify_drag(now + elapsed, interval, view.entity_id(), window, cx)
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         update(-10., Duration::ZERO, cx);
         cx.executor().advance_clock(Duration::from_millis(16));
@@ -3269,13 +3275,13 @@ mod tests {
         cx.update(|window, cx| {
             window.simulate_next_frame(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(observed.borrow().is_empty());
         cx.executor().advance_clock(Duration::from_millis(16));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(observed.borrow().is_empty());
         cx.executor().advance_clock(Duration::from_millis(2));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             *observed.borrow(),
             vec![px(-30.)],
@@ -3286,13 +3292,13 @@ mod tests {
         let next = state.get().last_update;
         handle.set_offset(point(px(0.), px(-40.)));
         cx.update(|window, cx| state.notify_drag(next, interval, view.entity_id(), window, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.set(state.get().with_unset_drag_pos(Instant::now()));
         handle.set_offset(point(px(0.), px(-50.)));
         cx.update(|_, cx| cx.notify(view.entity_id()));
         assert_eq!(*observed.borrow(), vec![px(-30.), px(-50.)]);
         cx.executor().advance_clock(interval);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             *observed.borrow(),
             vec![px(-30.), px(-50.)],
@@ -3321,7 +3327,7 @@ mod tests {
                         continue;
                     }
                     let handle = TestHandle::new(size(px(500.), px(500.)));
-                    let (view, cx) = cx.add_window_view({
+                    let (view, cx) = cx.add_window_view_leaked({
                         let handle = handle.clone();
                         move |_, _| ScrollbarHarness {
                             handle,
@@ -3389,7 +3395,7 @@ mod tests {
                         cx.observe(&view, move |_, _| notified.set(notified.get() + 1))
                     });
                     cx.executor().advance_clock(DEFAULT_IDLE);
-                    cx.run_until_parked();
+                    cx.run_until_parked_and_draw();
                     assert_eq!(
                         notified.get() == 0,
                         mode.is_always(),
@@ -3407,7 +3413,7 @@ mod tests {
                         redraw(cx);
                         notified.set(0);
                         cx.executor().advance_clock(DEFAULT_IDLE);
-                        cx.run_until_parked();
+                        cx.run_until_parked_and_draw();
                         assert!(notified.get() > 0, "{axis:?} {activity:?} -> {next_mode:?}");
                     }
                 }
@@ -3535,7 +3541,7 @@ mod tests {
                     let handle = TestHandle::new(size(px(content_size), px(content_size)));
                     handle.set_offset(point(px(-100.), px(-100.)));
                     let painted = Rc::new(Cell::new(Bounds::default()));
-                    let (_, cx) = cx.add_window_view({
+                    let (_, cx) = cx.add_window_view_leaked({
                         let handle = handle.clone();
                         let painted = painted.clone();
                         move |_, _| Root {
@@ -3821,7 +3827,7 @@ mod tests {
         let handle = TestHandle::new(size(px(500.), px(100.)));
         handle.set_offset(point(px(-400.), px(0.)));
         let thumb = Rc::new(Cell::new(Bounds::default()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             let thumb = thumb.clone();
             move |_, _| Root { handle, thumb }
@@ -3900,7 +3906,7 @@ mod tests {
     ) -> (&mut VisualTestContext, HeldThumb) {
         let handle = TestHandle::new(size(px(500.), px(500.)));
         let takes_release = Rc::new(Cell::new(false));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             let takes_release = takes_release.clone();
             move |_, _| DragHarness {
@@ -4017,7 +4023,7 @@ mod tests {
             // The hold reads the wall clock and its timer the test clock.
             std::thread::sleep(IDLE * 2);
             cx.executor().advance_clock(DEFAULT_IDLE);
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             let offset = thumb.handle.offset();
             cx.simulate_click(point(px(80.), px(95.)), Modifiers::default());
@@ -4077,7 +4083,7 @@ mod tests {
         }
 
         let state = ListState::new(10, ListAlignment::Top, px(1000.));
-        let (_, cx) = cx.add_window_view(|_, _| ListHarness(state.clone()));
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ListHarness(state.clone()));
         cx.simulate_resize(size(px(100.), px(100.)));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_mouse_down(

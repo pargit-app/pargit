@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -516,6 +519,9 @@ pub(super) fn replace_panel<M: OverlayMode>(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{AppContext as _, ParentElement, Render, SharedString, Styled, div};
     use gpui_base::input::CodeActionItem;
@@ -546,7 +552,7 @@ mod tests {
     #[gpui::test]
     fn reopening_search_reselects_the_query(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
@@ -606,7 +612,7 @@ mod tests {
     #[gpui::test]
     fn reopening_search_panel_preserves_the_previous_match(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).searchable(true)),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
@@ -646,7 +652,7 @@ mod tests {
     #[gpui::test]
     fn unchanged_content_keeps_the_overlay_signature(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).language("sql")),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
@@ -700,7 +706,7 @@ mod tests {
     #[gpui::test]
     fn dropping_the_editor_overlay_host_releases_its_menus(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         let editor =
             window.update(|window, cx| cx.new(|cx| crate::input::EditorState::new(window, cx)));
         let (completion, code_actions) = window.update(|window, cx| {
@@ -709,7 +715,7 @@ mod tests {
             (menus.completion.downgrade(), menus.code_actions.downgrade())
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(completion.upgrade().is_none());
         assert!(code_actions.upgrade().is_none());
     }
@@ -717,7 +723,7 @@ mod tests {
     #[gpui::test]
     fn editor_overlays_unregister_without_another_render(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         let editor =
             window.update(|window, cx| cx.new(|cx| crate::input::EditorState::new(window, cx)));
         let id = editor.entity_id();
@@ -747,7 +753,7 @@ mod tests {
     #[gpui::test]
     fn facade_materializes_all_base_overlay_sessions(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| OverlayProbe {
             state: cx.new(|cx| {
                 crate::input::EditorState::new(window, cx)
                     .language("sql")
@@ -843,7 +849,7 @@ mod tests {
             drop(ephemeral);
             owner
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(dropped_owner.upgrade().is_none());
     }
 
@@ -963,7 +969,7 @@ mod tests {
     #[gpui::test]
     fn a_reopened_completion_inserts_over_the_new_trigger(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| OverlayProbe {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| OverlayProbe {
             state: cx.new(|cx| crate::input::EditorState::new(window, cx).language("sql")),
         });
         let state = probe.read_with(cx, |probe, _| probe.state.clone());
@@ -1012,7 +1018,7 @@ mod tests {
                 ));
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|_, cx| {
             assert_eq!(state.read(cx).value().as_ref(), "foo second");
         });

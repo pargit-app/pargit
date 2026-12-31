@@ -4,6 +4,9 @@
 //! assistive technology as one that accepts input. [`A11yDisabledExt`] wraps the
 //! control's root element without adding a layout node, a focus stop or an
 //! accessibility node, and only marks the node it writes disabled.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, InteractiveElement,
     Interactivity, IntoElement, LayoutId, Pixels, Window, accesskit,
@@ -150,6 +153,9 @@ impl<E: Element> Element for A11yDisabled<E> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::sync::{Arc, Mutex};
 
     use gpui::{AppContext as _, Context, IntoElement, Render, RenderOnce, TestAppContext, canvas};
@@ -271,7 +277,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_control_marks_its_node_disabled(cx: &mut TestAppContext) {
         let captured: Captured = Arc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| Probe { captured }
         });
@@ -306,7 +312,7 @@ mod tests {
     #[gpui::test]
     fn the_test_support_snapshot_sees_the_flag(cx: &mut TestAppContext) {
         for disabled in [false, true] {
-            let (_, cx) = cx.add_window_view(move |_, _| Observed { disabled });
+            let (_, cx) = cx.add_window_view_leaked(move |_, _| Observed { disabled });
             cx.update(|window, cx| {
                 window.draw(cx).clear(cx);
                 let snapshot = crate::test_support::find(window, &[], &"switch".into())

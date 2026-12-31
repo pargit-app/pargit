@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -27,7 +30,7 @@ fn harness(
 ) -> (Rc<Cell<usize>>, &mut VisualTestContext) {
     cx.update(|cx| crate::init(cx));
     let clicks = Rc::new(Cell::new(0));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let clicks = clicks.clone();
         move |_, _| Harness { clicks, disabled }
     });

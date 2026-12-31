@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{AppContext, Empty, ListOffset, TestAppContext, px, size};
@@ -611,7 +614,7 @@ fn setting_or_clearing_a_syntax_highlighter_prepares_the_files_again(cx: &mut Te
         state.update(cx, |state, cx| {
             state.ensure_presentation(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             let presentation = &state.presentations()[0];
             let line = &file.lines(DiffSide::Modified)[0];

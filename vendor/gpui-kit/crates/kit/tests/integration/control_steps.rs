@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::component::{Disableable, button::Button, checkbox::Checkbox, switch::Switch};
@@ -55,7 +58,7 @@ impl Render for Controls {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
     cx: &mut TestAppContext,
 ) {
@@ -84,7 +87,7 @@ fn button_pointer_release_outside_cancels_activation_and_next_click_recovers(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));
@@ -130,7 +133,7 @@ fn checkbox_space_repeat_changes_controlled_value_once_on_release(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn switch_disabled_before_keyboard_release_cannot_request_a_value(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, content) = common::open_window(cx, None, |_, cx| cx.new(|_| Controls::default()));

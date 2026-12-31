@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 pub use crate::component_traits::{Collapsible, Disableable, Selectable};
 pub use crate::sizing::{Sizable, Size, StyleSized};
 use gpui::{
@@ -587,6 +590,9 @@ impl FocusRingLayer {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::rc::Rc;
 
     use gpui::{
@@ -631,12 +637,12 @@ mod tests {
     ) -> Vec<Quad> {
         cx.update(|cx| cx.set_reduce_motion(true));
         let slider = cx.new(|_| SliderState::new().default_value(50.));
-        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Harness {
+        let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view_leaked(|_, _| Harness {
             slider,
             disabled,
             build,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             // A tab bar places its indicator from the bounds of the last frame,
             // and GPUI Fast does not render an unchanged view again.

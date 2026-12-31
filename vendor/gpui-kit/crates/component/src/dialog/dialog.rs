@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use super::CONTENT_CONTEXT;
 use super::entrance::{DialogEntrance, EntranceSurface};
 use crate::root::WindowState;
@@ -1067,6 +1070,9 @@ impl RenderOnce for Dialog {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::dialog::AlertDialog;
     use gpui::{
@@ -1119,7 +1125,7 @@ pub(crate) mod tests {
         });
         let clicks = Rc::new(Cell::new(0));
         let counter = clicks.clone();
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|_| DialogHost { clicks: counter });
             crate::Root::new(view, window, cx)
         });
@@ -1133,7 +1139,7 @@ pub(crate) mod tests {
         build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
     ) {
         cx.update(|window, cx| window.open_dialog(cx, build));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         // Mount the layer and paint the current animation sample.
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -1181,7 +1187,7 @@ pub(crate) mod tests {
                     ))
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -1216,7 +1222,7 @@ pub(crate) mod tests {
     /// current value.
     fn frame(cx: &mut VisualTestContext) {
         cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn surface(cx: &mut VisualTestContext, layer_ix: usize) -> Bounds<Pixels> {
@@ -1247,7 +1253,7 @@ pub(crate) mod tests {
                 }
             });
             cx.update(|window, cx| window.close_dialog(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
     }
 
@@ -1420,7 +1426,7 @@ pub(crate) mod tests {
             dialog.title("Closing").child("body").margin_top(px(300.))
         });
 
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
@@ -1433,7 +1439,7 @@ pub(crate) mod tests {
         assert_eq!(surface(cx, 0).top(), px(300.));
 
         // Halfway through, the surface has slid up between rest and the top.
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION / 2);
         frame(cx);
         cx.update(|window, cx| assert_eq!(WindowState::read(window, cx).active_dialogs.len(), 1));
@@ -1444,7 +1450,7 @@ pub(crate) mod tests {
         );
 
         // Once the transition finishes the dialog leaves the window state.
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION / 2 + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
@@ -1491,7 +1497,7 @@ pub(crate) mod tests {
         let cx = window(cx, size(px(1000.), px(800.)));
         cx.update(|_, cx| cx.set_reduce_motion(false));
         open(cx, |dialog, _, _| dialog.title("First").child("body"));
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
@@ -1510,7 +1516,7 @@ pub(crate) mod tests {
             );
         });
 
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         // The old dialog is gone and the new one moves up to its layer.
@@ -1543,12 +1549,12 @@ pub(crate) mod tests {
         cx.update(|window, cx| background.focus_handle(cx).focus(window, cx));
 
         open(cx, |dialog, _, _| dialog.title("Closing").child("body"));
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| Dialog::defer_close_dialog(window, cx));
         frame(cx);
 
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
@@ -1574,7 +1580,7 @@ pub(crate) mod tests {
         cx.update(|window, cx| before.focus_handle(cx).focus(window, cx));
 
         open(cx, |dialog, _, _| dialog.title("Closing").child("body"));
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| Dialog::defer_close_dialog(window, cx));
         frame(cx);
@@ -1583,7 +1589,7 @@ pub(crate) mod tests {
         cx.update(|window, cx| after.focus_handle(cx).focus(window, cx));
         frame(cx);
 
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
@@ -1603,7 +1609,7 @@ pub(crate) mod tests {
             let cx = window(cx, size(px(1000.), px(800.)));
             cx.update(|_, cx| cx.set_reduce_motion(false));
             open(cx, |dialog, _, _| dialog.title("First").child("body"));
-            cx.background_executor.advance_clock(*ANIMATION_DURATION);
+            cx.background_executor().advance_clock(*ANIMATION_DURATION);
             frame(cx);
             cx.update(|window, cx| window.close_dialog(cx));
             frame(cx);
@@ -1616,7 +1622,7 @@ pub(crate) mod tests {
             });
             let during_exit = surface(cx, 1);
 
-            cx.background_executor
+            cx.background_executor()
                 .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
             frame(cx);
             frame(cx);
@@ -1634,7 +1640,7 @@ pub(crate) mod tests {
         open(cx, |dialog, _, _| dialog.title("First").child("body"));
         open(cx, |dialog, _, _| dialog.title("Second").child("body"));
 
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
@@ -1651,7 +1657,7 @@ pub(crate) mod tests {
             "the closing dialog still paints its exit"
         );
 
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
@@ -1682,7 +1688,7 @@ pub(crate) mod tests {
         cx.simulate_click(backdrop_point, gpui::Modifiers::default());
         assert_eq!(clicks.get(), 0, "an open dialog blocked the application");
 
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
@@ -1731,7 +1737,7 @@ pub(crate) mod tests {
                     alert.title("Alert").entrance(entrance)
                 });
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(surface(cx, 0).top(), px(80.));
@@ -1751,7 +1757,7 @@ pub(crate) mod tests {
                 .margin_top(px(300.))
                 .entrance(DialogEntrance::Fade)
         });
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| window.close_dialog(cx));
         frame(cx);
@@ -1761,7 +1767,7 @@ pub(crate) mod tests {
             "the exit should start fully visible"
         );
 
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(Duration::from_millis(90));
         frame(cx);
         let alpha = surface_alpha(cx);
@@ -1787,7 +1793,7 @@ pub(crate) mod tests {
                     .margin_top(px(300.))
                     .entrance(entrance)
             });
-            cx.background_executor
+            cx.background_executor()
                 .advance_clock(Duration::from_millis(40));
             frame(cx);
             let before = surface(cx, 0);
@@ -1797,7 +1803,7 @@ pub(crate) mod tests {
             frame(cx);
             assert_eq!(surface(cx, 0), before, "{entrance:?} jumped on close");
             assert!((surface_alpha(cx) - alpha).abs() < 0.001);
-            cx.background_executor
+            cx.background_executor()
                 .advance_clock(Duration::from_millis(20));
             frame(cx);
             assert!(surface_alpha(cx) < alpha);
@@ -1835,7 +1841,7 @@ pub(crate) mod tests {
                         ),
                     )
             });
-            cx.background_executor.advance_clock(*ANIMATION_DURATION);
+            cx.background_executor().advance_clock(*ANIMATION_DURATION);
             frame(cx);
             let button = cx.debug_bounds("exit-button").unwrap().center();
             cx.simulate_click(button, gpui::Modifiers::default());
@@ -1908,7 +1914,7 @@ pub(crate) mod tests {
                 .footer(Button::new("save").label("Save"))
         });
         // Let the entrance finish so the surface is at its resting size.
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         let ring = cx
@@ -2016,7 +2022,7 @@ pub(crate) mod tests {
             });
             focus.focus(window, cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, _| {
@@ -2057,7 +2063,7 @@ pub(crate) mod tests {
         cx.update(|window, cx| assert!(input.focus_handle(cx).is_focused(window)));
 
         cx.update(|window, cx| window.close_dialog(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, _| assert!(background.is_focused(window)));
     }
@@ -2144,17 +2150,17 @@ pub(crate) mod tests {
                 .title("Below")
                 .child(Button::new("trigger").label("Delete").track_focus(&tracked))
         });
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| trigger.focus(window, cx));
         frame(cx);
 
         open(cx, |dialog, _, _| dialog.title("Confirm").child("body"));
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| Dialog::defer_close_dialog(window, cx));
         frame(cx);
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, _| assert!(trigger.is_focused(window)));
@@ -2180,11 +2186,11 @@ pub(crate) mod tests {
         frame(cx);
 
         open(cx, |dialog, _, _| dialog.title("Confirm").child("body"));
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         cx.update(|window, cx| Dialog::defer_close_dialog(window, cx));
         frame(cx);
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, _| assert!(trigger.is_focused(window)));
@@ -2216,12 +2222,12 @@ pub(crate) mod tests {
         open(cx, |dialog, _, _| {
             dialog.title("Delete this row?").child("body")
         });
-        cx.background_executor.advance_clock(*ANIMATION_DURATION);
+        cx.background_executor().advance_clock(*ANIMATION_DURATION);
         frame(cx);
         show_trigger.set(false);
         cx.update(|window, cx| Dialog::defer_close_dialog(window, cx));
         frame(cx);
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(*ANIMATION_DURATION + Duration::from_millis(1));
         frame(cx);
         cx.update(|window, cx| {
@@ -2255,7 +2261,7 @@ pub(crate) mod tests {
                     }))
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| button.focus(window, cx));
         frame(cx);
@@ -2315,7 +2321,7 @@ pub(crate) mod tests {
             open(cx, move |dialog, _, _| {
                 dialog.title("Fading").child("body").entrance(entrance)
             });
-            cx.background_executor
+            cx.background_executor()
                 .advance_clock(Duration::from_millis(20));
             frame(cx);
 
@@ -2464,7 +2470,7 @@ pub(crate) mod tests {
                     })
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         frame(cx);
         frame(cx);
         assert!(
@@ -2544,7 +2550,7 @@ pub(crate) mod tests {
                 })
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         frame(cx);
         frame(cx);
         let keystroke = Keystroke::parse("enter").unwrap();
@@ -2568,7 +2574,7 @@ pub(crate) mod tests {
                 })
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         frame(cx);
         frame(cx);
         let keystroke = Keystroke::parse("enter").unwrap();
@@ -2661,7 +2667,7 @@ pub(crate) mod tests {
                         })
                 })
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             frame(cx);
             frame(cx);
             variant.set(to);
@@ -2730,14 +2736,14 @@ pub(crate) mod tests {
                         ),
                 )
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| focus.focus(window, cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.update(|window, _| focus.is_focused(window)));
 
         press_key(cx, "enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(confirmed.get(), 0, "enter does not confirm the dialog");
         assert!(

@@ -78,6 +78,9 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
 
 - [x] Add GPUI `main` at a pinned rev with one `[patch.crates-io]` block; vendor GPUI Kit and build it against that rev
 - [x] Duplicate-crate check (`cargo tree -d`) in CI, limited to GPUI crates
+- [x] Run GPUI Kit's tests on GPUI `main`, ported at sync time, with `scripts/test-gpui-kit.sh` and the `GPUI Kit` workflow (ADR 0011).
+  4,479 tests run; they found that Kit gave AccessKit every item's position in its set one place early, now fixed
+- [ ] Diagnose the 57 Kit tests that `scripts/test-gpui-kit.sh` skips, and fix Kit or the shims, or record why a test cannot pass on `main`
 - [ ] Weekly GPUI rev bump workflow (build and test on Windows, PR with release-note fragments)
 - [ ] Render the commit graph of rust-lang/rust (358k commits; 100k is the floor) through gix, in these PRs:
   - [x] `pargit-git`: write a commit-graph file if missing, then stream commits from all refs and stashes in date order (#21)

@@ -1,5 +1,8 @@
 //! Run with `cargo run -p gpui-base-examples --bin scroll_bounce --release`.
 //! Trackpad gestures exercise the same viewport wrapper as the iOS host.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -173,6 +176,9 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{MouseDownEvent, MouseMoveEvent, MouseUpEvent, TestAppContext};
     use gpui_base::ScrollbarHandle;
@@ -180,7 +186,7 @@ mod tests {
     #[gpui::test]
     fn mouse_drag_scrolls_and_stretches_the_example_list(cx: &mut TestAppContext) {
         cx.update(gpui_base::init);
-        let (view, cx) = cx.add_window_view(|_, _| Example {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Example {
             list: ListState::new(120, ListAlignment::Top, px(200.)).measure_all(),
             short: ScrollHandle::new(),
             enabled: true,

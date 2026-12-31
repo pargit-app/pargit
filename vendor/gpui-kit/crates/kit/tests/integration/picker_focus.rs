@@ -4,6 +4,9 @@
 //! Keys go through `simulate_keystrokes`, not `press`: `press` redraws the
 //! window after each key, which hides a list that closed without asking for a
 //! frame of its own.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_kit::base::Root;
@@ -126,7 +129,7 @@ fn open(
         window.render_frame(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let keys = if layout.before {
         "tab tab tab enter"
     } else {
@@ -165,7 +168,7 @@ fn count_closed(picker: &Picker, cx: &mut TestAppContext) -> (Rc<Cell<usize>>, S
     (closed, subscription)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_and_shift_tab_leave_an_open_picker_for_the_controls_beside_it(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for (combobox, searchable) in Picker::ALL {
@@ -185,7 +188,7 @@ fn tab_and_shift_tab_leave_an_open_picker_for_the_controls_beside_it(cx: &mut Te
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_picker_that_loses_focus_draws_its_list_closed(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for (combobox, searchable) in Picker::ALL {
@@ -193,7 +196,7 @@ fn a_picker_that_loses_focus_draws_its_list_closed(cx: &mut TestAppContext) {
         // The application moves focus, so no key closes the list first.
         cx.update_window(handle.into(), |_, window, cx| window.focus_next(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(
             !is_open(handle, &picker, cx),
             "combobox: {combobox}, searchable: {searchable}"
@@ -220,7 +223,7 @@ fn focused_buttons(
     .unwrap()
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn leaving_an_open_picker_at_the_end_of_the_window_wraps_around(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for (combobox, searchable) in Picker::ALL {
@@ -257,7 +260,7 @@ impl Render for Background {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn leaving_an_open_picker_at_the_end_of_a_dialog_stays_in_the_dialog(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -349,7 +352,7 @@ fn open_tall(cx: &mut TestAppContext, combobox: bool) -> (WindowHandle<Root>, Pi
     (handle, picker)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn leaving_an_open_picker_scrolls_to_the_control_it_wraps_around_to(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for combobox in [false, true] {
@@ -363,12 +366,12 @@ fn leaving_an_open_picker_scrolls_to_the_control_it_wraps_around_to(cx: &mut Tes
         };
         assert_eq!(is_first_shown(cx), (false, false), "combobox: {combobox}");
         cx.simulate_keystrokes(handle.into(), "tab");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(is_first_shown(cx), (true, true), "combobox: {combobox}");
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn an_open_picker_keeps_the_focus_when_the_application_takes_tab(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);

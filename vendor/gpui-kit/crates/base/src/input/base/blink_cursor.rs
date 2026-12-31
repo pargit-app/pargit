@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{App, Context, Pixels, Subscription, Task, px};
 use std::time::Duration;
 use web_time::Instant;
@@ -199,6 +202,9 @@ impl BlinkCursor {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{AppContext as _, Entity, TestAppContext};
     use std::{cell::Cell, rc::Rc};
@@ -223,13 +229,13 @@ mod tests {
     }
 
     fn advance(cx: &mut TestAppContext, duration: Duration) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(duration);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn assert_idle(cursor: &Entity<BlinkCursor>, visible: bool, cx: &mut TestAppContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let notifications = Rc::new(Cell::new(0usize));
         let count = notifications.clone();
         let _observer = cx.update(|cx| cx.observe(cursor, move |_, _| count.set(count.get() + 1)));
@@ -247,19 +253,19 @@ mod tests {
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
         // Only a focused input blinks, and only a blinking cursor pauses.
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         for _ in 0..5 {
             cursor.update(cx, |cursor, cx| cursor.pause(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.executor().advance_clock(Duration::from_millis(200));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
         }
         cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
         cx.executor().advance_clock(INTERVAL);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
     }
 
@@ -271,17 +277,17 @@ mod tests {
         // the focus observer; the second start must not hide the new cursor.
         cursor.update(cx, |cursor, cx| cursor.start(cx));
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
 
         // The restart drops the first cycle's timer, so the cursor stays
         // visible for a full interval before it blinks off.
         cx.executor()
             .advance_clock(INTERVAL - Duration::from_millis(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
         cx.executor().advance_clock(Duration::from_millis(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
     }
 
@@ -292,19 +298,19 @@ mod tests {
 
         // What a programmatic `set_value` on an unfocused input does.
         cursor.update(cx, |cursor, cx| cursor.pause(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(PAUSE_DELAY);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
 
         let notifies = Rc::new(Cell::new(0usize));
         let counter = notifies.clone();
         let _observer =
             cx.update(|cx| cx.observe(&cursor, move |_, _| counter.set(counter.get() + 1)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.executor().advance_clock(INTERVAL * 6);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             notifies.get(),
@@ -317,23 +323,23 @@ mod tests {
     fn blurring_a_paused_cursor_leaves_the_next_focus_blinking(cx: &mut TestAppContext) {
         let cursor = cx.new(BlinkCursor::new);
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Typing pauses the blink, then the input is blurred before the pause
         // elapses: tabbing away right after a keystroke does exactly this.
         cursor.update(cx, |cursor, cx| cursor.pause(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cursor.update(cx, |cursor, cx| cursor.stop(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
 
         // Focusing again shows the cursor and blinks it, rather than leaving a
         // stale pause to swallow the start.
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
         cx.executor().advance_clock(INTERVAL);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
     }
 
@@ -341,25 +347,25 @@ mod tests {
     fn stopping_a_paused_cursor_ends_the_blink_loop(cx: &mut TestAppContext) {
         let cursor = cx.new(BlinkCursor::new);
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cursor.update(cx, |cursor, cx| cursor.pause(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cursor.update(cx, |cursor, cx| cursor.stop(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let notifications = Rc::new(Cell::new(0usize));
         let count = notifications.clone();
         let _observer = cx.update(|cx| cx.observe(&cursor, move |_, _| count.set(count.get() + 1)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.executor().advance_clock(Duration::from_secs(3));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
         assert_eq!(notifications.get(), 0, "a stopped cursor kept blinking");
 
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(cursor.read_with(cx, |cursor, _| cursor.visible()));
     }
 
@@ -367,17 +373,17 @@ mod tests {
     fn stopping_a_blinking_cursor_ends_the_blink_loop(cx: &mut TestAppContext) {
         let cursor = cx.new(BlinkCursor::new);
         cursor.update(cx, |cursor, cx| cursor.start(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cursor.update(cx, |cursor, cx| cursor.stop(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let notifications = Rc::new(Cell::new(0usize));
         let count = notifications.clone();
         let _observer = cx.update(|cx| cx.observe(&cursor, move |_, _| count.set(count.get() + 1)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.executor().advance_clock(Duration::from_secs(3));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!cursor.read_with(cx, |cursor, _| cursor.visible()));
         assert_eq!(notifications.get(), 0, "a stopped cursor kept blinking");

@@ -1,0 +1,75 @@
+name: GPUI Kit
+
+# Runs GPUI Kit's own tests on the GPUI `main` that Pargit builds (ADR 0011).
+# A cold build of Kit's tests takes longer than the 10-minute PR budget allows, so this runs outside the PR gate:
+# - on a PR that changes vendored Kit, the scripts that port and run its tests, or GPUI's rev
+# - nightly on main; a failure opens or updates a `nightly-failure` issue
+# - manually from the Actions tab on any branch
+# It is not a required check.
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - vendor/gpui-kit/**
+      - scripts/port-gpui-kit-tests.sh
+      - scripts/sync-gpui-kit.sh
+      - scripts/test-gpui-kit.sh
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/gpui-kit.yml
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Kit tests (windows-latest)
+    # The event name keeps a manual run on main from cancelling the nightly run,
+    # which would open a false nightly-failure issue.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: gpui-kit
+      - run: scripts/test-gpui-kit.sh --no-fail-fast
+        shell: bash
+
+  report:
+    name: Report nightly failure
+    needs: test
+    if: always() && github.event_name == 'schedule' && needs.test.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the nightly-failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          title="Nightly GPUI Kit tests are failing"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="The nightly run of GPUI Kit's tests on \`$GITHUB_SHA\` ended with \`$RESULT\`: $run_url
+
+          Run \`scripts/test-gpui-kit.sh\` locally to reproduce it."
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label nightly-failure \
+            --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --label nightly-failure --body "$body"
+          fi

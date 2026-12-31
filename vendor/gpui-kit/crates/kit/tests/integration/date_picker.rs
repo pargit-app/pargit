@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     Disableable,
@@ -26,7 +29,7 @@ impl Render for Schedule {
         )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut id: Option<ElementId> = None;
@@ -68,7 +71,7 @@ async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppCon
         window.click("calendar-2026-09-16-0-2", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id.clone()).value(), Some("2026/09/16"));
@@ -83,7 +86,7 @@ async fn date_picker_opens_selects_preset_clears_and_cancels(cx: &mut TestAppCon
     })
     .unwrap();
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn disabled_date_picker_does_not_open(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut id: Option<ElementId> = None;
@@ -137,7 +140,7 @@ fn at(value: &str) -> jiff::civil::DateTime {
     jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", value).unwrap()
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut id: Option<ElementId> = None;
@@ -161,7 +164,7 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
         window.click("calendar-2026-09-16-0-2", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         // Picking a date keeps the popup open so the time can be edited next.
@@ -173,7 +176,7 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
         window.press("up", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id.clone()).value(), Some("2026/09/16 08:45:01"));
@@ -181,7 +184,7 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
         window.click("calendar-2026-09-16-0-2", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id.clone()).expanded(), Some(false));
@@ -201,7 +204,7 @@ fn date_time_picker_reports_each_edit_and_stays_open(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut id: Option<ElementId> = None;
@@ -230,7 +233,7 @@ fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
         }
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id.clone()).value(), Some("2026/09/15 09:30 PM"));
@@ -244,7 +247,7 @@ fn twelve_hour_picker_types_the_period(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut id: Option<ElementId> = None;
@@ -277,7 +280,7 @@ fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
         window.click("calendar-2026-09-18-0-2", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         // A complete range closes the popup, as in any date-only picker.
@@ -296,7 +299,7 @@ fn range_picker_edits_dates_only(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn date_formatter_changes_only_the_displayed_value(cx: &mut TestAppContext) {
     use std::{cell::Cell, rc::Rc};
 
@@ -331,7 +334,7 @@ fn date_formatter_changes_only_the_displayed_value(cx: &mut TestAppContext) {
 
     pattern.set("%d à %H:%M");
     cx.update(|cx| cx.refresh_windows());
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     view.read_with(cx, |view, _| assert!(view.changes.is_empty()));
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -340,7 +343,7 @@ fn date_formatter_changes_only_the_displayed_value(cx: &mut TestAppContext) {
         window.click("calendar-2026-09-16-0-2", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id).value(), Some("16 à 08:45"));
@@ -353,7 +356,7 @@ fn date_formatter_changes_only_the_displayed_value(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn date_formatter_receives_only_complete_ranges(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let start = Some(at("2026-09-15 09:00:00"));

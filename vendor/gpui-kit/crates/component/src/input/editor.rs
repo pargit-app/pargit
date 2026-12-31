@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -199,6 +202,9 @@ impl RenderOnce for Editor {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::input::{
         EditorState, GutterColumn, InputHit, InputHitArea, SelectAll, default_context_menu,
@@ -211,7 +217,7 @@ mod tests {
     #[gpui::test]
     fn test_editor_gutter_style_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| {
+        cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx));
             let defaults = GutterStyle::default()
                 .with_gap(px(12.))
@@ -251,7 +257,7 @@ mod tests {
     #[gpui::test]
     fn gutter_overrides_and_removal_reach_the_rendered_editor(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| GutterHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| GutterHarness {
             state: cx.new(|cx| EditorState::new(window, cx).default_value("hello\nworld")),
             overrides: None,
         });
@@ -378,7 +384,7 @@ mod tests {
         });
         let spacing_edges = Rc::new(Cell::new((px(0.), px(0.))));
         let mut view = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| GutterHarness {
                 state: cx.new(|cx| {
                     EditorState::new(window, cx)
@@ -458,7 +464,7 @@ mod tests {
     fn line_height(cx: &mut TestAppContext, text_size: Option<Pixels>) -> Pixels {
         cx.update(crate::init);
         let mut state = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("fn main() {}"));
             state = Some(editor.clone());
             Harness {
@@ -505,7 +511,7 @@ mod tests {
     fn top_inset(cx: &mut TestAppContext, size: Option<Size>) -> (Pixels, Pixels) {
         cx.update(crate::init);
         let mut state = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("fn main() {}"));
             state = Some(editor.clone());
             SizedHarness {
@@ -546,7 +552,7 @@ mod tests {
     fn a_gutter_on_the_right_keeps_the_padding_it_has_on_the_left(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let mut state = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("fn main() {}"));
             state = Some(editor.clone());
             Harness {
@@ -577,7 +583,7 @@ mod tests {
         use gpui::EntityInputHandler as _;
         cx.update(crate::init);
         let mut state = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).language("plaintext"));
             // Plain-text defaults apply before the first render.
             editor.update(cx, |state, cx| {
@@ -632,7 +638,7 @@ mod tests {
             )
         });
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| {
+        cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).language("PYTHON"));
             editor.update(cx, |state, cx| {
                 state.replace_text_in_range(None, "«", window, cx);
@@ -657,7 +663,7 @@ mod tests {
     fn syntax_follows_language_before_first_render_and_after_switch(cx: &mut TestAppContext) {
         use gpui::EntityInputHandler as _;
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| {
+        cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| {
                 EditorState::new(window, cx)
                     .language("python")
@@ -697,7 +703,7 @@ mod tests {
             ("x = \"value\"", 10, "(", "x = \"value(\""),
         ] {
             let mut state = None;
-            let (_, cx) = cx.add_window_view(|window, cx| {
+            let (_, cx) = cx.add_window_view_leaked(|window, cx| {
                 let editor = cx.new(|cx| EditorState::new(window, cx).default_value(before));
                 state = Some(editor.clone());
                 Harness {
@@ -731,7 +737,7 @@ mod tests {
             )
         });
         let mut state = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).language("rust"));
             state = Some(editor.clone());
             Harness {
@@ -770,7 +776,7 @@ mod tests {
 
         cx.update(crate::init);
         let mut editor = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx).default_value("first\nsecond"));
             editor = Some(state.clone());
             Harness {
@@ -817,7 +823,7 @@ mod tests {
         cx.update(crate::init);
         let mut editor = None;
         let mut harness = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx).default_value("first\nsecond"));
             editor = Some(state.clone());
             harness = Some(cx.entity());
@@ -908,7 +914,7 @@ mod tests {
         cx.update(crate::init);
         let opened: Rc<std::cell::RefCell<Vec<_>>> = Default::default();
         let mut editor = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx).default_value("one\ntwo\nthree"));
             editor = Some(state.clone());
             MenuHarness {
@@ -938,7 +944,7 @@ mod tests {
         for position in [gutter, text] {
             cx.simulate_mouse_down(position, gpui::MouseButton::Right, Default::default());
             cx.simulate_mouse_up(position, gpui::MouseButton::Right, Default::default());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         let defaults = default_context_menu(
@@ -960,7 +966,7 @@ mod tests {
         cx.update(crate::init);
         let opened: Rc<std::cell::RefCell<Vec<_>>> = Default::default();
         let mut editor = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx).default_value("one\ntwo\nthree"));
             editor = Some(state.clone());
             MenuHarness {
@@ -978,7 +984,7 @@ mod tests {
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         cx.simulate_keystrokes("shift-f10");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let opened = opened.borrow();
         assert_eq!(opened.len(), 1, "Shift+F10 opens the editor's own menu");
@@ -1019,7 +1025,7 @@ mod tests {
         cx.update(crate::init);
         let outer: Rc<std::cell::Cell<usize>> = Default::default();
         let mut editor = None;
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| {
                 EditorState::new(window, cx)
                     .default_value("one")
@@ -1036,7 +1042,7 @@ mod tests {
         VisualTestContext::update(cx, |window, cx| window.draw(cx).clear(cx));
 
         cx.simulate_keystrokes("shift-f10");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(outer.get(), 1);
     }
@@ -1053,7 +1059,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let _ = cx.add_window_view(|window, cx| {
+        let _ = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx));
             assert!(Editor::new(&state).paste_handler.is_none());
             let editor = Editor::new(&state).on_paste(|_, _, _| true);

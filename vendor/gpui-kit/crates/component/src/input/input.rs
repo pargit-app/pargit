@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder as _;
@@ -1089,6 +1092,9 @@ impl RenderOnce for Input {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::ElementExt as _;
     use crate::input::AnyInputState;
@@ -1272,7 +1278,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (form, cx) = cx.add_window_view(|window, cx| Form {
+        let (form, cx) = cx.add_window_view_leaked(|window, cx| Form {
             unindexed: cx.new(|cx| InputState::new(window, cx)),
             input: cx.new(|cx| InputState::new(window, cx)),
             textarea: cx.new(|cx| TextareaState::new(window, cx)),
@@ -1310,7 +1316,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let _ = cx.add_window_view(|window, cx| {
+        let _ = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| InputState::new(window, cx));
 
             assert!(Input::new(&state).paste_handler.is_none());
@@ -1378,7 +1384,7 @@ mod tests {
         let settle = |cx: &mut gpui::VisualTestContext| {
             cx.executor()
                 .advance_clock(std::time::Duration::from_secs(1));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         settle(cx);
         let edited = cx.update(|_, cx| editor.read(cx).fold_candidates().to_vec());
@@ -1503,7 +1509,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let _ = cx.add_window_view(|window, cx| {
+        let _ = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| InputState::new(window, cx));
 
             assert!(Input::new(&state).token_hover_listener.is_none());
@@ -1558,7 +1564,7 @@ mod tests {
         cx.update(crate::init);
         let emitted = Rc::new(RefCell::new(None));
         let captured = emitted.clone();
-        let (probe, cx) = cx.add_window_view(move |window, cx| InputA11yProbe {
+        let (probe, cx) = cx.add_window_view_leaked(move |window, cx| InputA11yProbe {
             state: cx.new(|cx| InputState::new(window, cx).default_value("initial")),
             emitted,
             disabled: false,
@@ -1637,7 +1643,7 @@ mod tests {
         cx.update(crate::init);
         let emitted = Rc::new(RefCell::new(Vec::new()));
         let captured = emitted.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| InputA11yProbe {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| InputA11yProbe {
             states: std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx))),
             emitted,
         });
@@ -1739,7 +1745,7 @@ mod tests {
                 let _ = window.draw(cx);
             });
             cx.update(|window, cx| expected.focus_handle(cx).focus(window, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 let _ = window.draw(cx);
             });
@@ -1749,7 +1755,7 @@ mod tests {
             );
 
             cx.update(|window, cx| other_focus.clone().focus(window, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 let _ = window.draw(cx);
             });
@@ -1815,7 +1821,7 @@ mod tests {
             let _ = window.draw(cx);
         });
         cx.update(|window, cx| input.focus_handle(cx).focus(window, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1834,7 +1840,7 @@ mod tests {
             });
             other_focus.focus(window, cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1856,7 +1862,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (probe, cx) = cx.add_window_view(|window, cx| {
+        let (probe, cx) = cx.add_window_view_leaked(|window, cx| {
             Probe(cx.new(|cx| InputState::new(window, cx).default_value("quick select value")))
         });
         cx.update(|window, cx| {
@@ -1924,7 +1930,7 @@ mod tests {
         });
         for (text_color, expected) in [(None, foreground), (Some(gpui::red()), gpui::red())] {
             let color = Rc::new(std::cell::Cell::new(None));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let color = color.clone();
                 move |window, cx| BareInput {
                     state: cx.new(|cx| InputState::new(window, cx)),
@@ -1932,7 +1938,7 @@ mod tests {
                     text_color,
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(color.get(), Some(expected));
         }
@@ -1990,7 +1996,7 @@ mod tests {
         cx.update(crate::init);
         let prefix_focus = cx.update(|cx| cx.focus_handle());
         let suffix_clicks = Rc::new(Cell::new(0usize));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let prefix_focus = prefix_focus.clone();
             let suffix_clicks = suffix_clicks.clone();
             move |window, cx| PaddingClickHarness {

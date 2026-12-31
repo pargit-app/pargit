@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -169,6 +172,9 @@ impl RenderOnce for HoverCard {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::{button::Button, h_flex};
     use gpui::{Context, Render, point, px};
@@ -212,10 +218,10 @@ mod tests {
     #[gpui::test]
     fn trigger_style_is_applied_to_the_trigger_container(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, _| TriggerStyleHarness { styled: false });
+        let (view, cx) = cx.add_window_view_leaked(|_, _| TriggerStyleHarness { styled: false });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_mouse_move(point(px(110.), px(110.)), None, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             window.draw(cx).clear(cx);

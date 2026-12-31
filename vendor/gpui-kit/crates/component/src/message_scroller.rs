@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{ops::Range, time::Duration};
 
 use gpui::{
@@ -784,6 +787,9 @@ impl gpui::Element for Settled {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::Sizable as _;
     use gpui::AppContext as _;
@@ -836,12 +842,12 @@ mod tests {
     fn test_logical_scroll_top_reports_the_row_at_the_top(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.new(|cx| MessageScrollerState::new(30, cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
         let draw = |cx: &mut gpui::VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 _ = window.draw(cx);
             });
@@ -879,12 +885,12 @@ mod tests {
     fn test_scroll_to_offset_restores_a_saved_position(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.new(|cx| MessageScrollerState::new(30, cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
         let draw = |cx: &mut gpui::VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 _ = window.draw(cx);
             });
@@ -950,12 +956,12 @@ mod tests {
     ) -> Pixels {
         let state = cx.new(|cx| MessageScrollerState::new(rows, cx).with_alignment(alignment));
         let painted = std::rc::Rc::<std::cell::RefCell<Vec<_>>>::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let painted = painted.clone();
             move |_, _| PaintedRowsHarness { state, painted }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         painted.borrow_mut().clear();
         // Refresh first: GPUI Fast reuses a clean frame without prepainting
         // its rows again, which would leave `painted` empty.
@@ -997,12 +1003,12 @@ mod tests {
         cx.update(crate::init);
         let state =
             cx.new(|cx| MessageScrollerState::new(30, cx).with_alignment(ListAlignment::Bottom));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
         let draw = |cx: &mut gpui::VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 _ = window.draw(cx);
             });
@@ -1057,12 +1063,12 @@ mod tests {
             .new(|cx| MessageScrollerState::new(ROWS, cx).with_uniform_item_height(px(ROW_HEIGHT)));
         let plain = cx.new(|cx| MessageScrollerState::new(ROWS, cx));
         let max_offset = |state: Entity<MessageScrollerState>, cx: &mut gpui::TestAppContext| {
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let state = state.clone();
                 move |_, _| ScrollerHarness { state }
             });
             for _ in 0..2 {
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 cx.update(|window, cx| {
                     _ = window.draw(cx);
                 });
@@ -1112,7 +1118,7 @@ mod tests {
                 .with_uniform_item_height(px(40.))
                 .with_alignment(alignment)
         });
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
@@ -1124,7 +1130,7 @@ mod tests {
     }
 
     fn draw(cx: &mut gpui::VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1357,12 +1363,12 @@ mod tests {
     fn the_scrollbar_drag_range_reaches_the_end_of_the_content(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.new(|cx| MessageScrollerState::new(10, cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
         let draw = |cx: &mut gpui::VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 _ = window.draw(cx);
             });
@@ -1428,11 +1434,11 @@ mod tests {
         let extent = |cx: &mut gpui::TestAppContext,
                       state: Entity<MessageScrollerState>,
                       list_style: StyleRefinement| {
-            let (_, context) = cx.add_window_view({
+            let (_, context) = cx.add_window_view_leaked({
                 let state = state.clone();
                 move |_, _| PaddedScrollerHarness { state, list_style }
             });
-            context.run_until_parked();
+            context.run_until_parked_and_draw();
             context.update(|window, cx| {
                 _ = window.draw(cx);
                 state.read(cx).list_state.max_offset_for_scrollbar().y
@@ -1536,7 +1542,7 @@ mod tests {
     fn a_new_transcript_shows_its_bottom_fade_from_the_first_frame(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| opened_at(Some(100), cx));
-        let (view, cx) = cx.add_window_view(move |_, _| FadeHarness { state });
+        let (view, cx) = cx.add_window_view_leaked(move |_, _| FadeHarness { state });
         draw_once(cx);
         assert!(fade_shown(cx), "the fade shows in the first frame");
         draw_once(cx);
@@ -1568,7 +1574,7 @@ mod tests {
     fn the_bottom_fade_goes_at_the_end(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| opened_at(Some(100), cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| FadeHarness { state }
         });
@@ -1577,7 +1583,7 @@ mod tests {
         assert!(fade_shown(cx));
         state.update(cx, |state, cx| state.scroll_to_end(cx));
         for _ in 0..30 {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             draw_once(cx);
             cx.executor().advance_clock(Duration::from_millis(20));
         }
@@ -1599,12 +1605,12 @@ mod tests {
             let state = state.clone();
             move |cx| cx.observe(&state, move |_, _| notified.set(notified.get() + 1))
         });
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ScrollerHarness { state }
         });
         let draw = |cx: &mut gpui::VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 _ = window.draw(cx);
             });

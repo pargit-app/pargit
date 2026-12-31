@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Div, ImageSource, ImageStyle, InteractiveElement, Interactivity, IntoElement,
     ParentElement, RenderOnce, StyleRefinement, Styled, StyledImage, Window, div, img,
@@ -150,6 +153,9 @@ impl RenderOnce for AvatarFallback {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Render, prelude::FluentBuilder as _, px};
 
@@ -179,7 +185,7 @@ mod tests {
 
     #[gpui::test]
     fn image_slot_takes_precedence_over_fallback(cx: &mut gpui::TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| Harness { image: true });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness { image: true });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("avatar-image").is_some());
         assert!(cx.debug_bounds("avatar-fallback").is_none());
@@ -187,7 +193,7 @@ mod tests {
 
     #[gpui::test]
     fn fallback_renders_without_an_image(cx: &mut gpui::TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| Harness { image: false });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness { image: false });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("avatar-image").is_none());
         assert!(cx.debug_bounds("avatar-fallback").is_some());

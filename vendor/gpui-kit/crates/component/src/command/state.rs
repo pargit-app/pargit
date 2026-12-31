@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::A11yDisabledExt as _;
 use gpui_base::LogicalStyledExt as _;
 use gpui_base::TestSupportExt as _;
@@ -1514,6 +1517,9 @@ impl Render for CommandState {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{
         cell::{Cell, RefCell},
         collections::BTreeMap,
@@ -1640,13 +1646,13 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| ReentrantCallbackHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| ReentrantCallbackHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             events: Vec::new(),
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
             state.update(cx, |state, cx| {
@@ -1664,13 +1670,13 @@ mod tests {
     #[gpui::test]
     fn actionless_confirm_callback_runs_after_the_state_lease(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| ReentrantCallbackHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| ReentrantCallbackHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             events: Vec::new(),
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
             state.update(cx, |state, cx| state.confirm(0, window, cx));
@@ -1718,7 +1724,7 @@ mod tests {
                 action_state_owner.borrow_mut().take();
             });
         });
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let confirm_events = events.clone();
             let state = cx.new(|cx| {
@@ -1745,7 +1751,7 @@ mod tests {
             *state_owner.borrow_mut() = Some(state.clone());
             state.update(cx, |state, cx| state.confirm(0, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(state_owner.borrow().is_none());
         assert_eq!(events.borrow().as_slice(), ["action", "confirm:0:0"]);
@@ -1761,13 +1767,13 @@ mod tests {
             ]);
         });
         let events = Rc::new(RefCell::new(Vec::new()));
-        let (harness, cx) = cx.add_window_view(|window, cx| CommandActionsHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| CommandActionsHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             events: events.clone(),
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
             state.update(cx, |state, cx| state.focus(window, cx));
@@ -1833,7 +1839,7 @@ mod tests {
             window.dispatch_action(Box::new(crate::actions::SelectUp), cx);
             window.dispatch_action(Box::new(Confirm { secondary: false }), cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             events.borrow().as_slice(),
@@ -1848,9 +1854,9 @@ mod tests {
         );
 
         cx.simulate_click(point(px(20.), px(52.)), Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.dispatch_action(Box::new(Cancel), cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             events.borrow().as_slice(),
@@ -1895,11 +1901,11 @@ mod tests {
     #[gpui::test]
     fn command_owns_entries_and_lazy_item_content(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| CommandOwnedEntriesHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| CommandOwnedEntriesHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         let (labels, rows, row_sizes) = cx.update(|_, cx| {
@@ -2001,7 +2007,7 @@ mod tests {
     #[gpui::test]
     fn query_hides_the_groups_that_have_no_match(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| command_state(window, cx, suggestion_entries()));
@@ -2049,7 +2055,7 @@ mod tests {
     #[gpui::test]
     fn rows_highlight_the_query_the_palette_filtered_by(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let plain = cx.new(|cx| command_state(window, cx, suggestion_entries()));
@@ -2105,7 +2111,7 @@ mod tests {
     #[gpui::test]
     fn reinstalling_an_unchanged_model_keeps_the_measured_rows(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| command_state(window, cx, suggestion_entries()));
@@ -2178,7 +2184,7 @@ mod tests {
     #[gpui::test]
     fn a_query_that_matches_nothing_leaves_no_rows(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| command_state(window, cx, suggestion_entries()));
@@ -2197,7 +2203,7 @@ mod tests {
     #[gpui::test]
     fn filterable_off_keeps_every_item_and_resets_the_highlight(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| {
@@ -2230,7 +2236,7 @@ mod tests {
     #[gpui::test]
     fn keywords_match_when_the_label_does_not(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| {
@@ -2255,7 +2261,7 @@ mod tests {
     #[gpui::test]
     fn non_searchable_command_keeps_every_item(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let state = cx.new(|cx| {
                 command_state_with_options(
@@ -2280,7 +2286,7 @@ mod tests {
         cx.update(crate::init);
         let confirmed = Rc::new(RefCell::new(None));
         let confirmed_for_render = confirmed.clone();
-        let (harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let confirmed = confirmed_for_render.clone();
@@ -2295,7 +2301,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| state.focus(window, cx));
@@ -2312,7 +2318,7 @@ mod tests {
         cx.update(crate::init);
         let confirmed = Rc::new(RefCell::new(None));
         let confirmed_for_render = confirmed.clone();
-        let (harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let confirmed = confirmed_for_render.clone();
@@ -2329,7 +2335,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             state.update(cx, |state, cx| {
                 state.set_query("gamma", window, cx);
@@ -2348,7 +2354,7 @@ mod tests {
         cx.update(crate::init);
         let confirmed = Rc::new(RefCell::new(None));
         let confirmed_for_render = confirmed.clone();
-        let (harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let confirmed = confirmed_for_render.clone();
@@ -2362,7 +2368,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| state.focus(window, cx));
@@ -2383,7 +2389,7 @@ mod tests {
         cx.update(crate::init);
         let confirmed = Rc::new(RefCell::new(None));
         let confirmed_for_render = confirmed.clone();
-        let (harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let confirmed = confirmed_for_render.clone();
@@ -2397,7 +2403,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| state.focus(window, cx));
@@ -2415,7 +2421,7 @@ mod tests {
         let cancelled_for_render = cancelled.clone();
         let query_calls = Rc::new(Cell::new(0));
         let query_calls_for_render = query_calls.clone();
-        let (harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let cancelled = cancelled_for_render.clone();
@@ -2429,7 +2435,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| {
@@ -2450,7 +2456,7 @@ mod tests {
     #[gpui::test]
     fn moving_the_highlight_skips_disabled_items_and_wraps(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| command_state(window, cx, suggestion_entries()));
@@ -2482,7 +2488,7 @@ mod tests {
     #[gpui::test]
     fn owner_can_set_and_clear_selection_by_original_index_path(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let initially_empty = cx.new(|cx| CommandState::new(window, cx));
@@ -2527,7 +2533,7 @@ mod tests {
     #[gpui::test]
     fn confirming_a_disabled_item_does_nothing(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
 
         cx.update(|window, cx| {
             let state = cx.new(|cx| {
@@ -2556,7 +2562,7 @@ mod tests {
     #[gpui::test]
     fn a_checked_item_uses_an_xsmall_trailing_check_icon(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let unchecked_width = Rc::new(Cell::new(None));
         let checked_width = Rc::new(Cell::new(None));
         let (unchecked, checked) = cx.update(|window, cx| {
@@ -2652,7 +2658,7 @@ mod tests {
         let header_matched_count = Rc::new(Cell::new(None));
         let footer_matched_count = Rc::new(Cell::new(None));
 
-        let (harness, cx) = cx.add_window_view(|window, cx| HeaderFooterHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| HeaderFooterHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             header_calls,
             footer_calls,
@@ -2660,7 +2666,7 @@ mod tests {
             footer_matched_count,
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         let (header_calls, footer_calls, header_matched_count, footer_matched_count) =
@@ -2686,7 +2692,7 @@ mod tests {
         let empty_matched_count = Rc::new(Cell::new(None));
         let calls = empty_calls.clone();
         let matched_count = empty_matched_count.clone();
-        let (_harness, cx) = cx.add_window_view(move |window, cx| Harness {
+        let (_harness, cx) = cx.add_window_view_leaked(move |window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 let calls = calls.clone();
@@ -2701,7 +2707,7 @@ mod tests {
             }),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         assert!(empty_calls.get() > 0);
@@ -2748,7 +2754,7 @@ mod tests {
     #[gpui::test]
     fn first_enabled_selection_resets_scroll_to_its_late_row(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(|state| {
                 command_with_entries(state, entries_with_late_first_enabled_item())
@@ -2756,7 +2762,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         assert_first_enabled_row_is_scrolled_into_view(&state, cx);
 
@@ -2857,15 +2863,15 @@ mod tests {
     fn wrapping_rows_remeasure_for_the_list_content_width(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| WrappingHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| WrappingHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             width: px(360.),
             no_wrap: false,
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         let wide = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
@@ -2876,9 +2882,9 @@ mod tests {
                 cx.notify();
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let narrow = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
 
@@ -2892,7 +2898,7 @@ mod tests {
     fn wrapping_rows_remeasure_when_rem_size_changes(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| {
             window.set_rem_size(px(20.));
             WrappingHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
@@ -2901,9 +2907,9 @@ mod tests {
             }
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let smaller_rem = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
 
@@ -2911,7 +2917,7 @@ mod tests {
             window.set_rem_size(px(28.));
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let larger_rem = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
 
@@ -2925,15 +2931,15 @@ mod tests {
     fn wrapping_rows_remeasure_when_inherited_typography_changes(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| WrappingHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| WrappingHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             width: px(160.),
             no_wrap: false,
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let wrapped_height = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
 
@@ -2944,7 +2950,7 @@ mod tests {
             });
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let no_wrap_height = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
         assert!(
@@ -2957,13 +2963,13 @@ mod tests {
     fn outer_command_padding_does_not_inflate_measured_row_heights(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| PaddedHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| PaddedHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let height = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes[0].height);
 
@@ -2974,7 +2980,7 @@ mod tests {
     fn custom_rows_keep_independent_heights(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(|state| {
                 Command::new(state)
@@ -2996,7 +3002,7 @@ mod tests {
             }),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         let row_sizes = cx.update(|_, cx| harness.read(cx).state.read(cx).row_sizes.clone());
 
@@ -3044,7 +3050,7 @@ mod tests {
     fn custom_rows_open_at_their_settled_height(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let heights = Rc::new(RefCell::new(Vec::new()));
-        let (harness, cx) = cx.add_window_view({
+        let (harness, cx) = cx.add_window_view_leaked({
             let heights = heights.clone();
             move |window, cx| OpeningHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
@@ -3063,7 +3069,7 @@ mod tests {
                     });
                     _ = window.draw(cx);
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
 
             let heights = heights.borrow();
@@ -3082,7 +3088,7 @@ mod tests {
         cx.update(crate::init);
         let reversed = Rc::new(Cell::new(false));
         let reversed_for_render = reversed.clone();
-        let (harness, cx) = cx.add_window_view(|window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(move |state| {
                 if reversed_for_render.get() {
@@ -3114,7 +3120,7 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| state.select_by(1, window, cx));
@@ -3149,7 +3155,7 @@ mod tests {
         cx.update(crate::init);
         let renders = Rc::new(Cell::new(0));
         let count = renders.clone();
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| {
             cx.new(|cx| {
                 command_state(
@@ -3191,7 +3197,7 @@ mod tests {
     fn moving_past_the_visible_rows_scrolls_the_list(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(|state| {
                 Command::new(state)
@@ -3199,7 +3205,7 @@ mod tests {
             }),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
@@ -3273,7 +3279,7 @@ mod tests {
         for max_h in [200., 350., 382.] {
             // The top of every row prepainted, in order.
             let tops: Rc<RefCell<Vec<(usize, Pixels)>>> = Rc::default();
-            let (harness, cx) = cx.add_window_view(|window, cx| ScrollHarness {
+            let (harness, cx) = cx.add_window_view_leaked(|window, cx| ScrollHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
                 max_h: px(max_h),
                 width: px(400.),
@@ -3303,7 +3309,7 @@ mod tests {
                     cx.notify();
                 });
                 cx.update(|window, cx| state.focus_handle(cx).focus(window, cx));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
 
                 for step in steps {
                     let previous = tops.borrow().clone();
@@ -3315,7 +3321,7 @@ mod tests {
                             harness.update(cx, |_, cx| cx.notify());
                             _ = window.draw(cx);
                         });
-                        cx.run_until_parked();
+                        cx.run_until_parked_and_draw();
                     }
 
                     let tops = tops.borrow().clone();
@@ -3367,7 +3373,7 @@ mod tests {
 
         for (content_h, width, next_content_h) in [(20., 401., 20.), (50., 400., 20.)] {
             let tops: Rc<RefCell<Vec<(usize, Pixels)>>> = Rc::default();
-            let (harness, cx) = cx.add_window_view(|window, cx| ScrollHarness {
+            let (harness, cx) = cx.add_window_view_leaked(|window, cx| ScrollHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
                 max_h: px(350.),
                 width: px(400.),
@@ -3398,7 +3404,7 @@ mod tests {
                         .copied()
                         .collect::<BTreeMap<_, _>>()
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 rows
             };
             let before = frame(400., content_h);
@@ -3419,7 +3425,7 @@ mod tests {
     fn a_reinstalled_model_does_not_scroll_a_preserved_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
 
-        let (harness, cx) = cx.add_window_view(|window, cx| Harness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| CommandState::new(window, cx)),
             command: Rc::new(|state| {
                 Command::new(state)
@@ -3427,7 +3433,7 @@ mod tests {
             }),
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
@@ -3473,12 +3479,12 @@ mod tests {
             crate::init(cx);
             cx.bind_keys([KeyBinding::new("ctrl-o", OpenTestItem, None)]);
         });
-        let (harness, cx) = cx.add_window_view(|window, cx| ItemRowDirectionHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| ItemRowDirectionHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         cx.update(|window, cx| state.update(cx, |state, cx| state.focus(window, cx)));
         cx.update(|window, cx| _ = window.draw(cx));
@@ -3541,7 +3547,7 @@ mod tests {
     fn off_screen_custom_rows_are_not_measured_until_scrolled_into_view(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let off_screen_calls = Rc::new(Cell::new(0));
-        let (harness, cx) = cx.add_window_view({
+        let (harness, cx) = cx.add_window_view_leaked({
             let off_screen_calls = off_screen_calls.clone();
             move |window, cx| LazyMeasureHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
@@ -3554,9 +3560,9 @@ mod tests {
 
         // Open (2 frames), search query, width resize, and parent re-render
         // must never build or lay out the off-screen custom row.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         assert_eq!(off_screen_calls.get(), 0);
 
@@ -3564,7 +3570,7 @@ mod tests {
             state.update(cx, |state, cx| state.set_query("Command", window, cx));
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         assert_eq!(off_screen_calls.get(), 0);
 
@@ -3575,7 +3581,7 @@ mod tests {
             });
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
         assert_eq!(off_screen_calls.get(), 0);
 
@@ -3586,7 +3592,7 @@ mod tests {
             });
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         assert!(off_screen_calls.get() > 0);
@@ -3602,7 +3608,7 @@ mod tests {
     ) {
         cx.update(crate::init);
         let off_screen_calls = Rc::new(Cell::new(0));
-        let (harness, cx) = cx.add_window_view({
+        let (harness, cx) = cx.add_window_view_leaked({
             let off_screen_calls = off_screen_calls.clone();
             move |window, cx| LazyMeasureHarness {
                 state: cx.new(|cx| CommandState::new(window, cx)),
@@ -3613,9 +3619,9 @@ mod tests {
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         assert_eq!(
@@ -3633,7 +3639,7 @@ mod tests {
             state.update(cx, |_, cx| cx.notify());
             _ = window.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| _ = window.draw(cx));
 
         assert!(
@@ -3672,7 +3678,7 @@ mod tests {
     #[gpui::test]
     fn changing_a_later_keystroke_of_a_chord_remeasures_the_row(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| ChordHintHarness {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| ChordHintHarness {
             state: cx.new(|cx| CommandState::new(window, cx)),
         });
         let state = cx.update(|_, cx| harness.read(cx).state.clone());
@@ -3683,7 +3689,7 @@ mod tests {
                 state.update(cx, |_, cx| cx.notify());
                 _ = window.draw(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| _ = window.draw(cx));
             state.read_with(cx, |state, _| {
                 let keystrokes = state.measured_rows[&0].iter().flatten();

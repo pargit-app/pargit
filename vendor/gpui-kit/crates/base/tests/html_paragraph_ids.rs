@@ -1,4 +1,7 @@
 #![cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -27,8 +30,8 @@ fn html_paragraphs_paint_their_own_text(cx: &mut TestAppContext) {
 <p>5 <code>y</code> at the start</p>
 <p>6 two <code>a</code> and <code>b</code> end</p>"##
         .to_string();
-    let (_, vcx) = cx.add_window_view(move |_, _| HtmlDoc(html));
-    vcx.run_until_parked();
+    let (_, vcx) = cx.add_window_view_leaked(move |_, _| HtmlDoc(html));
+    vcx.run_until_parked_and_draw();
     vcx.update(|window, cx| {
         window.draw(cx).clear(cx);
         let painted: Vec<String> = texts(window)

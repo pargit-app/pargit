@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{rc::Rc, time::Duration};
 
 use crate::{
@@ -425,6 +428,9 @@ impl RenderOnce for Checkbox {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{
@@ -496,7 +502,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| CheckboxHarness {
@@ -568,7 +574,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| ContentHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ContentHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let bounds = cx
@@ -598,7 +604,7 @@ mod tests {
                 None
             });
         });
-        let (_, cx) = cx.add_window_view(|_, _| CheckedHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| CheckedHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         assert!(
@@ -627,7 +633,7 @@ mod tests {
                 None
             });
         });
-        let (_, cx) = cx.add_window_view(|_, _| MixedHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MixedHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let asked = asked.borrow();
@@ -659,7 +665,7 @@ mod tests {
 
         cx.update(crate::init);
         let requested = Rc::new(Cell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let requested = requested.clone();
             move |_, _| MixedHarness { requested }
         });
@@ -693,7 +699,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| MixedHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MixedHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {
@@ -766,7 +772,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         // The indicator centers on the first line of the label, so a one-line

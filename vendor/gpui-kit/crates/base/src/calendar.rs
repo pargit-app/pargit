@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::{A11yDisabledExt as _, TestSupportExt as _};
 use std::rc::Rc;
 
@@ -1044,6 +1047,9 @@ fn days_in_month(year: i32, month: u32, first_day: Weekday) -> Vec<Vec<civil::Da
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{
@@ -1054,7 +1060,7 @@ mod tests {
 
     #[gpui::test]
     fn calendar_keyboard_moves_pages_and_selects(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|window, cx| CalendarState::new(window, cx));
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| CalendarState::new(window, cx));
         cx.update(|_, cx| {
             state.update(cx, |s, cx| {
                 s.apply_date(Date::Single(Some(civil::date(2026, 1, 30))));
@@ -1087,7 +1093,7 @@ mod tests {
     fn calendar_keyboard_starts_from_the_selected_day_after_the_view_moves(
         cx: &mut gpui::TestAppContext,
     ) {
-        let (state, cx) = cx.add_window_view(|window, cx| CalendarState::new(window, cx));
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| CalendarState::new(window, cx));
         cx.update(|_, cx| {
             state.update(cx, |s, cx| {
                 let first = Weekday::Sunday;
@@ -1107,7 +1113,7 @@ mod tests {
 
     #[gpui::test]
     fn calendar_arrow_keys_follow_the_mirrored_week_in_rtl(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|window, cx| CalendarState::new(window, cx));
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| CalendarState::new(window, cx));
         cx.update(|_, cx| {
             LayoutDirection::Rtl.set_global(cx);
             state.update(cx, |s, cx| {
@@ -1149,7 +1155,7 @@ mod tests {
                 })
             }
         }
-        let (view, cx) = cx.add_window_view(|window, cx| Names {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| Names {
             calendar: cx.new(|cx| CalendarState::new(window, cx)),
             labels: Rc::new(RefCell::new(Vec::new())),
         });
@@ -1202,7 +1208,7 @@ mod tests {
         }
     }
     fn state(cx: &mut gpui::TestAppContext, date: Date) -> gpui::Entity<CalendarState> {
-        let (state, _) = cx.add_window_view(CalendarState::new);
+        let (state, _) = cx.add_window_view_leaked(CalendarState::new);
         state.update(cx, |state, _| {
             state.date = date;
         });
@@ -1210,7 +1216,7 @@ mod tests {
     }
     #[gpui::test]
     fn today_follows_the_system_clock(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(CalendarState::new);
+        let (state, cx) = cx.add_window_view_leaked(CalendarState::new);
         // `today` is read from the clock rather than stored when the state is
         // created, so a calendar kept open past midnight marks the new day.
         let before = jiff::ZonedDateTime::now().date();
@@ -1221,7 +1227,7 @@ mod tests {
 
     #[gpui::test]
     fn today_follows_the_time_zone(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(CalendarState::new);
+        let (state, cx) = cx.add_window_view_leaked(CalendarState::new);
         // Fourteen hours ahead of UTC and twelve behind: 26 hours apart, so
         // never on the same date, whatever the system's zone.
         let zones = [
@@ -1400,7 +1406,7 @@ mod tests {
                 [CalendarItemKind::YearToggle, CalendarItemKind::MonthToggle],
             ),
         ] {
-            let (view, cx) = cx.add_window_view(|window, cx| Header {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| Header {
                 calendar: cx.new(|cx| CalendarState::new(window, cx)),
                 year_first,
                 toggles: Rc::new(RefCell::new(Vec::new())),
@@ -1479,7 +1485,7 @@ mod tests {
 
     #[gpui::test]
     fn activation_emits_only_for_complete_enabled_values(cx: &mut gpui::TestAppContext) {
-        let (harness, _) = cx.add_window_view(EventHarness::new);
+        let (harness, _) = cx.add_window_view_leaked(EventHarness::new);
         let s = harness.read_with(cx, |h, _| h.calendar.clone());
         s.update(cx, |s, _| s.date = Date::Range(None, None));
         let start = civil::date(2025, 4, 4);
@@ -1539,7 +1545,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_calendar_item_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         let nodes = std::rc::Rc::default();
-        let (_, view) = cx.add_window_view({
+        let (_, view) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| DisabledItemProbe { nodes }
         });

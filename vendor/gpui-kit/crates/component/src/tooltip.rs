@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::root::{TooltipTriggerLifetime, WindowState};
 use std::{
     cell::{Cell, RefCell},
@@ -446,6 +449,9 @@ impl<E: StatefulInteractiveElement + crate::ElementExt> ManagedTooltipExt for E 
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc, time::Duration};
 
     use gpui::{
@@ -557,7 +563,7 @@ mod tests {
     /// Lets any show delay or grace period run out, then draws.
     fn wait(cx: &mut VisualTestContext) {
         cx.executor().advance_clock(Duration::from_secs(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw(cx);
     }
 
@@ -729,7 +735,7 @@ mod tests {
                 Default::default(),
             );
             cx.executor().advance_clock(Duration::from_millis(100));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.simulate_mouse_move(
                 point(px(50. + destination as f32 * 100.), px(25.)),
                 None,
@@ -979,7 +985,7 @@ mod tests {
             })
         });
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_tooltip_painted(&mut cx, 0, false);
     }
 
@@ -990,7 +996,7 @@ mod tests {
         draw(&mut cx);
         // Finish the hover frame and drain its deferred cleanup before removal,
         // without advancing the pending tooltip's show delay.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(builds.get(), 0, "tooltip is still pending");
         cx.update(|_, cx| {
             buttons.update(cx, |buttons, cx| {
@@ -999,7 +1005,7 @@ mod tests {
             })
         });
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         wait(&mut cx);
         assert_eq!(
             builds.get(),
@@ -1014,7 +1020,7 @@ mod tests {
         let (mut cx, _, builds) = open_buttons(cx, [true, false], Duration::from_millis(500));
         cx.simulate_mouse_move(point(px(50.), px(25.)), None, Default::default());
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(builds.get(), 0, "tooltip is still pending");
         wait(&mut cx);
         assert!(
@@ -1039,7 +1045,7 @@ mod tests {
             })
         });
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_tooltip_painted(&mut cx, 0, true);
     }
 
@@ -1175,7 +1181,7 @@ mod tests {
         let short = painted_width(&mut cx, 0);
 
         cx.simulate_mouse_move(point(px(350.), px(25.)), None, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let start = painted_width(&mut cx, 1);
         cx.executor().advance_clock(SLIDE_DURATION / 2);
         let middle = painted_width(&mut cx, 1);
@@ -1216,7 +1222,7 @@ mod tests {
         let short = painted_width(&mut cx, 0);
 
         cx.simulate_mouse_move(point(px(350.), px(25.)), None, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let start = painted_width(&mut cx, 1);
         wait(&mut cx);
         let long = painted_width(&mut cx, 1);
@@ -1316,7 +1322,7 @@ mod tests {
             })
         });
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, _| window.refresh());
         assert_tooltip_painted(&mut cx, 0, false);
     }
@@ -1354,7 +1360,7 @@ mod tests {
             })
         });
         draw(&mut cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, _| window.refresh());
         assert_tooltip_painted(&mut cx, 0, false);
     }

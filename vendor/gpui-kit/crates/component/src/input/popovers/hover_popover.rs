@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
@@ -349,6 +352,9 @@ impl Element for PopoverSurface {
 
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{MouseButton, TestAppContext, VisualTestContext, WindowBounds, WindowOptions, size};
     use lsp_types::{Hover, HoverContents, MarkedString};
 

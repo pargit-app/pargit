@@ -20,6 +20,9 @@
 //!
 //! This binary installs a counting global allocator, so it is kept apart from
 //! the integration test binary.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -260,7 +263,7 @@ fn bench_chart(cx: &mut TestAppContext, len: usize, scenario: Scenario) {
             move_pointer(point(px(-20.), px(-20.)), window, cx)
         })
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 
     let stats = measure(cx, window.into(), |frame, window, cx| match scenario {
         Scenario::Redraw => chart.update(cx, |_, cx| cx.notify()),

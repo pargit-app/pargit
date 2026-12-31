@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -411,6 +414,9 @@ impl RenderOnce for Checkbox {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::{
         cell::{Cell, RefCell},
@@ -504,7 +510,7 @@ mod tests {
     ) {
         let changes = Rc::new(RefCell::new(Vec::new()));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| CheckboxHarness {
@@ -702,7 +708,7 @@ mod tests {
 
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| A11yProbe { captured });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| A11yProbe { captured });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let [unchecked, checked, mixed, disabled] = result.lock().unwrap().take().unwrap();
 

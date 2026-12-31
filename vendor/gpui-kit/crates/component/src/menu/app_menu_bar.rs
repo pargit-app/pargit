@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::beyond_window::ExtendBeyondWindow as _;
 use crate::{
     InteractiveElementExt as _, Selectable, Sizable,
@@ -335,6 +338,9 @@ impl Render for AppMenu {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     use gpui::TestAppContext;
@@ -356,7 +362,7 @@ mod tests {
 
     #[gpui::test]
     fn preserves_action_context_while_switching_menus(cx: &mut TestAppContext) {
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let first_focus = cx.focus_handle();
             let second_focus = cx.focus_handle();
             first_focus.focus(window, cx);

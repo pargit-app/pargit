@@ -9,6 +9,9 @@
 //! painted — a row a virtual list scrolled away — forgets it and draws in again
 //! when it comes back. A [`PlotAppearScope`] around the list remembers which
 //! plots have finished, for as long as the scope itself is painted.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{cell::RefCell, collections::HashMap, panic::Location, rc::Rc};
 
 use gpui::{
@@ -250,6 +253,9 @@ pub(super) fn track_appear(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc, time::Duration};
 
     use gpui::{
@@ -361,7 +367,7 @@ mod tests {
                 generation: 0,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (window, samples)
     }
 
@@ -379,7 +385,7 @@ mod tests {
                 cx.notify();
             })
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         window
             .update(cx, |view, _, _| view.samples.borrow().last().copied())
             .unwrap()
@@ -390,7 +396,7 @@ mod tests {
         window
             .update(cx, |_, window, cx| window.simulate_next_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn open(
@@ -406,7 +412,7 @@ mod tests {
                 generation,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (window, samples)
     }
 
@@ -414,7 +420,7 @@ mod tests {
         let frames = window
             .update(cx, |_, window, cx| window.simulate_next_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         frames
     }
 
@@ -434,7 +440,7 @@ mod tests {
         // Once whole, the plot stops asking for frames and stays whole.
         assert_eq!(next_frame(window, cx), 0);
         window.update(cx, |_, window, _| window.refresh()).unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(samples.borrow().last(), Some(&1.));
     }
 
@@ -469,7 +475,7 @@ mod tests {
                 cx.notify();
             })
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(samples.borrow().last(), Some(&0.));
     }
 

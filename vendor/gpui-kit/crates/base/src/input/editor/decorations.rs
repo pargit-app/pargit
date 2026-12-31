@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::input::{EditorMode, InputModeKind, TextareaExtras};
 use std::{collections::BTreeMap, ops::Range};
 
@@ -1145,6 +1148,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     #[gpui::test]
@@ -1152,7 +1158,7 @@ mod tests {
         use crate::input::InputExtras as _;
 
         cx.update(crate::init);
-        let (state, cx) = cx.add_window_view(|window, cx| {
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| {
             crate::input::TextareaState::new(window, cx).default_value("héllo world")
         });
         let bold = HighlightStyle {
@@ -1210,7 +1216,7 @@ mod tests {
         use crate::input::InputExtras as _;
 
         cx.update(crate::init);
-        let (state, cx) = cx.add_window_view(|window, cx| {
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| {
             crate::input::InputState::new(window, cx).default_value("héllo world")
         });
         let red = HighlightStyle {

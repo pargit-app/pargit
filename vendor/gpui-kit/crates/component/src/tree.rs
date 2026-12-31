@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -157,6 +160,9 @@ impl RenderOnce for Tree {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::menu::PopupMenuItem;
     use gpui::{AppContext as _, MouseButton, Render, TestAppContext, point, px};
@@ -196,7 +202,7 @@ mod tests {
     fn a_rows_menu_holds_a_submenu(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let ran = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let ran = ran.clone();
             move |_, cx| {
                 let items = vec![TreeItem::new("a", "a"), TreeItem::new("b", "b")];
@@ -212,17 +218,17 @@ mod tests {
         let press = point(px(10.), px(36.));
         cx.simulate_mouse_down(press, MouseButton::Right, Default::default());
         cx.simulate_mouse_up(press, MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
         cx.simulate_keystrokes("down right");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
         cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(ran.borrow().as_slice(), ["b"]);
     }
@@ -231,7 +237,7 @@ mod tests {
     fn shift_f10_opens_the_selected_rows_menu(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let ran = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let ran = ran.clone();
             move |window, cx| {
                 let items = vec![TreeItem::new("a", "a"), TreeItem::new("b", "b")];
@@ -248,17 +254,17 @@ mod tests {
         });
 
         cx.simulate_keystrokes("shift-f10");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
         cx.simulate_keystrokes("down right");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
         cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(ran.borrow().as_slice(), ["b"]);
     }

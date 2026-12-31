@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     ActiveTheme, Sizable, Size, ThemeStyled as _,
     actions::{
@@ -329,6 +332,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{
         AppContext as _, Context, Entity, Render, TestAppContext, VisualTestContext, Window, div,
         px,
@@ -381,7 +387,7 @@ mod tests {
     /// a user arriving with up/down sees the ring.
     fn keyboard_focused_table(cx: &mut TestAppContext, focus_ring: bool) -> &mut VisualTestContext {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(move |window, cx| FocusRingHarness {
+        let (view, cx) = cx.add_window_view_leaked(move |window, cx| FocusRingHarness {
             state: cx.new(|cx| TableState::new(RowsDelegate, window, cx)),
             focus_ring,
         });
@@ -441,7 +447,7 @@ mod tests {
     fn first_frame_builds_only_visible_header_columns(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let built = std::rc::Rc::new(std::cell::Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let built = built.clone();
             move |window, cx| {
                 WideHarness(cx.new(|cx| TableState::new(WideDelegate(built), window, cx)))
@@ -484,7 +490,7 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| TableState::new(RowsDelegate, window, cx));
             let view = cx.new(|_| Form(state));
             crate::Root::new(view, window, cx)
@@ -502,7 +508,7 @@ mod tests {
     #[gpui::test]
     fn test_data_table_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| FocusRingHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| FocusRingHarness {
             state: cx.new(|cx| TableState::new(RowsDelegate, window, cx)),
             focus_ring: true,
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{
     borrow::Cow,
     collections::HashMap,
@@ -5041,11 +5044,14 @@ impl BlockNode {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     #[test]
     fn strong_highlight_follows_the_style() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5087,7 +5093,7 @@ mod tests {
 
     #[test]
     fn paragraph_highlights_preserve_overlaps_and_utf8_boundaries() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5179,7 +5185,7 @@ mod tests {
     fn paragraph_highlight_builders_merge_each_mark_once() {
         use super::super::inline::COMBINED_HIGHLIGHT_INPUTS;
 
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5213,7 +5219,7 @@ mod tests {
 
     #[test]
     fn host_foregrounds_follow_the_render_context_without_entering_the_paragraph_cache() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5291,7 +5297,7 @@ mod tests {
 
     #[test]
     fn host_foregrounds_override_mixed_links_and_preserve_atom_byte_coordinates() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5557,7 +5563,7 @@ mod tests {
 
     #[test]
     fn mark_sets_a_readable_text_color_with_its_background() {
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
         let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
@@ -5601,7 +5607,7 @@ mod tests {
 
     #[test]
     fn translucent_mark_cache_tracks_theme_background() {
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
         let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
@@ -5625,7 +5631,7 @@ mod tests {
 
     #[test]
     fn link_hook_replaces_or_drops_links_and_the_cache_follows_it() {
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
         let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
@@ -5762,7 +5768,7 @@ mod tests {
     fn inline_flow_text_is_kept_between_frames_and_layered_per_frame() {
         use super::super::inline::COMBINED_HIGHLIGHT_INPUTS;
 
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5818,7 +5824,7 @@ mod tests {
     /// finds them unchanged by pointer.
     #[test]
     fn inline_flow_items_share_the_cached_highlights_and_links() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, _, cx| {
             cx.set_global(crate::Theme::default());
@@ -5859,7 +5865,7 @@ mod tests {
 
     #[test]
     fn inline_flow_cache_follows_style_theme_and_links() {
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
         let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
@@ -5950,7 +5956,7 @@ mod tests {
 
     #[test]
     fn custom_inline_inherits_marks_and_resolves_link_references() {
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
         let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| Empty);
         window.update(|_, _, cx| {
@@ -5992,7 +5998,7 @@ mod tests {
     fn table_column_uses_prepared_inline_metrics_after_resource_update() {
         use crate::text::InlineElement;
         use crate::text::inline::test_draw::in_prepaint;
-        use gpui::{Image, ImageFormat, TestApp};
+        use gpui::{Image, ImageFormat};
         let mut app = TestApp::new();
         let width = Arc::new(std::sync::atomic::AtomicUsize::new(400));
         let render_width = width.clone();
@@ -6055,7 +6061,6 @@ mod tests {
     fn blockquote_typography_reaches_nested_table_measurement() {
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::TestApp;
 
         let quote = BlockNode::Blockquote {
             children: vec![BlockNode::Table(table_of(
@@ -6115,7 +6120,6 @@ mod tests {
         use crate::text::MarkdownExtensions;
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::TestApp;
 
         let surface = BlockNode::Surface {
             name: "large".into(),
@@ -6167,7 +6171,7 @@ mod tests {
     fn table_columns_cache_preserves_plain_widths_and_clones() {
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, WideMonoTextSystem, record_shaped_lines};
-        use gpui::{Refineable as _, TestApp, TextStyle};
+        use gpui::{Refineable as _, TextStyle};
 
         let long = "é界".repeat(2048);
         let table = table_of(
@@ -6246,7 +6250,7 @@ mod tests {
     fn table_columns_cache_tracks_typography() {
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, MONO, WideMonoTextSystem};
-        use gpui::{Refineable as _, TestApp, TextStyle};
+        use gpui::{Refineable as _, TextStyle};
 
         let code = "0123456789";
         let mut paragraph = Paragraph::default();
@@ -6327,7 +6331,7 @@ mod tests {
         use crate::text::format::markdown;
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, WideMonoTextSystem};
-        use gpui::{Refineable as _, TestApp, TextStyle};
+        use gpui::{Refineable as _, TextStyle};
 
         let mut node_cx = NodeContext::default();
         let mut app = TestApp::with_text_system(Arc::new(WideMonoTextSystem));
@@ -6366,7 +6370,7 @@ mod tests {
     #[test]
     fn table_column_of_inline_code_cells_fits_the_mono_width() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{Empty, TestApp};
+        use gpui::{Empty};
 
         let code = "method_name()";
         let mut paragraph = Paragraph::default();
@@ -6420,7 +6424,7 @@ mod tests {
     fn table_column_of_an_image_cell_fits_the_image_width() {
         use crate::text::inline::test_draw::in_prepaint;
         use crate::text::inline::test_fonts::{BODY, WideMonoTextSystem};
-        use gpui::{Refineable as _, TestApp, TextStyle};
+        use gpui::{Refineable as _, TextStyle};
 
         let mut paragraph = Paragraph::default();
         paragraph.push(InlineNode::image(ImageNode {
@@ -7356,7 +7360,7 @@ mod tests {
         use super::super::inline::test_fonts::{BODY, WideMonoTextSystem};
         use super::super::inline_flow::broken_image_size;
         use gpui::{
-            AbsoluteLength, AvailableSpace, Context, Render, Size, TestApp, TextStyle, canvas, size,
+            AbsoluteLength, AvailableSpace, Context, Render, Size, TextStyle, canvas, size,
         };
         use std::{cell::Cell, rc::Rc};
 

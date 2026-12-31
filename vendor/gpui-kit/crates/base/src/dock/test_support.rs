@@ -4,6 +4,9 @@
 //! `mod tests` so `tab_group`, `dock_area`, and the cutover tests can share a
 //! single panel double and a single ordered delivery log. Ported from the
 //! `TabPanel` tests in `crates/component/src/dock/tab_panel.rs`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::sync::{Arc, Mutex};
 
@@ -170,7 +173,7 @@ pub(crate) fn build_group<'a>(
     &'a mut VisualTestContext,
 ) {
     let (group, cx) =
-        cx.add_window_view(|window, cx| TabGroup::new(NodeId::from_u64(1), window, cx));
+        cx.add_window_view_leaked(|window, cx| TabGroup::new(NodeId::from_u64(1), window, cx));
 
     let names = names.to_vec();
     let log = log.clone();

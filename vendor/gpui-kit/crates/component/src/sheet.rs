@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::TestSupportExt as _;
 use std::{rc::Rc, time::Duration};
 
@@ -318,6 +321,9 @@ impl RenderOnce for Sheet {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::root::WindowState;
     use gpui::{
@@ -356,7 +362,7 @@ mod tests {
         });
         let clicks = Rc::new(Cell::new(0));
         let counter = clicks.clone();
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|_| SheetHost { clicks: counter });
             crate::Root::new(view, window, cx)
         });
@@ -370,7 +376,7 @@ mod tests {
         build: impl Fn(Sheet, &mut Window, &mut App) -> Sheet + 'static,
     ) {
         cx.update(|window, cx| window.open_sheet(cx, build));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         // Mount the layer and paint the current animation sample.
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -414,7 +420,7 @@ mod tests {
         assert_eq!(clicks.get(), 0, "the default overlay keeps the sheet modal");
 
         cx.update(|window, cx| window.close_sheet(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         open(cx, |sheet, _, _| {
             sheet
                 .overlay(false)
@@ -458,7 +464,7 @@ mod tests {
             cx.set_reduce_motion(true);
         });
         let outside = cx.update(|cx| cx.focus_handle());
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let outside = outside.clone();
             move |window, cx| {
                 let view = cx.new(|_| Host { outside });
@@ -568,7 +574,7 @@ mod tests {
         let (opener_for_view, show_for_view) = (opener.clone(), show_opener.clone());
         let host: Rc<std::cell::RefCell<Option<gpui::Entity<Host>>>> = Rc::default();
         let host_slot = host.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| Host {
                 opener: opener_for_view,
                 show_opener: show_for_view,
@@ -585,7 +591,7 @@ mod tests {
 
         open(cx, |sheet, _, _| sheet.title("Inspector").child("Details"));
         cx.update(|window, cx| window.close_sheet(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             cx.update(|window, cx| window.focused(cx)),
             Some(opener),
@@ -603,7 +609,7 @@ mod tests {
             window.draw(cx).clear(cx);
         });
         cx.update(|window, cx| window.close_sheet(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(
             cx.update(|window, cx| window.focused(cx)).is_none(),
             "focus was restored to a trigger that is no longer rendered"

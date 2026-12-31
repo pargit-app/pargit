@@ -1,4 +1,7 @@
 //! Compatibility facade for rich text now owned by `gpui-base`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 mod compat;
 mod frontmatter;
@@ -221,6 +224,9 @@ fn shared_code_block_highlighter_at(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::sync::Arc;
 
     use gpui::{StyleRefinement, Styled as _, px};
@@ -259,6 +265,9 @@ mod tests {
 
     #[cfg(feature = "tree-sitter")]
     mod code_block_highlighter {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::ops::Range;
 
         use gpui::{HighlightStyle, Hsla, SharedString};

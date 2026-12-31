@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{
     f32::consts::{PI, TAU},
     hash::Hash,
@@ -722,6 +725,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[derive(Clone)]
@@ -866,7 +872,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| View);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| View);
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 }

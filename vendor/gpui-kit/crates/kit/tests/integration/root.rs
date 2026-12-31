@@ -1,5 +1,8 @@
 //! `Root` owns the window's overlay layers: a view that never mentions them
 //! still gets its dialogs, including when its content is cached.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common::{self, ready};
 use gpui_kit::component::{Root, WindowExt as _, notification::Notification};
@@ -23,7 +26,7 @@ fn open_and_notify(window: &mut Window, cx: &mut App) {
     window.push_notification(Notification::new().message("Saved").autohide(false), cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_root_renders_the_layers_a_plain_view_leaves_out(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -51,7 +54,7 @@ fn a_root_renders_the_layers_a_plain_view_leaves_out(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -61,7 +64,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
     let opening = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let (handle, view) = ready(opening).expect("open_window");
     let root = handle.downcast::<Root>().expect("the root view is a Root");
     let root_view = root.read_with(cx, |root, _| root.view().clone()).unwrap();
@@ -79,7 +82,7 @@ fn open_window_wraps_the_view_in_a_root_and_returns_the_view(cx: &mut TestAppCon
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn automatic_notifications_are_positioned_inside_the_window(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -101,7 +104,7 @@ fn automatic_notifications_are_positioned_inside_the_window(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn initialization_leaves_quit_and_close_shortcuts_to_the_application(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -140,7 +143,7 @@ impl Render for CachedContentHost {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -180,13 +183,13 @@ fn cached_content_does_not_duplicate_automatic_layers(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn base_startup_keeps_the_same_root_even_when_component_is_compiled(cx: &mut TestAppContext) {
     cx.update(gpui_kit::base::init);
     let opening = cx.update(|cx| {
         gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PlainView))
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let (window, content) = ready(opening).unwrap();
     window
         .downcast::<gpui_kit::base::Root>()

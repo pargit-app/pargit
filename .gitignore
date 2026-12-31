@@ -9,3 +9,6 @@
 
 # Output of crates/pargit-bench
 /bench-results/
+
+# Seeded from Cargo.lock by scripts/test-gpui-kit.sh
+/vendor/gpui-kit/Cargo.lock

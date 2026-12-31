@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use futures::Stream as _;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
@@ -1836,6 +1839,9 @@ fn parse_whole_append(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::text::{
         MarkdownNode, node,
@@ -1847,6 +1853,9 @@ mod tests {
     /// frame, counting its renders.
     #[cfg(feature = "gpui-fast")]
     mod parse_ack {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -1885,7 +1894,7 @@ mod tests {
         fn acknowledging_a_parse_leaves_its_readers_retained(cx: &mut TestAppContext) {
             cx.update(crate::init);
             let renders = Rc::new(Cell::new(0));
-            let (holder, cx) = cx.add_window_view(|_, cx| Holder {
+            let (holder, cx) = cx.add_window_view_leaked(|_, cx| Holder {
                 reader: cx.new(|cx| Reader {
                     state: cx.new(|cx| TextViewState::markdown("Some **text**.", cx)),
                     renders: renders.clone(),
@@ -1893,7 +1902,7 @@ mod tests {
             });
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let before = renders.get();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             holder.update(cx, |_, cx| cx.notify());
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(renders.get(), before, "the reader rendered again");
@@ -1901,6 +1910,9 @@ mod tests {
     }
 
     mod stream_fade {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
 
         use gpui::{Entity, TestAppContext};
@@ -1923,7 +1935,7 @@ mod tests {
                     )
                 })
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state
         }
 
@@ -1949,7 +1961,7 @@ mod tests {
         fn push_str_fades_only_the_appended_text(cx: &mut TestAppContext) {
             let state = fading_state("hello", cx);
             state.update(cx, |state, cx| state.push_str(" world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..11]));
 
@@ -1970,7 +1982,7 @@ mod tests {
             });
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..9]));
 
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 fades(&state, TextLeafKey::block(0), cx),
                 Some(vec![5..9, 9..13])
@@ -1989,7 +2001,7 @@ mod tests {
 
             // A third chunk arrives while the second is still uncommitted.
             state.update(cx, |state, cx| state.push_str(" third", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let ranges = fades(&state, TextLeafKey::block(11), cx).expect("new paragraph fades");
             assert_eq!(
                 ranges.into_iter().flatten().collect::<Vec<_>>(),
@@ -2001,7 +2013,7 @@ mod tests {
         fn set_text_extending_the_text_fades_like_push_str(cx: &mut TestAppContext) {
             let state = fading_state("hello", cx);
             state.update(cx, |state, cx| state.set_text("hello world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..11]));
         }
@@ -2010,11 +2022,11 @@ mod tests {
         fn set_text_replacing_the_text_shows_it_at_once(cx: &mut TestAppContext) {
             let state = fading_state("hello", cx);
             state.update(cx, |state, cx| state.push_str(" world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(fades(&state, TextLeafKey::block(0), cx).is_some());
 
             state.update(cx, |state, cx| state.set_text("other", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), None);
         }
@@ -2025,13 +2037,13 @@ mod tests {
             // `text **bo` literally.
             let state = fading_state("text ", cx);
             state.update(cx, |state, cx| state.push_str("**bo", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![4..9]));
 
             // `text **bold**` renders `text bold`: the space keeps its fade,
             // the glyphs from byte 5 on changed and fade again as one run.
             state.update(cx, |state, cx| state.push_str("ld**", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 fades(&state, TextLeafKey::block(0), cx),
                 Some(vec![4..5, 5..9])
@@ -2042,7 +2054,7 @@ mod tests {
         fn without_stagger_an_update_fades_as_one_chunk(cx: &mut TestAppContext) {
             let state = fading_state("hello", cx);
             state.update(cx, |state, cx| state.push_str(" one two three", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..19]));
         }
@@ -2060,7 +2072,7 @@ mod tests {
                 )
             });
             state.update(cx, |state, cx| state.push_str(" one two three", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             state.update(cx, |state, _| {
                 let frame = state
@@ -2092,7 +2104,7 @@ mod tests {
             });
             // 3 gaps * 4 s = 12 s span > 10 s fade, so the stagger compresses to 10 s / 3.
             state.update(cx, |state, cx| state.push_str(" one two three four", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             state.update(cx, |state, _| {
                 let frame = state
@@ -2116,7 +2128,7 @@ mod tests {
         fn a_new_paragraph_fades_as_a_whole(cx: &mut TestAppContext) {
             let state = fading_state("first", cx);
             state.update(cx, |state, cx| state.push_str("\n\nsecond", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), None);
             assert_eq!(fades(&state, TextLeafKey::block(7), cx), Some(vec![0..6]));
@@ -2126,7 +2138,7 @@ mod tests {
         fn code_block_text_fades_by_block(cx: &mut TestAppContext) {
             let state = fading_state("```rs\nlet", cx);
             state.update(cx, |state, cx| state.push_str(" x", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![3..5]));
         }
@@ -2135,7 +2147,7 @@ mod tests {
         fn table_cells_fade_by_ordinal(cx: &mut TestAppContext) {
             let state = fading_state("| a | b |\n|---|---|\n| c | d", cx);
             state.update(cx, |state, cx| state.push_str("e |", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(fades(&state, TextLeafKey::table_cell(0, 2), cx), None);
             assert_eq!(
@@ -2148,9 +2160,9 @@ mod tests {
         fn zero_duration_records_nothing(cx: &mut TestAppContext) {
             cx.update(crate::init);
             let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("hello", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.update(cx, |state, cx| state.push_str(" world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             state.update(cx, |state, _| {
                 assert!(state.stream_fade.frame(Instant::now(), false).is_none());
@@ -2161,7 +2173,7 @@ mod tests {
         fn reduced_motion_drops_the_fade(cx: &mut TestAppContext) {
             let state = fading_state("hello", cx);
             state.update(cx, |state, cx| state.push_str(" world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             state.update(cx, |state, _| {
                 assert!(state.stream_fade.frame(Instant::now(), true).is_none());
@@ -2179,7 +2191,7 @@ mod tests {
             }
 
             let state = fading_state("hello", cx);
-            let (_, cx) = cx.add_window_view(|_, _| FadeRoot(state.clone()));
+            let (_, cx) = cx.add_window_view_leaked(|_, _| FadeRoot(state.clone()));
             let notifies = Rc::new(Cell::new(0));
             let _subscription = cx.update(|_, cx| {
                 let notifies = notifies.clone();
@@ -2187,29 +2199,29 @@ mod tests {
             });
 
             state.update(cx, |state, cx| state.push_str(" world", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let before = notifies.get();
 
             cx.executor().advance_clock(STREAM_FADE_TICK / 2);
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(notifies.get(), before);
 
             // Each tick repaints once, and that frame schedules the next tick.
             for tick in 1..=3 {
                 cx.executor().advance_clock(STREAM_FADE_TICK);
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 assert_eq!(notifies.get(), before + tick);
             }
 
             // Replacing the text drops the fade, so the ticks stop.
             state.update(cx, |state, cx| state.set_text("other", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.executor().advance_clock(STREAM_FADE_TICK);
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let after = notifies.get();
             cx.executor().advance_clock(STREAM_FADE_TICK * 10);
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(notifies.get(), after);
             assert!(state.read_with(cx, |state, _| state.fade_tick.is_none()));
         }
@@ -2256,7 +2268,7 @@ mod tests {
             assert!(state.parsed_content.document.blocks.is_empty());
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         markdown_state.read_with(cx, |state, _| {
             assert!(!state.is_parsing());
@@ -2281,7 +2293,7 @@ mod tests {
         let large = "# x\n\n".repeat(MAX_SYNC_FULL_REPLACE_BYTES / 5 + 1);
         state.update(cx, |state, cx| state.set_text(&large, cx));
         state.read_with(cx, |state, _| assert!(state.is_parsing()));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| assert!(!state.is_parsing()));
     }
 
@@ -2300,9 +2312,9 @@ mod tests {
             );
             state.set_markdown_extensions(Arc::new(extensions), cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.update(cx, |state, cx| state.push_str("^2$ 后", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             let source = "中文 $a$\n\n尾 $x^2$ 后";
             assert_eq!(state.source().as_str(), source);
@@ -2334,7 +2346,7 @@ mod tests {
     fn async_full_replace_then_push_str_preserves_complete_source(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("old", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let replacement = "x".repeat(MAX_SYNC_FULL_REPLACE_BYTES + 1);
         let expected = format!("{replacement} tail");
@@ -2342,7 +2354,7 @@ mod tests {
             state.set_text(&replacement, cx);
             state.push_str(" tail", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert_eq!(state.text.as_str(), expected.as_str());
@@ -2377,7 +2389,7 @@ mod tests {
     fn stream_commits_a_parse_that_a_newer_chunk_overtook(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("# Answer\n\n", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Chunks arriving faster than they parse always push the next chunk
         // before the previous parse lands.
@@ -2388,7 +2400,7 @@ mod tests {
             assert_eq!(state.source().as_str(), "# Answer\n\nStreaming");
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(state.source().as_str(), "# Answer\n\nStreaming tokens");
         });
@@ -2398,7 +2410,7 @@ mod tests {
     fn a_parse_from_before_a_replacement_is_discarded(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("old", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let parsed = push_and_parse(&state, " text", cx);
         // Large enough to parse in the background, so the replacement is not
@@ -2410,7 +2422,7 @@ mod tests {
             assert_eq!(state.source().as_str(), "old");
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(state.source().as_str(), replacement.as_str());
         });
@@ -2420,12 +2432,12 @@ mod tests {
     fn html_push_str_keeps_earlier_blocks(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::html("<p>first</p>", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| {
             state.push_str("<p>second</p>", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert_eq!(state.source().as_str(), "<p>first</p><p>second</p>");
@@ -2472,14 +2484,14 @@ mod tests {
     fn set_text_then_push_str_appends_to_replaced_content(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("old", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| {
             state.set_text("", cx);
             state.push_str("new", cx);
             state.push_str(" text", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert_eq!(state.text.as_str(), "new text");
@@ -2489,7 +2501,7 @@ mod tests {
         state.update(cx, |state, cx| {
             state.set_text("", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert_eq!(state.text.as_str(), "");
@@ -2501,14 +2513,14 @@ mod tests {
     fn full_parse_coalesced_with_append_preserves_new_select_all(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("old", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| {
             state.set_text("new", cx);
             state.push_str(" text", cx);
             state.select_all(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert!(state.select_all);
@@ -2535,20 +2547,20 @@ mod tests {
     fn set_text_extending_markdown_appends_and_keeps_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("hello", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let revisions =
             |state: &TextViewState| (state.selection_revision, state.full_update_revision);
         let initial = state.read_with(cx, |state, _| revisions(state));
 
         state.update(cx, |state, cx| state.set_text("hello world", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(state.source().as_str(), "hello world");
             assert_eq!(revisions(state), initial);
         });
 
         state.update(cx, |state, cx| state.set_text("hello", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(state.source().as_str(), "hello");
             assert_ne!(state.selection_revision, initial.0);
@@ -2560,7 +2572,7 @@ mod tests {
     fn set_text_streaming_markdown_matches_a_full_parse(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let streamed = cx.update(|cx| cx.new(|cx| TextViewState::markdown("# Title", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Chunks continue a heading, a paragraph, an inline code span, a list
         // and a fenced code block, and the text grows past the synchronous
@@ -2580,7 +2592,7 @@ mod tests {
         for chunk in chunks {
             text.push_str(chunk);
             streamed.update(cx, |state, cx| state.set_text(&text, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         assert_eq!(
             streamed.read_with(cx, |state, _| state.full_update_revision),
@@ -2588,7 +2600,7 @@ mod tests {
         );
 
         let parsed = cx.update(|cx| cx.new(|cx| TextViewState::markdown(&text, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             streamed.read_with(cx, |state, _| state.source()),
@@ -2601,7 +2613,7 @@ mod tests {
     fn streaming_footnotes_matches_a_full_parse(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let streamed = cx.update(|cx| cx.new(|cx| TextViewState::markdown("Intro", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // References stream in before their footnotes, and chunks split a
         // reference and a definition.
@@ -2618,7 +2630,7 @@ mod tests {
         for chunk in chunks {
             text.push_str(chunk);
             streamed.update(cx, |state, cx| state.set_text(&text, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         assert_eq!(
             streamed.read_with(cx, |state, _| state.full_update_revision),
@@ -2627,7 +2639,7 @@ mod tests {
         );
 
         let parsed = cx.update(|cx| cx.new(|cx| TextViewState::markdown(&text, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(parsed_blocks(&streamed, cx), parsed_blocks(&parsed, cx));
         assert_eq!(
             streamed.read_with(cx, |state, _| state
@@ -2670,16 +2682,16 @@ mod tests {
             ),
         ] {
             let streamed = cx.update(|cx| cx.new(|cx| TextViewState::markdown(first, cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let mut text = first.to_string();
             for chunk in chunks {
                 text.push_str(chunk);
                 streamed.update(cx, |state, cx| state.push_str(chunk, cx));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
 
             let parsed = cx.update(|cx| cx.new(|cx| TextViewState::markdown(&text, cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 parsed_blocks(&streamed, cx),
                 parsed_blocks(&parsed, cx),
@@ -2701,7 +2713,7 @@ mod tests {
         let state = cx.update(|cx| {
             cx.new(|cx| TextViewState::markdown("First[^n].\n\nSecond.\n\n[^n]: Note.", cx))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let first_state = |cx: &mut TestAppContext| {
             state.read_with(cx, |state, _| {
                 match &state.parsed_content.document.blocks[0] {
@@ -2715,10 +2727,10 @@ mod tests {
         // background parser never had, so only the second shows the kept
         // ones.
         state.update(cx, |state, cx| state.push_str("\n\nThird", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let before = first_state(cx);
         state.update(cx, |state, cx| state.push_str("[^n].", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(Arc::ptr_eq(&before, &first_state(cx)));
         assert_eq!(
@@ -2731,18 +2743,18 @@ mod tests {
     fn set_text_extending_html_parses_it_again(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let streamed = cx.update(|cx| cx.new(|cx| TextViewState::html("<ul><li>a</li>", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let text = "<ul><li>a</li><li>b</li></ul>";
         streamed.update(cx, |state, cx| state.set_text(text, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_ne!(
             streamed.read_with(cx, |state, _| state.full_update_revision),
             0
         );
 
         let parsed = cx.update(|cx| cx.new(|cx| TextViewState::html(text, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(parsed_blocks(&streamed, cx), parsed_blocks(&parsed, cx));
     }
 
@@ -2750,7 +2762,7 @@ mod tests {
     fn set_text_extending_after_a_parse_error_parses_it_again(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("hello", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let full_update_revision = state.read_with(cx, |state, _| state.full_update_revision);
 
@@ -2758,7 +2770,7 @@ mod tests {
             state.parsed_error = Some("failed".into());
             state.set_text("hello world", cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             assert!(state.parsed_error.is_none());
@@ -2870,7 +2882,7 @@ mod tests {
     fn select_all_returns_rendered_text(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("**quick** value", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| {
             state.select_all(cx);
@@ -2897,7 +2909,7 @@ mod tests {
     fn accessibility_text_follows_the_rendered_text(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("Hello **world**", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let runs = |state: &Entity<TextViewState>, cx: &mut TestAppContext| {
             state.update(cx, |state, _| state.accessibility_text_runs(1.).unwrap())
         };
@@ -2909,11 +2921,11 @@ mod tests {
         assert!(Rc::ptr_eq(&first, &runs(&state, cx)));
 
         state.update(cx, |state, cx| state.push_str("\n\n- item", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(runs(&state, cx).text().trim_end(), "Hello world\nitem");
 
         state.update(cx, |state, cx| state.set_text("Other", cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(runs(&state, cx).text().trim_end(), "Other");
 
         state.update(cx, |state, cx| state.select_all(cx));
@@ -2929,7 +2941,7 @@ mod tests {
         cx.update(crate::init);
         let markdown = "**quick** value";
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown(markdown, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| state.select_all(cx));
 
@@ -2953,7 +2965,7 @@ mod tests {
         cx.update(crate::init);
         let markdown = "**quick** value";
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown(markdown, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| state.select_all(cx));
 
@@ -2966,7 +2978,7 @@ mod tests {
     fn selected_source_range_returns_none_for_html(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::html("<b>quick</b>", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.update(cx, |state, cx| state.select_all(cx));
 
@@ -3064,7 +3076,7 @@ mod tests {
             state.update(cx, |state, cx| {
                 state.set_markdown_extensions(Arc::new(extensions), cx)
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.read_with(cx, |state, _| {
                 let node::BlockNode::Paragraph(paragraph) =
                     &state.parsed_content.document.blocks[0]
@@ -3085,7 +3097,7 @@ mod tests {
     fn parsed_content_keeps_link_definitions(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("see [a][first]", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert!(
                 state.parsed_content.link_refs.is_none(),
@@ -3096,7 +3108,7 @@ mod tests {
         state.update(cx, |state, cx| {
             state.push_str("\n\n[first]: https://first.example", cx)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let url = |state: &TextViewState, identifier: &str| {
             state
                 .parsed_content
@@ -3115,7 +3127,7 @@ mod tests {
         state.update(cx, |state, cx| {
             state.push_str("\n\n[second]: https://second.example", cx)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(
                 url(state, "first"),
@@ -3131,7 +3143,7 @@ mod tests {
         state.update(cx, |state, cx| {
             state.push_str("\n\n[first]: https://redefined.example", cx)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             assert_eq!(
                 url(state, "first"),
@@ -3145,7 +3157,7 @@ mod tests {
     fn set_markdown_extensions_reparses_existing_text(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("$TSLA.US", cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let extensions = MarkdownExtensions::default().block_parser(|node, cx| {
             let markdown::mdast::Node::Paragraph(paragraph) = node else {
@@ -3167,7 +3179,7 @@ mod tests {
         state.update(cx, |state, cx| {
             state.set_markdown_extensions(Arc::new(extensions), cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         state.read_with(cx, |state, _| {
             let node::BlockNode::Custom { node, .. } = &state.parsed_content.document.blocks[0]
@@ -3180,6 +3192,9 @@ mod tests {
     }
 
     mod range_highlights {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use std::ops::Range;
 
         use gpui::{Entity, TestAppContext};
@@ -3190,7 +3205,7 @@ mod tests {
         fn state(markdown: &str, cx: &mut TestAppContext) -> Entity<TextViewState> {
             cx.update(crate::init);
             let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown(markdown, cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state
         }
 
@@ -3335,7 +3350,7 @@ mod tests {
         #[gpui::test]
         fn html_text_is_unsupported(cx: &mut TestAppContext) {
             let html = cx.update(|cx| cx.new(|cx| TextViewState::html("<p>one</p>", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             html.update(cx, |html, cx| {
                 assert_eq!(
                     html.set_range_highlights([highlight(0..3)], cx),
@@ -3363,7 +3378,7 @@ mod tests {
                 );
                 state.set_markdown_extensions(Arc::new(extensions), cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             // "x a y\n", where "a" is the formula.
             set(&state, [2..3], cx).unwrap();
             assert!(painted(&state, TextLeafKey::block(0), cx).is_empty());
@@ -3379,7 +3394,7 @@ mod tests {
 
             // Closing the emphasis renders the tail as "a bc".
             state.update(cx, |state, cx| state.push_str("c**", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
             assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..2]);
@@ -3392,7 +3407,7 @@ mod tests {
             // A setext underline turns the paragraph into a heading at the
             // same source start, rendering the same text.
             state.update(cx, |state, cx| state.push_str("\n===", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..6]);
         }
 
@@ -3403,7 +3418,7 @@ mod tests {
             // A delimiter row turns the paragraph into a table, whose text
             // lives in cells instead.
             state.update(cx, |state, cx| state.push_str("\n|---|", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
             assert!(painted(&state, TextLeafKey::block(7), cx).is_empty());
             assert!(painted(&state, TextLeafKey::table_cell(7, 0), cx).is_empty());
@@ -3414,13 +3429,13 @@ mod tests {
             let state = state("first\n\nsecond", cx);
             set(&state, [0..5, 6..12], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("first\n\nchanged", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
             assert!(painted(&state, TextLeafKey::block(7), cx).is_empty());
 
             let large = "x".repeat(MAX_SYNC_FULL_REPLACE_BYTES + 1);
             state.update(cx, |state, cx| state.set_text(&large, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(!has_highlights(&state, cx));
         }
 
@@ -3431,14 +3446,14 @@ mod tests {
             set(&state, [4..7], cx).unwrap();
             // Deleting "foo" moves that "bar" to 0, and the second one to 5.
             state.update(cx, |state, cx| state.set_text("bar\n\nbar", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..3]);
             assert!(painted(&state, TextLeafKey::block(5), cx).is_empty());
 
             let state = self::state("ERROR a\n\nERROR b\n\nERROR c", cx);
             set(&state, [8..15], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("ERROR b\n\nERROR c", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..7]);
             assert!(painted(&state, TextLeafKey::block(9), cx).is_empty());
         }
@@ -3449,7 +3464,7 @@ mod tests {
             // "a\nfoo\n"
             set(&state, [2..5], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("a\n\nfoo\n\nfoo", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(3), cx), [0..3]);
             assert!(painted(&state, TextLeafKey::block(8), cx).is_empty());
         }
@@ -3464,7 +3479,7 @@ mod tests {
                 let state = state(table, cx);
                 set(&state, [0..1].into_iter().chain(ranges), cx).unwrap();
                 state.update(cx, |state, cx| state.set_text(without_middle_row, cx));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 assert_eq!(painted(&state, TextLeafKey::table_cell(0, 0), cx), [0..1]);
                 for cell in 1..4 {
                     assert!(
@@ -3483,7 +3498,7 @@ mod tests {
             state.update(cx, |state, cx| {
                 state.set_text("| a | b |\n|---|---|\n| x | 1 |\n| y | 2 |", cx)
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::table_cell(0, 0), cx), [0..1]);
             assert_eq!(painted(&state, TextLeafKey::table_cell(0, 2), cx), [0..1]);
         }
@@ -3493,7 +3508,7 @@ mod tests {
             let state = state("one\n\ntwo", cx);
             set(&state, [0..3, 4..7], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("one!\n\ntwo", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..3]);
             assert_eq!(painted(&state, TextLeafKey::block(6), cx), [0..3]);
         }
@@ -3528,7 +3543,7 @@ mod tests {
             // "first\nsec\n"
             set(&state, [0..5, 6..9], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("first\n\nsecond", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
             assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..3]);
         }
@@ -3548,7 +3563,7 @@ mod tests {
                     .unwrap();
                 state.push_str("\n\n[foo]: https://example.com", cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.read_with(cx, |state, _| {
                 assert!(state.rendered_text().as_str().starts_with("foo and some"));
             });
@@ -3564,7 +3579,7 @@ mod tests {
                 state.set_text(&large, cx);
                 state.push_str(" tail", cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(!has_highlights(&state, cx));
         }
 
@@ -3578,7 +3593,7 @@ mod tests {
                     cx,
                 )
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
         }
 
@@ -3599,10 +3614,10 @@ mod tests {
             cx.update(crate::init);
             let markdown = "wrapping text with `inline code` and a [link](https://x.y) \
                             that wraps\n\n| a | b |\n|---|---|\n| c | d |\n\n```\nlet x = 1;\n```";
-            let (root, cx) = cx.add_window_view(|_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown(markdown, cx)),
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let state = root.read_with(cx, |root, _| root.state.clone());
             let text = state.read_with(cx, |state, _| state.rendered_text().as_str().to_string());
             let code = text.find("code").unwrap();
@@ -3702,7 +3717,7 @@ mod tests {
                 assert_eq!(text.source(), "first");
                 assert_eq!(text.range_for_source(second.clone()), None);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             assert_eq!(
                 converted(&state, [second.clone(), 0..5], cx),
@@ -3726,7 +3741,7 @@ mod tests {
             // The tail parse reparses from the last block, whose positions
             // must still count from the start of the whole source.
             state.update(cx, |state, cx| state.push_str(" more\n\n**écho** end", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let source = "first\n\nsecond more\n\n**écho** end";
             let converted = converted(
                 &state,
@@ -3763,7 +3778,7 @@ mod tests {
                 assert!(text.is_empty());
                 assert_eq!(text.range_for_source(tail.clone()), None);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.read_with(cx, |state, _| {
                 let text = state.rendered_text();
                 assert_eq!(text.source(), markdown);
@@ -3792,7 +3807,7 @@ mod tests {
                 );
                 state.set_markdown_extensions(Arc::new(extensions), cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             // "x ab y\n", where "ab" is the formula.
             let formula = find(markdown, "$ab$");
             assert_eq!(
@@ -3832,10 +3847,10 @@ mod tests {
 
             cx.update(crate::init);
             let markdown = "hello **world** and `code` &amp; more";
-            let (root, cx) = cx.add_window_view(|_, cx| SelectionRoot {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| SelectionRoot {
                 state: cx.new(|cx| TextViewState::markdown(markdown, cx)),
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let state = root.read_with(cx, |root, _| root.state.clone());
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let bounds = state.read_with(cx, |state, _| state.bounds());
@@ -3874,7 +3889,7 @@ mod tests {
         #[gpui::test]
         fn html_views_convert_no_source(cx: &mut TestAppContext) {
             let html = cx.update(|cx| cx.new(|cx| TextViewState::html("<p>one</p>", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             html.read_with(cx, |html, _| {
                 let text = html.rendered_text();
                 assert_eq!(text.source(), "<p>one</p>");
@@ -3893,6 +3908,9 @@ mod tests {
     }
 
     mod reveal_range {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use gpui::{
             Entity, InteractiveElement as _, ListAlignment, ListState, ScrollHandle,
             StatefulInteractiveElement as _, TestAppContext, VisualTestContext, div, list,
@@ -3979,11 +3997,11 @@ mod tests {
             cx: &'a mut TestAppContext,
         ) -> (Entity<TextViewState>, &'a mut VisualTestContext) {
             cx.update(crate::init);
-            let (root, cx) = cx.add_window_view(|_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown(markdown, cx)),
                 container,
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             draw(cx);
             let state = root.read_with(cx, |root, _| root.state.clone());
             (state, cx)
@@ -4063,7 +4081,7 @@ mod tests {
             assert!(top.item_ix > 0, "{top:?}");
 
             state.update(cx, |state, cx| state.push_str("\n\nparagraph 200", cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             draw(cx);
 
             state.read_with(cx, |state, _| {
@@ -4084,7 +4102,7 @@ mod tests {
             // footnote, which moves into them.
             for (chunk, count) in [("\n\n[^", 203), ("b]: Second.", 202)] {
                 state.update(cx, |state, cx| state.push_str(chunk, cx));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 draw(cx);
                 state.read_with(cx, |state, _| {
                     assert_eq!(state.list_state.item_count(), count);
@@ -4308,7 +4326,7 @@ mod tests {
             state.update(cx, |state, cx| {
                 state.set_text(&format!("```\n{code}\n```"), cx)
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             reveal(&state, "line 199", cx);
             let top = scroll_top(&state, cx);
             assert!(top.offset_in_item > px(1000.), "{top:?}");
@@ -4345,7 +4363,7 @@ mod tests {
         fn an_empty_view_has_nothing_to_reveal(cx: &mut TestAppContext) {
             cx.update(crate::init);
             let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.update(cx, |state, cx| {
                 assert_eq!(state.reveal_range(0..0, cx), Ok(()));
                 assert!(state.pending_reveal.is_none());
@@ -4420,7 +4438,7 @@ mod tests {
             let target = "first words then the target";
             let markdown = format!("{target}\n\n{}", paragraphs(200));
             state.update(cx, |state, cx| state.set_text(&markdown, cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             // Appending to its paragraph keeps it.
             request(&state, "target", cx, |state, cx| {
@@ -4482,7 +4500,7 @@ mod tests {
         fn malformed_ranges_and_html_views_are_rejected(cx: &mut TestAppContext) {
             cx.update(crate::init);
             let state = cx.update(|cx| cx.new(|cx| TextViewState::markdown("first\n\nsecond", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             state.update(cx, |state, cx| {
                 assert_eq!(
                     state.reveal_range(std::ops::Range { start: 5, end: 3 }, cx),
@@ -4496,7 +4514,7 @@ mod tests {
             });
 
             let html = cx.update(|cx| cx.new(|cx| TextViewState::html("<p>one</p>", cx)));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             html.update(cx, |html, cx| {
                 assert_eq!(
                     html.reveal_range(0..3, cx),

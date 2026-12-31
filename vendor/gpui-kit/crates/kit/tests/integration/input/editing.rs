@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::{
     App, AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString,
@@ -78,7 +81,7 @@ fn assert_edit(
     assert_eq!(input.cursor(), cursor);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn shift_arrows_reverse_selection_and_typing_replaces_it(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -104,7 +107,7 @@ fn shift_arrows_reverse_selection_and_typing_replaces_it(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn home_end_and_shift_select_line_boundaries(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -128,7 +131,7 @@ fn home_end_and_shift_select_line_boundaries(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn backspace_and_delete_remove_opposite_sides_and_stop_at_boundaries(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -165,7 +168,7 @@ fn backspace_and_delete_remove_opposite_sides_and_stop_at_boundaries(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn copy_preserves_selection_and_pastes_only_selected_text_into_another_input(
     cx: &mut TestAppContext,
 ) {
@@ -193,7 +196,7 @@ fn copy_preserves_selection_and_pastes_only_selected_text_into_another_input(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cut_removes_selection_and_paste_replaces_destination_selection(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -220,7 +223,7 @@ fn cut_removes_selection_and_paste_replaces_destination_selection(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn copy_and_cut_without_selection_preserve_clipboard_and_text(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -247,7 +250,7 @@ fn copy_and_cut_without_selection_preserve_clipboard_and_text(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multiline_clipboard_normalization_preserves_surrounding_text(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     // Each line break becomes one space, whichever form it takes.
@@ -281,7 +284,7 @@ fn multiline_clipboard_normalization_preserves_surrounding_text(cx: &mut TestApp
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn double_click_selects_a_word_for_replacement(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -301,7 +304,7 @@ fn double_click_selects_a_word_for_replacement(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn pointer_drag_selects_text_and_click_collapses_selection(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -326,7 +329,7 @@ fn pointer_drag_selects_text_and_click_collapses_selection(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn enter_reports_modifiers_without_inserting_newlines_or_replacing_selection(
     cx: &mut TestAppContext,
 ) {
@@ -349,7 +352,7 @@ fn enter_reports_modifiers_without_inserting_newlines_or_replacing_selection(
             assert_eq!(window.find("editing-first").value(), Some("submit"));
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         common::update_content(handle, &form, cx, |view, _, _| {
             assert_eq!(view.submissions.len(), previous_count + 1);
             assert_eq!(view.propagated_submissions.len(), previous_count + 1);
@@ -366,7 +369,7 @@ fn enter_reports_modifiers_without_inserting_newlines_or_replacing_selection(
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_moves_between_inputs_with_passive_prefix_and_suffix(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -375,7 +378,7 @@ fn tab_moves_between_inputs_with_passive_prefix_and_suffix(cx: &mut TestAppConte
         window.press("tab", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("editing-first").focused(), Some(false));
@@ -384,7 +387,7 @@ fn tab_moves_between_inputs_with_passive_prefix_and_suffix(cx: &mut TestAppConte
         window.press("shift-tab", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("editing-first").focused(), Some(true));
@@ -408,7 +411,7 @@ fn word_key(window: &mut Window, key: &str, cx: &mut App) {
     window.press(&format!("{modifier}-{key}"), cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn word_navigation_and_selection_keep_the_original_anchor(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -435,7 +438,7 @@ fn word_navigation_and_selection_keep_the_original_anchor(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn word_deletion_respects_selection_and_empty_boundaries(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -472,7 +475,7 @@ fn word_deletion_respects_selection_and_empty_boundaries(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn shift_home_and_end_cross_the_anchor_without_resetting_it(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -499,7 +502,7 @@ fn shift_home_and_end_cross_the_anchor_without_resetting_it(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clipboard_normalization_strips_tabs_and_preserves_unicode_graphemes(cx: &mut TestAppContext) {
     let (handle, form) = editing_form(cx);
     cx.update_window(handle.into(), |_, window, cx| {

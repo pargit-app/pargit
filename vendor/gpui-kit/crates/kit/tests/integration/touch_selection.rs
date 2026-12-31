@@ -1,5 +1,8 @@
 //! A long press leaves a selection with grab handles and an edit menu, in an
 //! `Input` and in a `TextView`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_base::TextSelection;
@@ -236,7 +239,7 @@ fn long_press(window: &mut Window, cx: &mut gpui_kit::App, position: Point<Pixel
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_in_input_offers_copy_which_closes_the_menu(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -268,7 +271,7 @@ fn long_press_in_input_offers_copy_which_closes_the_menu(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_in_input_select_all_keeps_the_menu(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -286,7 +289,7 @@ fn long_press_in_input_select_all_keeps_the_menu(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_in_text_view_offers_copy_and_select_all(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -330,7 +333,7 @@ fn end_knob(snapshot: &gpui_base::TouchSelectionSnapshot) -> Point<Pixels> {
     point(end.left(), end.bottom() + px(6.))
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn end_handle_drags_the_input_selection_with_a_finger(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -395,7 +398,7 @@ fn end_handle_drags_the_input_selection_with_a_finger(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn end_handle_drags_the_text_view_selection_with_a_mouse(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -423,7 +426,7 @@ fn end_handle_drags_the_text_view_selection_with_a_mouse(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_handle_stops_at_the_other_end_instead_of_collapsing_the_selection(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -475,7 +478,7 @@ fn a_handle_stops_at_the_other_end_instead_of_collapsing_the_selection(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn copy_after_select_all_keeps_the_whole_selection(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -509,7 +512,7 @@ fn copy_after_select_all_keeps_the_whole_selection(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_first_move_after_taking_a_handle_is_not_lost(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -556,7 +559,7 @@ fn the_first_move_after_taking_a_handle_is_not_lost(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn select_all_after_a_drag_stays_put_frame_after_frame(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -594,7 +597,7 @@ fn select_all_after_a_drag_stays_put_frame_after_frame(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_under_a_cached_view_holds_still_and_keeps_its_handles(cx: &mut TestAppContext) {
     let handle = cached_screen(cx);
     // One update per step: what a frame defers — the sweep of participants
@@ -681,7 +684,7 @@ fn a_selection_under_a_cached_view_holds_still_and_keeps_its_handles(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_double_tap_in_text_view_selects_nothing(cx: &mut TestAppContext) {
     let handle = screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -703,7 +706,7 @@ fn a_double_tap_in_text_view_selects_nothing(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn select_all_takes_the_text_beyond_the_viewport(cx: &mut TestAppContext) {
     let handle = tall_screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -726,7 +729,7 @@ fn select_all_takes_the_text_beyond_the_viewport(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_menu_comes_back_after_a_scroll_the_container_swallowed(cx: &mut TestAppContext) {
     let handle = swallowing_screen(cx);
     cx.update_window(handle.into(), |_, window, cx| {

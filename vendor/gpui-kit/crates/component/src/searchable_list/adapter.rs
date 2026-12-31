@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
     div, prelude::FluentBuilder as _,
@@ -225,6 +228,9 @@ impl<D: SearchableListDelegate + 'static> ListDelegate for SearchableListAdapter
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{AppContext as _, IntoElement as _, SharedString, TestAppContext, Window, div};
@@ -272,7 +278,7 @@ mod tests {
     #[gpui::test]
     fn rows_highlight_the_query_only_when_enabled(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let rendered = Rc::new(RefCell::new(Vec::new()));
 
         cx.update(|window, cx| {

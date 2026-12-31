@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -534,6 +537,9 @@ impl Element for TriggerScope {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::InputState;
     use gpui::{
@@ -626,7 +632,7 @@ mod tests {
         disabled: bool,
     ) -> (&mut VisualTestContext, gpui::Entity<SelectHarness>) {
         cx.update(crate::init);
-        let (state, cx) = cx.add_window_view(move |_, cx| SelectHarness::new(disabled, cx));
+        let (state, cx) = cx.add_window_view_leaked(move |_, cx| SelectHarness::new(disabled, cx));
         cx.update(|window, cx| {
             state.focus_handle(cx).focus(window, cx);
             window.draw(cx).clear(cx);
@@ -805,7 +811,7 @@ mod tests {
         }
 
         let nodes = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = nodes.clone();
             |_, _| Probe(nodes)
         });

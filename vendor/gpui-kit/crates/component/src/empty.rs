@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, relative, rems,
@@ -374,6 +377,9 @@ impl RenderOnce for EmptyContent {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::{
         Sizable as _,
@@ -432,7 +438,7 @@ mod tests {
 
         for grouped in [false, true] {
             for leading in [false, true] {
-                let (_, cx) = cx.add_window_view(|_, _| MediaLayout { grouped, leading });
+                let (_, cx) = cx.add_window_view_leaked(|_, _| MediaLayout { grouped, leading });
                 for rem in [14., 20.] {
                     cx.update(|window, cx| {
                         window.set_rem_size(px(rem));

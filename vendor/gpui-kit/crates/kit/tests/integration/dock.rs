@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::dock::{
     BasePanel, DockArea, DockLayout, DockSkin, Panel, PanelControl, PanelEvent, PanelStyle,
@@ -74,7 +77,7 @@ impl Render for Editor {
         div().size_full().child(self.area.clone())
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
@@ -114,7 +117,7 @@ async fn dock_switches_and_reorders_real_tabs(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_moves_a_tab_between_groups_and_zooms_the_result(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(900.), px(600.))), |window, cx| {
@@ -219,7 +222,7 @@ fn two_tabs(cx: &mut TestAppContext) -> (gpui_kit::AnyWindowHandle, Entity<TwoTa
     (handle.into(), view)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn dock_hands_the_focus_to_the_tab_that_replaces_a_closed_one(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     cx.update_window(handle, |_, window, cx| {
@@ -242,7 +245,7 @@ fn dock_hands_the_focus_to_the_tab_that_replaces_a_closed_one(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn dock_leaves_the_focus_alone_when_a_tab_without_it_closes(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     cx.update_window(handle, |_, window, cx| {
@@ -274,7 +277,7 @@ fn close_visible_tab(window: &mut Window, name: &str, ix: usize, cx: &mut App) {
     window.within(group).click(("close-tab", ix), cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_close_button_transfers_focus_from_a_child_input(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     let beta = cx
@@ -295,7 +298,7 @@ async fn dock_close_button_transfers_focus_from_a_child_input(cx: &mut TestAppCo
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_close_button_preserves_focus_chosen_by_on_removed(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     let elsewhere = cx
@@ -315,7 +318,7 @@ async fn dock_close_button_preserves_focus_chosen_by_on_removed(cx: &mut TestApp
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_close_button_focuses_the_remaining_split_when_a_group_disappears(
     cx: &mut TestAppContext,
 ) {
@@ -357,7 +360,7 @@ async fn dock_close_button_focuses_the_remaining_split_when_a_group_disappears(
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_close_button_preserves_focus_when_closing_an_inactive_tab(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     let input = cx
@@ -378,7 +381,7 @@ async fn dock_close_button_preserves_focus_when_closing_an_inactive_tab(cx: &mut
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dock_close_button_skips_a_hidden_neighbor_when_handing_off_focus(cx: &mut TestAppContext) {
     let (handle, view) = two_tabs(cx);
     let beta = cx

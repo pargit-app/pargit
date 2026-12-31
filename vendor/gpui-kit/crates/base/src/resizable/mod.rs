@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::ops::Range;
 
 use gpui::{Along, Axis, Bounds, Context, ElementId, EventEmitter, IsZero, Pixels, Window, px};
@@ -646,6 +649,9 @@ impl ResizablePanelState {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{
         cell::{Cell, RefCell},
         rc::Rc,
@@ -688,7 +694,7 @@ mod tests {
 
     #[gpui::test]
     fn mixed_sizing_is_stable_between_resize_and_followup_frame(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, _| MixedSizingHarness { width: px(800.) });
+        let (view, cx) = cx.add_window_view_leaked(|_, _| MixedSizingHarness { width: px(800.) });
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             window.draw(cx).clear(cx);
@@ -699,7 +705,7 @@ mod tests {
             view.width = px(1200.);
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let settled_frame = cx.debug_bounds("fixed-sidebar").unwrap().size.width;
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let followup_frame = cx.debug_bounds("fixed-sidebar").unwrap().size.width;
@@ -728,7 +734,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| Panels);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Panels);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         for name in ["sidebar", "content", "details"] {
             assert!(
@@ -776,7 +782,7 @@ mod tests {
     #[gpui::test]
     fn fixed_panel_keeps_its_size_across_a_container_resize(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| FixedPanelHarness {
                 width: px(840.),
@@ -807,7 +813,7 @@ mod tests {
                 view.width = width;
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(widths(cx)[0], px(240.), "{width:?}");
             if let Some(expected) = expected {
@@ -834,7 +840,7 @@ mod tests {
             view.width = px(900.);
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(widths(cx)[0], px(300.));
     }
@@ -844,7 +850,7 @@ mod tests {
     #[gpui::test]
     fn panel_made_fixed_in_place_keeps_its_size_across_a_container_resize(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (view, cx) = cx.add_window_view(move |_, _| FixedPanelHarness {
+        let (view, cx) = cx.add_window_view_leaked(move |_, _| FixedPanelHarness {
             width: px(840.),
             fixed: false,
             state,
@@ -854,7 +860,7 @@ mod tests {
                 update(view);
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
         };
         draw(cx, |_| {});
@@ -893,7 +899,7 @@ mod tests {
     #[gpui::test]
     fn caller_owned_state_settles_on_the_same_frame(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (view, cx) = cx.add_window_view(move |_, _| CallerStateHarness {
+        let (view, cx) = cx.add_window_view_leaked(move |_, _| CallerStateHarness {
             width: px(800.),
             state,
         });
@@ -906,7 +912,7 @@ mod tests {
             view.width = px(1200.);
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let settled = cx.debug_bounds("cs-sidebar").unwrap().size.width;
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let followup = cx.debug_bounds("cs-sidebar").unwrap().size.width;
@@ -951,7 +957,7 @@ mod tests {
     ) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
         let resizes = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let resizes = resizes.clone();
             move |_, _| ResizableHarness { state, resizes }
@@ -1008,7 +1014,7 @@ mod tests {
     fn redrawing_panels_where_they_were_leaves_their_readers_retained(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let renders = renders.clone();
             move |_, cx| ReaderBesidePanels {
@@ -1018,13 +1024,13 @@ mod tests {
         });
         for _ in 0..3 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         let before = renders.get();
         for _ in 0..3 {
             view.update(cx, |_, cx| cx.notify());
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         assert_eq!(renders.get(), before, "the reader rendered again");
     }
@@ -1268,7 +1274,7 @@ mod tests {
         gpui::Entity<ResizableState>,
     ) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| HiddenMiddleHarness {
                 state,
@@ -1283,7 +1289,7 @@ mod tests {
     }
 
     fn redraw(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -1497,7 +1503,7 @@ mod tests {
                 ([false, true], [px(0.), px(710.), px(448.)]),
             ] {
                 let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-                let (view, cx) = cx.add_window_view({
+                let (view, cx) = cx.add_window_view_leaked({
                     let state = state.clone();
                     move |_, _| HiddenSidesHarness {
                         state,
@@ -1726,7 +1732,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, _| Panels(3));
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Panels(3));
         redraw(cx);
         redraw(cx);
         let edge = cx.debug_bounds("panel-2").unwrap().left();
@@ -1873,7 +1879,7 @@ mod tests {
     #[gpui::test]
     fn a_covered_handle_stays_idle(cx: &mut TestAppContext) {
         let seen: Rc<RefCell<Vec<ResizeHandleState>>> = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let seen = seen.clone();
             move |_, _| HandleStateHarness {
                 seen,
@@ -1900,7 +1906,7 @@ mod tests {
     #[gpui::test]
     fn a_handle_reports_the_press_and_the_drag_to_its_renderer(cx: &mut TestAppContext) {
         let seen: Rc<RefCell<Vec<ResizeHandleState>>> = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let seen = seen.clone();
             move |_, _| HandleStateHarness {
                 seen,
@@ -1964,7 +1970,7 @@ mod tests {
 
     #[gpui::test]
     fn a_group_size_binds_the_cross_axis(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SizedGroupHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SizedGroupHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -2034,7 +2040,7 @@ mod tests {
     #[gpui::test]
     fn initial_drag_move_resizes_vertical_panel_immediately(cx: &mut TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| ResizableState::default()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| VerticalDragHarness { state }
         });

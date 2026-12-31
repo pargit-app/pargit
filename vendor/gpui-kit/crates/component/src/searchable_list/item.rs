@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
     StyleRefinement, Styled, Window, prelude::FluentBuilder,
@@ -159,6 +162,9 @@ impl RenderOnce for SearchableListItemElement {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Element as _, Render};
 
@@ -192,7 +198,7 @@ mod tests {
     fn a_disabled_searchable_list_item_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| AccessibilityProbe { nodes }
         });

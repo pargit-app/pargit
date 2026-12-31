@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -206,6 +209,9 @@ impl RenderOnce for Link {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::{
         cell::{Cell, RefCell},
@@ -270,7 +276,7 @@ mod tests {
         let keyboard_events = Rc::new(Cell::new(0));
         let opened = Rc::new(RefCell::new(Vec::new()));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let activations = activations.clone();
             let keyboard_events = keyboard_events.clone();
             let opened = opened.clone();
@@ -328,7 +334,7 @@ mod tests {
 
         let order = Rc::new(RefCell::new(Vec::new()));
         let result = order.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| OrderedLink(order));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| OrderedLink(order));
         cx.simulate_click(point(px(10.), px(10.)), Modifiers::default());
 
         assert_eq!(result.borrow().as_slice(), &["open", "activate"]);
@@ -366,7 +372,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| TargetOnly);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| TargetOnly);
         cx.simulate_click(point(px(10.), px(10.)), Modifiers::default());
         assert_eq!(cx.opened_url(), None);
     }
@@ -454,7 +460,7 @@ mod tests {
 
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| A11yProbe { captured });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| A11yProbe { captured });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let (enabled, disabled) = result.lock().unwrap().take().unwrap();
 

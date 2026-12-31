@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     ActiveTheme, Collapsible, Icon, IconName, Side, Sizable, StyledExt,
     button::{Button, ButtonVariants},
@@ -600,6 +603,9 @@ impl<E: SidebarItem> RenderOnce for Sidebar<E> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     fn layout(
@@ -839,7 +845,7 @@ mod tests {
 
         cx.update(crate::init);
         for collapsed in [false, true] {
-            let (_, cx) = cx.add_window_view(|_, _| ToggleHarness { collapsed });
+            let (_, cx) = cx.add_window_view_leaked(|_, _| ToggleHarness { collapsed });
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             let toggle = cx
@@ -884,7 +890,7 @@ mod tests {
 
         cx.update(crate::init);
         let clicked = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicked = clicked.clone();
             |_, _| LongSidebar { clicked }
         });
@@ -892,7 +898,7 @@ mod tests {
         cx.simulate_resize(size(px(300.), px(600.)));
         let draw = |cx: &mut VisualTestContext| {
             for _ in 0..6 {
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 cx.update(|window, cx| window.draw(cx).clear(cx));
             }
         };

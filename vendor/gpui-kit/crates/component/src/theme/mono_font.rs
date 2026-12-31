@@ -11,6 +11,9 @@
 //! file chose explicitly is used as-is: it is usually embedded through
 //! `add_fonts`, and Windows lists families under their localized names, so an
 //! English name for a CJK font would look missing when it is not.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use gpui::{App, SharedString, font};
 use gpui_base::TypographyTokens;
@@ -134,6 +137,9 @@ fn first_installed(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::TestAppContext;
 
@@ -191,7 +197,7 @@ mod tests {
             gpui_platform::current_platform(headless).text_system()
         };
         let cx =
-            TestAppContext::build_with_text_system(gpui::TestDispatcher::new(0), None, text_system);
+            TestAppContext::build_with_text_system(TestDispatcher::new(0), None, text_system);
         cx.update(|cx| {
             let enumerated = cx.text_system().all_font_names();
             let default = default_mono_font_family();

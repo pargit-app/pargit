@@ -1,6 +1,9 @@
 //! Spell checking: the words a [`SpellChecker`] does not know are underlined
 //! as they are typed, and the context menu opened on one offers what the
 //! checker suggests for it.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
@@ -182,6 +185,9 @@ impl<M: InputModeKind> InputBaseState<M> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, ops::Range, rc::Rc};
 
     use gpui::{App, SharedString};
@@ -221,7 +227,7 @@ mod tests {
         cx.update(crate::init);
         let known = Rc::new(RefCell::new(vec!["hello".to_owned(), "world".to_owned()]));
         let checker = Words(known.clone());
-        let (state, cx) = cx.add_window_view(|window, cx| {
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| {
             TextareaState::new(window, cx)
                 .spell_checker(checker)
                 .default_value("hello wurld zorp")

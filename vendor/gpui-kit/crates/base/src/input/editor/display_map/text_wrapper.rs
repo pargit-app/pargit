@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use super::inline_line::InputLine;
 mod char_widths;
 mod measurements;
@@ -2641,6 +2644,9 @@ impl LineLayout {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::rc::Rc;
 
@@ -2674,7 +2680,7 @@ mod tests {
     fn shaping_test_context() -> TestAppContext {
         let platform = gpui_platform::current_platform(true);
         TestAppContext::build_with_text_system(
-            gpui::TestDispatcher::new(0),
+            TestDispatcher::new(0),
             None,
             platform.text_system(),
         )
@@ -3971,6 +3977,9 @@ mod tests {
 
 #[cfg(all(test, target_os = "linux"))]
 mod large_prose_timing {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::px;
     use std::time::Instant;
@@ -4029,7 +4038,7 @@ mod large_prose_timing {
         let rope = Rope::from(text.as_str());
         let platform = gpui_platform::current_platform(true);
         let cx = gpui::TestAppContext::build_with_text_system(
-            gpui::TestDispatcher::new(0),
+            TestDispatcher::new(0),
             None,
             platform.text_system(),
         );

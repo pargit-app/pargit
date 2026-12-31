@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{hash::Hash, ops::RangeInclusive, rc::Rc};
 
 use gpui::{
@@ -1380,6 +1383,9 @@ fn nice_extent(lo: f32, hi: f32, count: usize) -> (f32, f32) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     #[test]
     fn nice_extent_rounds_the_axis() {
         use super::nice_extent;
@@ -1603,7 +1609,7 @@ mod tests {
             .alignment(BarAlignment::Left)
             .value_axis(true);
 
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             // `prepaint` measures the label gaps the rest of the frame reads.
             chart.prepaint(bounds, window, cx);

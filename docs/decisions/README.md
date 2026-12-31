@@ -23,3 +23,4 @@ Each file here records one accepted decision: the context, the choice, what it c
 | [0008](0008-macos-ci-nightly.md) | macOS CI runs nightly and on demand, outside the PR gate | Accepted |
 | [0009](0009-diff-round-trip.md) | A diff must rebuild the commit, and speed comes before git's hunks | Accepted |
 | [0010](0010-function-name-patterns.md) | Pargit's own function-name patterns, on the `regex` crate | Accepted |
+| [0011](0011-gpui-kit-tests-on-gpui-main.md) | GPUI Kit's tests run on GPUI `main`, ported at sync time | Accepted |

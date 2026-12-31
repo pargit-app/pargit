@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     accordion::Accordion,
@@ -72,7 +75,7 @@ impl Render for Settings {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn accordion_expands_one_panel_and_stepper_navigates(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| cx.set_reduce_motion(true));
@@ -132,7 +135,7 @@ fn accordion_expands_one_panel_and_stepper_navigates(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn disabled_disclosures_and_steps_do_not_change_content(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {
@@ -161,7 +164,7 @@ fn disabled_disclosures_and_steps_do_not_change_content(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn accordion_preserves_disabled_items_when_the_group_is_enabled(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| cx.set_reduce_motion(true));
@@ -208,7 +211,7 @@ fn accordion_preserves_disabled_items_when_the_group_is_enabled(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_click_and_drag_move_the_actual_thumb(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {
@@ -261,7 +264,7 @@ fn touch_drag(window: &mut Window, cx: &mut gpui_kit::App, from: Point<Pixels>, 
     window.render_frame(cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_touch_drag_moves_the_actual_thumb(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {
@@ -303,7 +306,7 @@ impl Render for CoveredSlider {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_ignores_touch_drags_on_a_covering_layer(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {
@@ -326,7 +329,7 @@ fn slider_ignores_touch_drags_on_a_covering_layer(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_drops_a_touch_drag_whose_end_never_arrived(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, settings) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {
@@ -382,7 +385,7 @@ fn slider_drops_a_touch_drag_whose_end_never_arrived(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn disabled_slider_ignores_pointer_changes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |_, cx| {

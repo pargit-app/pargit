@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::{
     AppContext, Context, Entity, TestAppContext, Window,
@@ -20,7 +23,7 @@ impl Render for Greeting {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn quick_start_text_is_in_the_accessibility_tree(cx: &mut TestAppContext) {
     // GPUI Fast's test window builds accessibility data only when requested.
     // Re-run in a child so the cached flag is set before any frame, without
@@ -68,7 +71,7 @@ impl Render for Transcript {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn text_view_body_is_in_the_accessibility_tree(cx: &mut TestAppContext) {
     // See `quick_start_text_is_in_the_accessibility_tree` for why this re-runs.
     if std::env::var("GPUI_A11Y_ACTIVE").as_deref() != Ok("1") {
@@ -90,7 +93,7 @@ fn text_view_body_is_in_the_accessibility_tree(cx: &mut TestAppContext) {
 
     cx.update(gpui_kit::init);
     let text = cx.new(|cx| TextViewState::markdown("Hello **world**", cx));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let (handle, _) = common::open_window(cx, None, {
         let text = text.clone();
         move |_, cx| cx.new(|_| Transcript { text })
@@ -108,7 +111,7 @@ fn text_view_body_is_in_the_accessibility_tree(cx: &mut TestAppContext) {
     assert!(!first.contains("**world**"), "{first}");
 
     text.update(cx, |text, cx| text.push_str(" again", cx));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let streamed = tree(cx);
     assert!(streamed.contains("Hello world again"), "{streamed}");
 }

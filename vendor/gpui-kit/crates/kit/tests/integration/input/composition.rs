@@ -4,6 +4,9 @@
 //! calls use a public bridge to the rendered control's retained state because
 //! GPUI keeps the installed platform handler private. These tests do not drive
 //! a native OS IME, candidate window, or platform event translation.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_kit::{App, AppContext, InputHandler, TestAppContext, Window, test::TestWindowExt};
 
 use super::lifecycle::mount;
@@ -30,7 +33,7 @@ fn selection(
         .range
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn composition_replaces_marked_text_in_utf16_and_commits_as_one_undo_step(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     for (ix, id) in ids.into_iter().enumerate() {
@@ -76,7 +79,7 @@ fn composition_replaces_marked_text_in_utf16_and_commits_as_one_undo_step(cx: &m
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cancelling_preedit_leaves_no_undo_entry_and_does_not_swallow_later_typing(
     cx: &mut TestAppContext,
 ) {
@@ -105,7 +108,7 @@ fn cancelling_preedit_leaves_no_undo_entry_and_does_not_swallow_later_typing(
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unmark_retains_preedit_and_separates_its_history_from_later_typing(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     for (ix, id) in ids.into_iter().enumerate() {
@@ -129,7 +132,7 @@ fn unmark_retains_preedit_and_separates_its_history_from_later_typing(cx: &mut T
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unmark_reports_the_kept_preedit_as_one_change(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     for (ix, id) in ids.into_iter().enumerate() {
@@ -170,7 +173,7 @@ fn unmark_reports_the_kept_preedit_as_one_change(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn input_handler_reports_backward_unicode_selection_direction(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     for (ix, id) in ids.into_iter().enumerate() {

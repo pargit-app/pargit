@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -4660,6 +4663,9 @@ pub(crate) fn clear_window_text_selection(window_id: gpui::WindowId, cx: &mut Ap
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::ElementExt as _;
     #[cfg(feature = "gpui-fast")]
@@ -4913,7 +4919,7 @@ mod tests {
     #[gpui::test]
     fn scope_stack_is_cleaned_after_panicking_subtree(cx: &mut TestAppContext) {
         let window_id = {
-            let (_, window_cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+            let (_, window_cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
             window_cx.update(|window, _| window.window_handle().window_id())
         };
         let scope = TextSelectionScopeId::from_raw(41);
@@ -4931,11 +4937,11 @@ mod tests {
     #[gpui::test]
     fn reentrant_scope_from_one_window_does_not_pollute_another(cx: &mut TestAppContext) {
         let first_window_id = {
-            let (_, window_cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+            let (_, window_cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
             window_cx.update(|window, _| window.window_handle().window_id())
         };
         let second_window_id = {
-            let (_, window_cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+            let (_, window_cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
             window_cx.update(|window, _| window.window_handle().window_id())
         };
         let scope = TextSelectionScopeId::from_raw(42);
@@ -4973,7 +4979,7 @@ mod tests {
                 .detach();
             (selection_state, participant)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|cx| {
             selection_state.update(cx, |selection_state, cx| {
                 participant.register(selection_state, 0., TextSelectionScopeId::default(), 0, cx);
@@ -4981,7 +4987,7 @@ mod tests {
                 selection_state.update(point(px(20.), px(1.)), cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(called.get());
     }
 
@@ -5003,7 +5009,7 @@ mod tests {
                 .detach();
             selection
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|cx| {
             selection.0.update(cx, |state, cx| {
                 state.set_snapshot(
@@ -5013,7 +5019,7 @@ mod tests {
                 state.clear_state(cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(&*observed.borrow(), &[true, false]);
     }
 
@@ -5121,7 +5127,7 @@ mod tests {
 
     #[gpui::test]
     fn selection_handle_can_subscribe_its_window_to_refresh(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, cx| WindowSelectionView {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| WindowSelectionView {
             selection: TextSelectionHandle::new("refresh", cx),
         });
         cx.update(|window, cx| {
@@ -5726,7 +5732,7 @@ mod tests {
 
     #[gpui::test]
     fn text_selection_namespace_reports_copies_ends_and_clears_selection(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, cx| WindowSelectionView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| WindowSelectionView {
             selection: TextSelectionHandle::new("copied", cx),
         });
         cx.update(|window, cx| {
@@ -5794,7 +5800,7 @@ mod tests {
 
         cx.update_window(*first, |_, window, _| window.remove_window())
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(first_state.upgrade().is_none());
         cx.update_window(*second, |_, window, cx| {
@@ -5808,7 +5814,7 @@ mod tests {
 
     #[gpui::test]
     fn copy_callback_can_reenter_window_and_handle_selection(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
         cx.update(|window, cx| {
             let _ = window.draw(cx);
             let state = WindowSelectionState::existing(window, cx).unwrap();
@@ -6046,7 +6052,7 @@ mod tests {
                     .detach();
                 (selection_state, participant)
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|cx| {
                 participant.register(
                     &mut selection_state,
@@ -6065,7 +6071,7 @@ mod tests {
                     selection_state.clear(cx);
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(commands.borrow().iter().any(Option::is_some));
             assert_eq!(commands.borrow().last(), Some(&None));
         }
@@ -6268,7 +6274,7 @@ mod tests {
     fn text_selection_namespace_is_a_safe_no_op_until_the_element_is_rendered(
         cx: &mut TestAppContext,
     ) {
-        let (_, cx) = cx.add_window_view(|_, cx| WindowSelectionView {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| WindowSelectionView {
             selection: TextSelectionHandle::new("not enabled", cx),
         });
         cx.update(|window, cx| {
@@ -6284,7 +6290,7 @@ mod tests {
     fn unit_selection_element_supports_scope_and_registration_on_the_first_frame(
         cx: &mut TestAppContext,
     ) {
-        let (view, cx) = cx.add_window_view(|_, cx| FirstFrameScopedSelectionView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| FirstFrameScopedSelectionView {
             selection: TextSelectionHandle::new("first frame", cx),
         });
         let selection = cx.update(|_, cx| view.read(cx).selection.clone());
@@ -6308,7 +6314,7 @@ mod tests {
 
     #[gpui::test]
     fn lazy_registration_does_not_enable_queries_without_the_element(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, cx| WindowSelectionView {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| WindowSelectionView {
             selection: TextSelectionHandle::new("registered", cx),
         });
         cx.update(|window, cx| {
@@ -6406,7 +6412,7 @@ mod tests {
 
     fn draw_selection_frame(cx: &mut gpui::VisualTestContext) {
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     /// Dispatch the gesture and copy in the same update, before either paint
@@ -6467,7 +6473,7 @@ mod tests {
     #[gpui::test]
     fn active_selection_keeps_unrelated_text_views_retained(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| RetainedSelectionRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| RetainedSelectionRoot {
             texts: ["alpha", "bravo", "charlie"]
                 .into_iter()
                 .map(|text| RetainedSelectionText::new(text, cx))
@@ -6524,7 +6530,7 @@ mod tests {
     fn active_selection_frame_publication_visits_participants_linearly(cx: &mut TestAppContext) {
         for count in [4, 16] {
             cx.update(crate::init);
-            let (_, cx) = cx.add_window_view(|_, cx| RetainedSelectionRoot {
+            let (_, cx) = cx.add_window_view_leaked(|_, cx| RetainedSelectionRoot {
                 texts: (0..count)
                     .map(|_| RetainedSelectionText::new("text", cx))
                     .collect(),
@@ -6540,7 +6546,7 @@ mod tests {
                 window.refresh();
                 window.draw(cx).clear(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 let state = WindowSelectionState::existing(window, cx).unwrap();
                 let visits = state.read(cx).snapshot_visits.get();
@@ -6560,7 +6566,7 @@ mod tests {
     #[gpui::test]
     fn scrolling_selected_text_does_not_rebuild_unrelated_document_order(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             let scrolling = RetainedSelectionText::new("alpha\n\nbravo\n\ncharlie\n\ndelta", cx);
             scrolling.update(cx, |text, _| text.scrollable = true);
             RetainedSelectionRoot {
@@ -6625,7 +6631,7 @@ mod tests {
     fn ancestor_scrolling_keeps_unrelated_text_views_retained(cx: &mut TestAppContext) {
         for selected in [false, true] {
             cx.update(crate::init);
-            let (root, cx) = cx.add_window_view(|_, cx| RetainedScrollingSelectionRoot {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| RetainedScrollingSelectionRoot {
                 text: RetainedSelectionText::new("alpha", cx),
                 unrelated: RetainedSelectionText::new("unrelated", cx),
                 scroll: gpui::ScrollHandle::new(),
@@ -6680,7 +6686,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| RetainedSelectionRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| RetainedSelectionRoot {
             texts: ["alpha", "bravo", "charlie"]
                 .into_iter()
                 .map(|text| RetainedSelectionText::new(text, cx))
@@ -6804,7 +6810,7 @@ mod tests {
     #[gpui::test]
     fn redrawing_selectable_text_leaves_its_readers_retained(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view(|_, cx| ReaderBesideSelectionView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| ReaderBesideSelectionView {
             text: cx.new(|cx| ToggleSelectionElementView {
                 enabled: true,
                 selection: TextSelectionHandle::new("text", cx),
@@ -6820,7 +6826,7 @@ mod tests {
                 let _ = window.draw(cx);
                 window.simulate_next_frame(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         redraw(cx);
         redraw(cx);
@@ -6833,7 +6839,7 @@ mod tests {
 
     #[gpui::test]
     fn retained_selection_state_releases_and_does_not_resurrect_selection(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, cx| ToggleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| ToggleSelectionElementView {
             enabled: true,
             selection: TextSelectionHandle::new("local", cx),
         });
@@ -6861,7 +6867,7 @@ mod tests {
         cx.update(|window, cx| {
             window.simulate_next_frame(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             assert!(!TextSelection::has_selection(window, cx));
             assert_eq!(TextSelection::selected_text(window, cx), "");
@@ -6881,7 +6887,7 @@ mod tests {
 
     #[gpui::test]
     fn mounted_selection_element_does_not_keep_an_idle_frame_queue_alive(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
         cx.update(|window, cx| {
             let _ = window.draw(cx);
             assert_eq!(window.simulate_next_frame(cx), 0);
@@ -6894,7 +6900,7 @@ mod tests {
     fn selection_element_initializes_suppression_and_respects_bubble_suppression(
         cx: &mut TestAppContext,
     ) {
-        let (_, cx) = cx.add_window_view(|_, _| SelectionElementOnlyView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectionElementOnlyView);
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -6941,7 +6947,7 @@ mod tests {
 
     #[gpui::test]
     fn two_selection_elements_schedule_only_one_post_frame_sweep(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| DoubleSelectionElementView {
             selection: TextSelectionHandle::new("once", cx),
         });
         cx.update(|window, cx| {
@@ -6972,7 +6978,7 @@ mod tests {
     fn duplicate_selection_elements_gate_real_pointer_gestures_and_reentrant_clear(
         cx: &mut TestAppContext,
     ) {
-        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| DoubleSelectionElementView {
             selection: TextSelectionHandle::new("once", cx),
         });
         let clear_count = Rc::new(Cell::new(0));
@@ -7044,7 +7050,7 @@ mod tests {
         let (text, layout) = laid_out_runs(&["alpha bravo charlie delta"], cx)
             .pop()
             .unwrap();
-        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| DoubleSelectionElementView {
             selection: TextSelectionHandle::new("", cx),
         });
         cx.update(|window, cx| {
@@ -7076,7 +7082,7 @@ mod tests {
         let (text, layout) = laid_out_runs(&["alpha bravo charlie delta"], cx)
             .pop()
             .unwrap();
-        let (view, cx) = cx.add_window_view(|_, cx| MouseUpConsumingView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| MouseUpConsumingView {
             selection: TextSelectionHandle::new("", cx),
         });
         cx.update(|window, cx| {
@@ -7107,7 +7113,7 @@ mod tests {
         let (text, layout) = laid_out_runs(&["alpha bravo charlie delta"], cx)
             .pop()
             .unwrap();
-        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| DoubleSelectionElementView {
             selection: TextSelectionHandle::new("", cx),
         });
         cx.update(|window, cx| {
@@ -7140,7 +7146,7 @@ mod tests {
     #[gpui::test]
     fn selection_layer_handles_real_double_and_triple_click_events(cx: &mut TestAppContext) {
         let (text, layout) = laid_out_runs(&["alpha beta"], cx).pop().unwrap();
-        let (view, cx) = cx.add_window_view(|_, cx| DoubleSelectionElementView {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| DoubleSelectionElementView {
             selection: TextSelectionHandle::new("", cx),
         });
         cx.update(|window, cx| {
@@ -7248,7 +7254,7 @@ mod tests {
 
     #[gpui::test]
     fn a_drag_stays_in_the_element_containing_its_start(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| ContainedTextsView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ContainedTextsView);
         painted_selection(cx);
 
         press_at("alpha", 0, 1, false, cx);
@@ -7307,7 +7313,7 @@ mod tests {
 
     #[gpui::test]
     fn a_blank_press_in_a_contained_element_stays_in_it(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SideBySidePanesView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SideBySidePanesView);
         painted_selection(cx);
 
         // Below the right pane's text: anchored at its end, not at the
@@ -7326,7 +7332,7 @@ mod tests {
 
     #[gpui::test]
     fn a_shift_click_after_a_double_click_stays_out_of_other_panes(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SideBySidePanesView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SideBySidePanesView);
         painted_selection(cx);
 
         press_at("left pane", 1, 2, false, cx);
@@ -7364,7 +7370,7 @@ mod tests {
 
     #[gpui::test]
     fn a_drag_from_outside_never_reaches_contained_text(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| TextAroundContainedView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| TextAroundContainedView);
         painted_selection(cx);
 
         press_at("before", 0, 1, false, cx);
@@ -7395,7 +7401,7 @@ mod tests {
 
     #[gpui::test]
     fn a_shift_click_in_another_contained_element_starts_over(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| ContainedTextsView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ContainedTextsView);
         painted_selection(cx);
 
         press_at("alpha", 0, 1, false, cx);
@@ -7437,7 +7443,7 @@ mod tests {
 
     #[gpui::test]
     fn nested_contained_elements_keep_their_own_text(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| NestedContainedView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NestedContainedView);
         painted_selection(cx);
 
         // The inner element's text is left out of a selection across it.
@@ -7533,7 +7539,7 @@ mod tests {
 
     #[gpui::test]
     fn double_click_drag_extends_the_selection_by_words(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SelectableTextsView {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectableTextsView {
             texts: vec!["one two three", "four five six"],
         });
         painted_selection(cx);
@@ -7550,7 +7556,7 @@ mod tests {
 
     #[gpui::test]
     fn a_press_without_a_release_does_not_keep_a_stale_selection(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| SelectableTextsView {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectableTextsView {
             texts: vec!["one two three", "four five six"],
         });
         painted_selection(cx);
@@ -7566,7 +7572,7 @@ mod tests {
     #[gpui::test]
     fn triple_click_drag_extends_the_selection_by_lines(cx: &mut TestAppContext) {
         let text = "first line\nsecond line\nthird line";
-        let (_, cx) = cx.add_window_view(|_, _| SelectableTextsView { texts: vec![text] });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectableTextsView { texts: vec![text] });
         painted_selection(cx);
 
         press_at(text, 13, 3, false, cx);
@@ -7580,7 +7586,7 @@ mod tests {
     #[gpui::test]
     fn shift_click_after_a_double_click_extends_by_words(cx: &mut TestAppContext) {
         let text = "one two three";
-        let (_, cx) = cx.add_window_view(|_, _| SelectableTextsView { texts: vec![text] });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| SelectableTextsView { texts: vec![text] });
         painted_selection(cx);
 
         press_at(text, 5, 2, false, cx);
@@ -7639,7 +7645,7 @@ mod tests {
     #[gpui::test]
     fn the_selection_layer_leaves_views_with_selectable_text_retained(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
-        let (outer, cx) = cx.add_window_view({
+        let (outer, cx) = cx.add_window_view_leaked({
             let renders = renders.clone();
             move |_, cx| LayerOverCountedView {
                 text: cx.new(|_| CountedTextView { renders }),

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, ClickEvent, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement,
     RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, div,
@@ -117,6 +120,9 @@ impl RenderOnce for Link {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{Context, Element as _, Modifiers, Render, TestAppContext, div, point, px};
@@ -161,7 +167,7 @@ mod tests {
     ) -> (&mut gpui::VisualTestContext, Rc<Cell<usize>>) {
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, _| LinkHarness { disabled, clicks }
         });
@@ -201,7 +207,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_link_is_marked_disabled_for_assistive_technology(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             for disabled in [false, true] {
                 let mut node = gpui::accesskit::Node::new(gpui::Role::Unknown);

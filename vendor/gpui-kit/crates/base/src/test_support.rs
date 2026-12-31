@@ -2,6 +2,9 @@
 //!
 //! Native accessibility properties are read automatically. Applications register
 //! identified GPUI elements with `.test_support()`, without supplying test-only state.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     App, Bounds, Element, ElementId, FocusHandle, GlobalElementId, Hitbox, ImageSource,
     InspectorElementId, InteractiveElement, LayoutId, Pixels, SharedString, SharedUri, Visibility,
@@ -805,6 +808,9 @@ const TEST_IMAGE_RGBA: [u8; 4] = [190, 40, 40, 255];
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::TestSupportExt as _;
     use gpui::{Context, IntoElement, ParentElement as _, Render, div};
@@ -824,7 +830,7 @@ mod tests {
 
     #[gpui::test]
     fn an_unpainted_semantic_owner_is_an_error_for_try_find_all(cx: &mut gpui::TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| MissingOwner);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MissingOwner);
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             let error = try_find_all(window, &[], &"frame".into()).expect_err("owner is missing");
@@ -835,7 +841,7 @@ mod tests {
     #[gpui::test]
     #[should_panic(expected = "was not observed")]
     fn an_unpainted_semantic_owner_still_panics_for_find_all(cx: &mut gpui::TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| MissingOwner);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MissingOwner);
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             find_all(window, &[], &"frame".into());

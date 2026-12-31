@@ -1,4 +1,7 @@
 //! Column filters, collapsible groups, and inline editing for application-owned data.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 extern crate gpui_kit as gpui;
 use gpui_kit::component::{
@@ -564,10 +567,13 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::{Orders, VisibleRow, Warehouse};
 
     #[cfg(feature = "test-support")]
-    #[gpui_kit::test]
+    #[gpui::test]
     fn keyboard_edit_validates_saves_cancels_and_restores_table_focus(
         cx: &mut gpui_kit::TestAppContext,
     ) {
@@ -578,7 +584,7 @@ mod tests {
             gpui_kit::init(cx);
             bind_keys(cx);
         });
-        let (view, cx) = cx.add_window_view(|window, cx| OrderTable::new(window, cx));
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| OrderTable::new(window, cx));
         let table = view.read_with(cx, |view, _| view.table.clone());
         cx.update(|window, cx| {
             table.update(cx, |table, cx| {

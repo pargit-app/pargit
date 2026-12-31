@@ -1,4 +1,7 @@
 //! Commenting lines in and out with the comment syntax of the language.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{Context, Window};
 use ropey::Rope;
@@ -308,6 +311,9 @@ fn offsets_after(edits: &[CommentEdit]) -> impl Fn(usize) -> usize + '_ {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{EditorState, LanguageConfig};
     use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -349,7 +355,7 @@ mod tests {
         language: &'static str,
     ) -> (Entity<EditorState>, &'a mut VisualTestContext) {
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| EditorState::new(window, cx).language(language))
+        cx.add_window_view_leaked(|window, cx| EditorState::new(window, cx).language(language))
     }
 
     /// Toggles `before` into `after`, undoes it, and does it again.

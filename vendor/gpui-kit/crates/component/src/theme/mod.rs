@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     highlighter::HighlightTheme, list::ListSettings, notification::NotificationSettings,
     scroll::ScrollbarMode, sheet::SheetSettings,
@@ -732,6 +735,9 @@ impl Theme {
 
 #[cfg(test)]
 mod semantic_token_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{Hsla, IsZero as _, px};
 
     use super::{RADIUS_FULL, ScrollbarConvention, ScrollbarMode, Theme, system_scrollbar_mode};
@@ -906,6 +912,9 @@ impl From<WindowAppearance> for ThemeMode {
 
 #[cfg(test)]
 mod update_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{TestAppContext, linear_color_stop, linear_gradient};
 
@@ -1120,6 +1129,9 @@ mod update_tests {
 
 #[cfg(test)]
 mod base_theme_projection_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::TestAppContext;
 

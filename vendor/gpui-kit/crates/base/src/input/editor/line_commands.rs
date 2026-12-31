@@ -1,4 +1,7 @@
 //! Commands that move, copy and delete whole lines.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{Context, Window};
 use ropey::Rope;
@@ -442,6 +445,9 @@ fn offset_in_row(text: &Rope, row: usize, column: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{EditorState, Redo, Undo};
     use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -502,7 +508,7 @@ mod tests {
 
     fn editor(cx: &mut TestAppContext) -> (Entity<EditorState>, &mut VisualTestContext) {
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| EditorState::new(window, cx).folding(true))
+        cx.add_window_view_leaked(|window, cx| EditorState::new(window, cx).folding(true))
     }
 
     /// Sets the text and the selections of the editor from `marked`.

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use std::rc::Rc;
 
@@ -168,6 +171,9 @@ impl RenderOnce for Sheet {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Render, point, px};
     use std::{cell::RefCell, rc::Rc};
@@ -209,7 +215,7 @@ mod tests {
         cx.update(crate::init);
         let focus = cx.update(|cx| cx.focus_handle());
         let events = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let events = events.clone();
             let focus = focus.clone();
             move |_, _| Harness {
@@ -251,7 +257,7 @@ mod tests {
         cx.update(crate::init);
         let focus = cx.update(|cx| cx.focus_handle());
         let events = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let events = events.clone();
             move |_, _| Harness {
                 closable: true,

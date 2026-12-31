@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{Action, AnyElement, App, IntoElement, SharedString, Window};
@@ -307,6 +310,9 @@ impl From<CommandGroup> for CommandEntry {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{TestAppContext, actions, div};
@@ -345,7 +351,7 @@ mod tests {
         };
         let cloned_item = group.items.into_iter().next().unwrap();
 
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let child = cloned_item.content.as_ref().unwrap().clone();
             _ = child(window, cx);

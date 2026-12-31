@@ -11,6 +11,9 @@
 //! added — the handles and the menu are gone, without anyone having to hide
 //! them. Only the touch gesture and the menu's own actions move the range and
 //! carry the touch selection along.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{Context, LongPressEvent, Pixels, Point, TouchPhase, Window, point};
 
@@ -324,6 +327,9 @@ impl<M: InputModeKind> InputBaseState<M> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{
         AppContext as _, Context, Entity, IntoElement, LongPressEvent, MouseButton,
         ParentElement as _, Render, Styled as _, TestAppContext, TouchPhase, VisualTestContext,
@@ -356,7 +362,7 @@ mod tests {
     ) -> (Entity<InputState>, &'a mut VisualTestContext) {
         cx.update(crate::init);
         let value = value.to_string();
-        let (root, cx) = cx.add_window_view(move |window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(move |window, cx| {
             let input = cx.new(|cx| {
                 let mut state = InputState::new(window, cx);
                 state.set_value(value, window, cx);
@@ -365,7 +371,7 @@ mod tests {
             TouchRoot(input)
         });
         let input = root.read_with(cx, |root, _| root.0.clone());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -672,7 +678,7 @@ mod tests {
     #[gpui::test]
     fn scrolling_closes_the_menu_and_keeps_the_handles(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let textarea = cx.new(|cx| {
                 let mut state = TextareaState::new(window, cx);
                 let text = (0..40).map(|ix| format!("line {ix}")).collect::<Vec<_>>();
@@ -682,7 +688,7 @@ mod tests {
             TextareaRoot(textarea)
         });
         let textarea = root.read_with(cx, |root, _| root.0.clone());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });

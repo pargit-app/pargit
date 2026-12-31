@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::{
     AppContext, Context, IntoElement, Render, SharedString, TestAppContext, Window,
@@ -21,7 +24,7 @@ impl Render for SaveStatus {
 /// which must not reach the tree a second time: a reader browsing the view
 /// would hear it twice. Its `live` property is
 /// not in the debug tree; `gpui-component`'s unit tests check it.
-#[gpui_kit::test]
+#[gpui::test]
 fn live_region_stays_one_node_as_its_text_changes(cx: &mut TestAppContext) {
     // See `a11y_text::quick_start_text_is_in_the_accessibility_tree` for why this re-runs.
     if std::env::var("GPUI_A11Y_ACTIVE").as_deref() != Ok("1") {

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::{
     AppContext, Context, FocusHandle, IntoElement, Render, TestAppContext, Window,
@@ -131,12 +134,12 @@ fn pointer_focus(cx: &mut TestAppContext, styled: bool) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn base_tabs_pointer_focus(cx: &mut TestAppContext) {
     pointer_focus(cx, false);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn component_tabs_pointer_focus(cx: &mut TestAppContext) {
     pointer_focus(cx, true);
 }

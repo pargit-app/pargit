@@ -1,6 +1,9 @@
 //! Exercise actual native application teardown in bounded child processes.
 //! Run with `cargo test -p gpui-kit --no-default-features --test native_shutdown`.
 //! A desktop session is required; no TestAppContext or test scheduler is used.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, QuitMode, Render, Window, WindowOptions,

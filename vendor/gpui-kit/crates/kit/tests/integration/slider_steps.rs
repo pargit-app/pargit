@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::base::Slider as BaseSlider;
@@ -39,7 +42,7 @@ fn record(state: &Entity<SliderState>, cx: &mut TestAppContext) -> (Events, Subs
     (events, subscription)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let state = cx.new(|_| SliderState::new().step(10.).default_value(10.));
@@ -61,7 +64,7 @@ fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppCo
             position
         })
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert_eq!(&*events.borrow(), &[("change", SliderValue::Single(60.))]);
 
     cx.update_window(handle.into(), |_, window, cx| {
@@ -69,7 +72,7 @@ fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppCo
         window.pointer_up(position, MouseButton::Left, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert_eq!(
         &*events.borrow(),
         &[
@@ -79,7 +82,7 @@ fn slider_track_changes_before_release_and_releases_only_once(cx: &mut TestAppCo
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_thumb_drag_updates_live_and_stops_after_release(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let state = cx.new(|_| SliderState::new().step(10.).default_value(20.));
@@ -106,7 +109,7 @@ fn slider_thumb_drag_updates_live_and_stops_after_release(cx: &mut TestAppContex
             destination
         })
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert!(!events.borrow().is_empty());
     assert!(events.borrow().iter().all(|(event, _)| *event == "change"));
     assert_eq!(
@@ -121,11 +124,11 @@ fn slider_thumb_drag_updates_live_and_stops_after_release(cx: &mut TestAppContex
         assert_eq!(state.read(cx).value(), SliderValue::Single(80.));
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert_eq!(&*events.borrow(), &[("release", SliderValue::Single(80.))]);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn disabled_slider_gesture_neither_changes_value_nor_emits_events(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let state = cx.new(|_| SliderState::new().default_value(20.));
@@ -151,11 +154,11 @@ fn disabled_slider_gesture_neither_changes_value_nor_emits_events(cx: &mut TestA
         assert_eq!(state.read(cx).value(), SliderValue::Single(20.));
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert!(events.borrow().is_empty());
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_accessibility_labels_follow_the_existing_nodes(cx: &mut TestAppContext) {
     struct LabeledSliders {
         base: Entity<SliderState>,

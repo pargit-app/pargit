@@ -2,6 +2,9 @@
 //!
 //! The title and a plain-string message are drawn as bare text, which GPUI
 //! keeps out of the accessibility tree, so `Alert` has to name them itself.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -25,7 +28,7 @@ impl Render for Harness {
 #[gpui::test]
 fn alert_title_and_plain_message_reach_assistive_technology(cx: &mut TestAppContext) {
     cx.update(init);
-    let (_, cx) = cx.add_window_view(|_, _| Harness);
+    let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
     cx.simulate_resize(size(px(400.), px(200.)));
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.simulate_accessibility_activation();

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::sync::Arc;
 
 use gpui::{
@@ -154,6 +157,9 @@ impl RenderOnce for SpeechButton {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AppContext as _, TestAppContext};
 
     use super::*;

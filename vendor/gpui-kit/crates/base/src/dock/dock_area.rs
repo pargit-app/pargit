@@ -1,5 +1,8 @@
 //! The dock area: the trees, the entity cache that mirrors them, and the
 //! reconciliation that keeps the two in step.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use crate::TestSupportExt as _;
 use std::{
@@ -2487,6 +2490,9 @@ impl DockArea {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{TestAppContext, VisualTestContext, point, size};
 
     use std::{
@@ -2531,7 +2537,7 @@ mod tests {
         cx.update(|cx| {
             let _ = crate::Theme::global_mut(cx);
         });
-        cx.add_window_view(|window, cx| DockArea::new("test-dock", None, window, cx))
+        cx.add_window_view_leaked(|window, cx| DockArea::new("test-dock", None, window, cx))
     }
 
     #[gpui::test]
@@ -2588,7 +2594,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Left, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let events = Rc::new(Cell::new(0));
@@ -2646,7 +2652,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         // Default leaves PANEL_MIN_SIZE for the center.
@@ -2728,7 +2734,7 @@ mod tests {
                 }
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
 
         let bounds =
@@ -2751,7 +2757,7 @@ mod tests {
         cx.update(|_, cx| {
             area.update(cx, |area, cx| area.set_bottom_dock_spans_sides(true, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
 
         let left = bounds("Left", cx);
@@ -2791,7 +2797,7 @@ mod tests {
         cx.update(|_, cx| {
             area.update(cx, |area, cx| area.set_bottom_dock_spans_sides(false, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         assert_eq!(
             bounds("Bottom", cx),
@@ -2834,7 +2840,7 @@ mod tests {
                 area.set_dock_collapsible(DockPlacement::Bottom, true, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
 
         cx.update(|window, cx| {
@@ -2843,7 +2849,7 @@ mod tests {
                 area.end_dock_resize(DockPlacement::Bottom, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         assert_eq!(
             cx.read(|cx| area.read(cx).dock_size(DockPlacement::Bottom)),
@@ -2866,7 +2872,7 @@ mod tests {
                 area.toggle_dock(DockPlacement::Bottom, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         assert!(!cx.read(|cx| area.read(cx).is_dock_open(DockPlacement::Bottom)));
 
@@ -2875,7 +2881,7 @@ mod tests {
                 area.toggle_dock(DockPlacement::Bottom, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         assert!(cx.read(|cx| area.read(cx).is_dock_open(DockPlacement::Bottom)));
         let reopened = cx.debug_bounds("Bottom").expect("Bottom");
@@ -2903,7 +2909,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         drain(&log);
 
@@ -2914,7 +2920,7 @@ mod tests {
                     area.resize_dock(DockPlacement::Bottom, point(px(400.), px(y)), window, cx);
                 });
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         assert!(cx.read(|cx| area.read(cx).is_dock_open(DockPlacement::Bottom)));
         assert_eq!(drain_active(&log), []);
@@ -2924,7 +2930,7 @@ mod tests {
                 area.end_dock_resize(DockPlacement::Bottom, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!cx.read(|cx| area.read(cx).is_dock_open(DockPlacement::Bottom)));
         assert_eq!(drain_active(&log), [("Bottom", false)]);
     }
@@ -2998,7 +3004,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn collect_sizes(state: &PanelState, out: &mut Vec<Pixels>) {
@@ -3076,7 +3082,7 @@ mod tests {
                 area.move_panel(panel, InsertTarget::Tabs { node, ix, activate }, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn is_center_empty(area: &Entity<DockArea>, cx: &mut VisualTestContext) -> bool {
@@ -3111,7 +3117,7 @@ mod tests {
     fn moving_a_panel_reuses_its_entity(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let destination = child_node(&area, 1, cx);
@@ -3173,7 +3179,7 @@ mod tests {
     fn a_moved_panel_is_not_told_it_was_removed(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         move_alpha_into_the_other_group(&area, &alpha, cx);
@@ -3191,13 +3197,13 @@ mod tests {
         // all.
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
             area.update(cx, |area, cx| area.remove_panel(alpha.clone(), window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             drain(&log).contains(&("Alpha", PanelSignal::Removed)),
@@ -3209,7 +3215,7 @@ mod tests {
     fn reconciling_an_unchanged_tree_creates_no_entities(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let before = cx.read(|cx| area.read(cx).container_entity_ids());
@@ -3221,7 +3227,7 @@ mod tests {
             before, after,
             "a steady-state pass creates and drops nothing"
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             drain(&log),
             vec![],
@@ -3314,7 +3320,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -3358,7 +3364,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -3382,7 +3388,7 @@ mod tests {
                 area.set_split_sizes(root, vec![px(100.), px(300.)], window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(events.get(), 1);
         let measured = cx.read(|cx| area.read(cx).splits[&root].entity.read(cx).sizes().clone());
         let share = measured[0].as_f32() / (measured[0].as_f32() + measured[1].as_f32());
@@ -3393,7 +3399,7 @@ mod tests {
                 area.set_split_sizes(root, vec![px(10.)], window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(events.get(), 1);
         let after = cx.read(|cx| area.read(cx).splits[&root].entity.read(cx).sizes().clone());
         assert_eq!(after, measured);
@@ -3425,7 +3431,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -3468,7 +3474,7 @@ mod tests {
             });
             gamma
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let alpha_group = child_node(&area, 0, cx);
         let root = cx.read(|cx| {
             area.read(cx)
@@ -3493,7 +3499,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let after = cx.read(|cx| area.read(cx).splits[&root].entity.read(cx).sizes().clone());
         assert_eq!(after.len(), 3, "{after:?}");
@@ -3527,7 +3533,7 @@ mod tests {
         let (area, panels, cx) = one_group(&log, &["Alpha", "Beta"], Some(1), cx);
         let alpha = panels[0].clone();
         let alpha_id = panel_id_of(&alpha);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -3535,7 +3541,7 @@ mod tests {
                 area.add_panel(alpha.clone(), DockPlacement::Center, None, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             panels_in(&area, DockPlacement::Center, cx),
@@ -3559,7 +3565,7 @@ mod tests {
                 area.add_panel(alpha.clone(), DockPlacement::Left, None, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!panels_in(&area, DockPlacement::Center, cx).contains(&alpha_id));
         assert_eq!(panels_in(&area, DockPlacement::Left, cx), vec![alpha_id]);
@@ -3582,7 +3588,7 @@ mod tests {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
         let alpha_id = panel_id_of(&alpha);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -3595,7 +3601,7 @@ mod tests {
                 )
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!panels_in(&area, DockPlacement::Center, cx).contains(&alpha_id));
         assert_eq!(panels_in(&area, DockPlacement::Left, cx), vec![alpha_id]);
@@ -3614,7 +3620,7 @@ mod tests {
                 area.set_center(DockLayout::tabs().panel(alpha.clone()), window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(panels_in(&area, DockPlacement::Center, cx), vec![alpha_id]);
         assert!(panels_in(&area, DockPlacement::Left, cx).is_empty());
@@ -3637,7 +3643,7 @@ mod tests {
                 area.split_at(node, panel, Placement::Right, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     #[gpui::test]
@@ -3652,7 +3658,7 @@ mod tests {
             });
             panel_id_of(&gamma)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
         let group = child_node(&area, 0, cx);
 
@@ -3705,7 +3711,7 @@ mod tests {
             });
             gamma
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
         let before = cx.read(|cx| area.read(cx).dump(cx));
         let split = cx.read(|cx| {
@@ -3805,7 +3811,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Dropping across the axis wraps the target in a new split, which
         // becomes the center root's only child — the root itself still holds
@@ -3849,7 +3855,7 @@ mod tests {
             });
             vec![alpha, beta, gamma]
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let right = child_node(&area, 1, cx);
         let gamma = panel_id_of(&panels[2]);
@@ -3867,7 +3873,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -3912,7 +3918,7 @@ mod tests {
                 });
                 dropped
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             let group = cx.read(|cx| {
                 area.read(cx)
@@ -3936,7 +3942,7 @@ mod tests {
                     );
                 });
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             let split = cx.read(|cx| {
                 let tree = area.read(cx).layout(placement).unwrap();
@@ -3979,7 +3985,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -4090,7 +4096,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         let before = (
             cx.debug_bounds("upper-left").unwrap(),
@@ -4108,7 +4114,7 @@ mod tests {
         cx.update(|window, cx| {
             group.update(cx, |group, cx| group.select_tab(1, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         let after = (
             cx.debug_bounds("upper-left").unwrap(),
@@ -4147,7 +4153,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         // The second slot's box tells where the divider is: its left edge is
         // the first slot's width, and the two add up to the container.
@@ -4163,7 +4169,7 @@ mod tests {
         cx.update(|window, cx| {
             group.update(cx, |group, cx| group.select_tab(1, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw_frames(cx, 3);
         let after = cx.debug_bounds("second").unwrap();
 
@@ -4190,7 +4196,7 @@ mod tests {
             serde_json::from_str(include_str!("fixtures/layout.json")).unwrap();
 
         cx.update(|window, cx| area.update(cx, |area, cx| area.load(fixture, window, cx).unwrap()));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let first = cx.read(|cx| area.read(cx).dump(cx));
 
         assert_eq!(first.center.children.len(), 2, "the center's two groups");
@@ -4211,7 +4217,7 @@ mod tests {
         cx.update(|window, cx| {
             area.update(cx, |area, cx| area.load(first.clone(), window, cx).unwrap())
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let second = cx.read(|cx| area.read(cx).dump(cx));
 
         assert_eq!(second, first, "dump == dump(load(dump))");
@@ -4293,7 +4299,7 @@ mod tests {
     fn a_panel_moved_between_regions_keeps_its_active_state(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         // Alpha is the displayed tab of its own group, so it has been told
         // `true` exactly once.
         assert!(drain(&log).contains(&("Alpha", PanelSignal::Active(true))));
@@ -4313,7 +4319,7 @@ mod tests {
         // unsubscribed area is a dock region that silently does nothing.
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let node = child_node(&area, 0, cx);
@@ -4322,7 +4328,7 @@ mod tests {
             let group = area.read(cx).groups.get(&node).unwrap().entity.clone();
             group.update(cx, |group, cx| group.close_panel(alpha_id, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             cx.read(|cx| area
@@ -4362,7 +4368,7 @@ mod tests {
             });
             alpha
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let center = group_of(&area, 0, cx);
         let left = cx.read(|cx| {
@@ -4379,7 +4385,7 @@ mod tests {
                 area.set_center_emptiable(emptiable, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     /// Whether the menu's Close and the tab's close button are offered for
@@ -4429,7 +4435,7 @@ mod tests {
         );
 
         cx.update(|_, cx| center.update(cx, |group, cx| group.close_panel(alpha, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(
             is_center_empty(&area, cx),
             "closing it leaves the center empty"
@@ -4443,7 +4449,7 @@ mod tests {
 
         let node = child_node(&area, 0, cx);
         cx.update(|window, cx| area.update(cx, |area, cx| area.set_zoomed_in(node, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             close_gates(&center, alpha, cx),
             (false, false, false),
@@ -4463,7 +4469,7 @@ mod tests {
     fn replacing_the_center_tells_the_panels_that_left(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -4472,7 +4478,7 @@ mod tests {
                 area.set_center(DockLayout::tabs().panel(gamma), window, cx)
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let seen = drain(&log);
         assert!(seen.contains(&("Alpha", PanelSignal::Removed)));
@@ -4483,7 +4489,7 @@ mod tests {
     fn closing_a_zoomed_panel_clears_the_zoom(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let node = child_node(&area, 0, cx);
         cx.update(|window, cx| area.update(cx, |area, cx| area.set_zoomed_in(node, window, cx)));
@@ -4567,7 +4573,7 @@ mod tests {
         let skin = Rc::new(PlaceholderSkin {
             asked: asked.clone(),
         });
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test-dock", None, window, cx).with_renderer(skin)
         });
 
@@ -4580,7 +4586,7 @@ mod tests {
         });
         let state = cx.read(|cx| area.read(cx).dump(cx));
         cx.update(|window, cx| area.update(cx, |area, cx| area.load(state, window, cx).unwrap()));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*asked.borrow(), vec!["Ghost".to_string()]);
         assert_eq!(
@@ -4672,7 +4678,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let alpha_id = panel_id_of(&alpha);
@@ -4698,7 +4704,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             cx.read(|cx| area
@@ -4815,13 +4821,13 @@ mod tests {
             });
             beta
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let node = child_node(&area, 0, cx);
         let group = cx.read(|cx| area.read(cx).groups[&node].entity.clone());
         assert!(!cx.update(|_, cx| group.read(cx).context(cx).is_draggable()));
 
         cx.update(|_, cx| beta.update(cx, |beta, cx| beta.set_visible(true, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             cx.update(|_, cx| group.read(cx).context(cx).is_draggable()),
@@ -4868,9 +4874,9 @@ mod tests {
             });
             beta
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|_, cx| beta.update(cx, |beta, cx| beta.set_visible(false, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let root = cx.read(|cx| {
             area.read(cx)
@@ -4883,7 +4889,7 @@ mod tests {
         cx.update(|window, cx| {
             state.update(cx, |state, cx| state.resize_panel(0, px(100.), window, cx))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (beta, root)
     }
 
@@ -4909,7 +4915,7 @@ mod tests {
         cx: &mut VisualTestContext,
     ) -> Vec<Pixels> {
         cx.update(|_, cx| beta.update(cx, |beta, cx| beta.set_visible(true, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.read(|cx| area.read(cx).splits[&node].entity.read(cx).sizes().clone())
     }
 
@@ -4944,7 +4950,7 @@ mod tests {
     fn a_locked_area_seals_its_groups(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let node = child_node(&area, 0, cx);
         let group = cx.read(|cx| area.read(cx).groups.get(&node).unwrap().entity.clone());
@@ -4995,7 +5001,7 @@ mod tests {
     fn center_holding_a_tab_group_is_not_empty(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!is_center_empty(&area, cx));
     }
@@ -5007,14 +5013,14 @@ mod tests {
     fn center_is_empty_again_once_every_panel_is_removed(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         for panel in panels {
             cx.update(|window, cx| {
                 area.update(cx, |area, cx| area.remove_panel(panel.clone(), window, cx))
             });
         }
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(is_center_empty(&area, cx));
     }
@@ -5030,7 +5036,7 @@ mod tests {
                 area.add_panel(alpha, DockPlacement::Center, None, window, cx)
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!is_center_empty(&area, cx));
     }
@@ -5049,7 +5055,7 @@ mod tests {
             });
             view
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let id = cx.read(|cx| view.panel_id(cx));
         assert!(
@@ -5068,7 +5074,7 @@ mod tests {
     fn center_holding_only_hidden_panels_is_empty(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!is_center_empty(&area, cx));
 
         cx.update(|_, cx| {
@@ -5076,7 +5082,7 @@ mod tests {
                 panel.update(cx, |panel, cx| panel.set_visible(false, cx));
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             cx.read(|cx| area
@@ -5095,7 +5101,7 @@ mod tests {
     fn single_panel_group_receives_initial_active(cx: &mut TestAppContext) {
         let log = log_of();
         let (_area, _panels, cx) = one_group(&log, &["A"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("A", true)]);
     }
@@ -5104,7 +5110,7 @@ mod tests {
     fn multi_tab_construction_notifies_only_displayed_panel(cx: &mut TestAppContext) {
         let log = log_of();
         let (_area, _panels, cx) = one_group(&log, &["A", "B", "C"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // No false-then-true flip on A, no duplicate true, B/C silent.
         assert_eq!(drain_active(&log), [("A", true)]);
@@ -5114,7 +5120,7 @@ mod tests {
     fn active_index_restore_notifies_that_panel_only(cx: &mut TestAppContext) {
         let log = log_of();
         let (_area, _panels, cx) = one_group(&log, &["A", "B", "C"], Some(2), cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("C", true)]);
     }
@@ -5123,12 +5129,12 @@ mod tests {
     fn switching_tabs_sends_false_then_true(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| group.update(cx, |group, cx| group.select_tab(1, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("A", false), ("B", true)]);
     }
@@ -5137,12 +5143,12 @@ mod tests {
     fn select_panel_displays_that_tab_where_it_sits(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, panels, cx) = one_group(&log, &["A", "B", "C"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let b = panel_id_of(&panels[1]);
         cx.update(|window, cx| area.update(cx, |area, cx| area.select_panel(b, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("A", false), ("B", true)]);
         let (order, active_ix) = cx.read(|cx| {
@@ -5165,7 +5171,7 @@ mod tests {
     fn select_panel_is_silent_for_the_displayed_or_an_unknown_panel(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let a = panel_id_of(&panels[0]);
@@ -5176,7 +5182,7 @@ mod tests {
                 area.select_panel(stranger, window, cx);
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), []);
     }
@@ -5185,12 +5191,12 @@ mod tests {
     fn reselecting_active_tab_stays_silent(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _panels, cx) = one_group(&log, &["A", "B"], None, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| group.update(cx, |group, cx| group.select_tab(0, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), []);
     }
@@ -5223,7 +5229,7 @@ mod tests {
             });
             a
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let group = group_of(&area, 0, cx);
@@ -5275,7 +5281,7 @@ mod tests {
         };
 
         cx.update(|window, cx| group.update(cx, |group, cx| group.select_tab(1, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("A", false), ("B", true)]);
         assert_eq!(active_ix(cx), 1);
@@ -5284,7 +5290,7 @@ mod tests {
 
         let a = panel_id_of(&a);
         cx.update(|window, cx| area.update(cx, |area, cx| area.select_panel(a, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), [("B", false), ("A", true)]);
         assert_eq!(active_ix(cx), 0);
@@ -5319,7 +5325,7 @@ mod tests {
             });
             c
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let destination = child_node(&area, 0, cx);
@@ -5342,7 +5348,7 @@ mod tests {
         let (area, panels, cx) = one_group(&log, &["A", "B", "C"], None, cx);
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| group.update(cx, |group, cx| group.select_tab(1, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -5350,7 +5356,7 @@ mod tests {
                 area.remove_panel(panels[0].clone(), window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), []);
         assert_eq!(cx.read(|cx| group.read(cx).active_ix()), 0);
@@ -5379,7 +5385,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -5387,7 +5393,7 @@ mod tests {
                 area.toggle_dock(DockPlacement::Left, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), [("A", false)]);
 
         cx.update(|window, cx| {
@@ -5395,7 +5401,7 @@ mod tests {
                 area.toggle_dock(DockPlacement::Left, window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), [("A", true)]);
     }
 
@@ -5419,7 +5425,7 @@ mod tests {
             });
             d
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         // D is a background tab in its own group and arrives as a background
@@ -5436,7 +5442,7 @@ mod tests {
                 area.add_panel(e, DockPlacement::Left, None, window, cx)
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), [("E", true)]);
     }
 
@@ -5459,7 +5465,7 @@ mod tests {
             });
             a
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         // A was already told `true`; becoming the target's displayed tab must
@@ -5497,7 +5503,7 @@ mod tests {
             });
             a
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         // A was told `true` and becomes a background tab, so it gets one
@@ -5555,7 +5561,7 @@ mod tests {
         let skin = Rc::new(RecordingSkin {
             tab_bars: tab_bars.clone(),
         });
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test-dock", None, window, cx).with_renderer(skin)
         });
         (area, tab_bars, cx)
@@ -5593,7 +5599,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let zoomed = child_node(&area, 0, cx);
         let other = child_node(&area, 1, cx);
@@ -5605,7 +5611,7 @@ mod tests {
         tab_bars.borrow_mut().clear();
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| group.update(cx, |group, cx| group.toggle_zoom(window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             tab_bars.borrow().contains(&zoomed),
@@ -5627,13 +5633,13 @@ mod tests {
     fn clearing_the_zoom_from_outside_puts_the_groups_own_flag_back(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, _alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         let node = child_node(&area, 0, cx);
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| group.update(cx, |group, cx| group.toggle_zoom(window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(cx.read(|cx| area.read(cx).zoomed_group()), Some(node));
         assert!(cx.read(|cx| group.read(cx).is_zoomed()));
         assert_eq!(
@@ -5642,7 +5648,7 @@ mod tests {
         );
 
         cx.update(|window, cx| area.update(cx, |area, cx| area.set_zoomed_out(window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!cx.read(|cx| area.read(cx).is_zoomed()));
         assert!(
@@ -5666,13 +5672,13 @@ mod tests {
     fn a_group_that_refuses_to_zoom_leaves_the_area_unzoomed(cx: &mut TestAppContext) {
         let log = log_of();
         let (area, alpha, cx) = two_groups(&log, cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|_, cx| alpha.update(cx, |panel, cx| panel.set_zoomable(false, cx)));
 
         let node = child_node(&area, 0, cx);
         let group = group_of(&area, 0, cx);
         cx.update(|window, cx| area.update(cx, |area, cx| area.set_zoomed_in(node, window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!cx.read(|cx| group.read(cx).is_zoomed()));
         assert!(

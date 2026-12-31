@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -480,12 +483,15 @@ impl Element for InlineObject {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::super::inline::test_draw::in_prepaint;
     use super::*;
 
     #[test]
     fn native_padding_and_fixed_size_are_measured_without_fake_scaling() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         in_prepaint(&mut app, |window, cx| {
             let native = InlineElement::new(
                 div()
@@ -510,7 +516,7 @@ mod tests {
 
     #[test]
     fn invalid_baseline_uses_text_fallback_and_zero_width_remains_finite() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         in_prepaint(&mut app, |window, cx| {
             for baseline in [px(f32::NAN), px(-1.), px(30.)] {
                 let native =
@@ -533,7 +539,7 @@ mod tests {
 
     #[test]
     fn atomic_wrapper_does_not_mislabel_native_controls_as_images() {
-        let mut app = gpui::TestApp::new();
+        let mut app = TestApp::new();
         let mut window = app.open_window(|_, _| gpui::Empty);
         window.update(|_, window, cx| {
             let measured =

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -47,9 +50,9 @@ fn document() -> String {
 }
 
 fn settle(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 }
 
 fn total_height(root: &Entity<VirtualInlineRoot>, cx: &mut VisualTestContext) -> Pixels {
@@ -66,7 +69,7 @@ fn inline_virtual_resource_growth_remeasures_all_blocks_and_preserves_copy(
 ) {
     cx.update(crate::init);
     let prepared = Arc::new(AtomicUsize::new(16));
-    let (root, cx) = cx.add_window_view(|_, cx| VirtualInlineRoot {
+    let (root, cx) = cx.add_window_view_leaked(|_, cx| VirtualInlineRoot {
         view: cx.new(|cx| TextViewState::markdown(&document(), cx)),
         prepared_size: prepared.clone(),
         font_scale: 1.,
@@ -135,7 +138,7 @@ fn inline_virtual_resource_growth_remeasures_all_blocks_and_preserves_copy(
 #[gpui::test]
 fn inline_virtual_font_and_rem_zoom_remeasure_offscreen_blocks(cx: &mut TestAppContext) {
     cx.update(crate::init);
-    let (root, cx) = cx.add_window_view(|_, cx| VirtualInlineRoot {
+    let (root, cx) = cx.add_window_view_leaked(|_, cx| VirtualInlineRoot {
         view: cx.new(|cx| TextViewState::markdown(&document(), cx)),
         prepared_size: Arc::new(AtomicUsize::new(40)),
         font_scale: 1.,

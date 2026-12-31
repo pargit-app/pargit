@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::LogicalStyledExt as _;
 use std::{rc::Rc, time::Duration};
 
@@ -521,6 +524,9 @@ impl RenderOnce for ToggleGroup {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::{IconName, Theme, h_flex};
     use gpui::{
@@ -565,7 +571,7 @@ mod tests {
         cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| ToggleHarness {
@@ -652,7 +658,7 @@ mod tests {
         cx.update(crate::init);
         let child_clicks = Rc::new(Cell::new(0));
         let group_changes = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let child_clicks = child_clicks.clone();
             let group_changes = group_changes.clone();
             move |_, _| ToggleGroupHarness {
@@ -696,7 +702,7 @@ mod tests {
     fn a_keyboard_click_on_a_single_group_clears_the_checked_item(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |_, _| SelectionHarness {
                 single: true,
@@ -737,7 +743,7 @@ mod tests {
     ) -> (&mut VisualTestContext, Rc<RefCell<Vec<Vec<bool>>>>) {
         cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |_, _| SelectionHarness { single, changes }
         });
@@ -818,7 +824,7 @@ mod tests {
             (theme.foreground, theme.accent_foreground)
         });
         let color = Rc::new(Cell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let color = color.clone();
             move |_, _| ContentColorHarness {
                 checked: None,
@@ -863,7 +869,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -907,7 +913,7 @@ mod tests {
     #[gpui::test]
     fn the_label_names_the_toggle_and_the_tooltip_falls_back(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| NamingHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NamingHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, _| {
             let find = |id: &'static str| {
@@ -936,7 +942,7 @@ mod tests {
     #[gpui::test]
     fn keyboard_focus_in_a_group_draws_a_focus_line(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| FocusHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| FocusHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("focus-ring").is_none());
 
@@ -983,7 +989,7 @@ mod tests {
     #[gpui::test]
     fn the_first_segment_keeps_its_whole_outside_ring(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| FilledFocusHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| FilledFocusHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_keystrokes("tab");
         cx.update(|window, cx| window.focus_next(cx));

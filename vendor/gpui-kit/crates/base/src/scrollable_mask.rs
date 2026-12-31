@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -626,6 +629,9 @@ impl<H: ScrollbarHandle + Clone> Element for ScrollableMask<H> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{
         Context, IntoElement, ListAlignment, ListState, Render, ScrollDelta, ScrollEvent,
@@ -671,12 +677,12 @@ mod tests {
     #[gpui::test]
     fn horizontal_scroll_area_ignores_vertical_wheel(cx: &mut TestAppContext) {
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| HorizontalScrollAreaTest { scroll_handle }
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -734,7 +740,7 @@ mod tests {
         list_state: &ListState,
         occluded: bool,
     ) -> &'a mut VisualTestContext {
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             let list_state = list_state.clone();
             move |_, _| ListWithHorizontalAreaTest {
@@ -743,7 +749,7 @@ mod tests {
                 occluded,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -818,7 +824,7 @@ mod tests {
     #[gpui::test]
     fn horizontal_scroll_area_that_fits_bubbles_horizontal_dominant_wheel(cx: &mut TestAppContext) {
         let list_state = ListState::new(10, ListAlignment::Top, px(0.));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let list_state = list_state.clone();
             move |_, _| ListWithFittingAreaTest(list_state)
         });
@@ -876,7 +882,7 @@ mod tests {
         outer_handle: &ScrollHandle,
         list_state: &ListState,
     ) -> &'a mut VisualTestContext {
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let outer_handle = outer_handle.clone();
             let list_state = list_state.clone();
             move |_, _| ListWithVerticalMaskTest {
@@ -884,7 +890,7 @@ mod tests {
                 list_state,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1001,12 +1007,12 @@ mod tests {
     #[gpui::test]
     fn horizontal_scroll_area_uses_horizontal_wheel(cx: &mut TestAppContext) {
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| HorizontalScrollAreaTest { scroll_handle }
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1023,12 +1029,12 @@ mod tests {
     #[gpui::test]
     fn horizontal_scroll_area_claims_only_steps_that_move(cx: &mut TestAppContext) {
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| HorizontalScrollAreaTest { scroll_handle }
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1086,12 +1092,12 @@ mod tests {
         cx: &'a mut TestAppContext,
         scroll_handle: &ScrollHandle,
     ) -> &'a mut VisualTestContext {
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| HorizontalScrollAreaTest { scroll_handle }
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1184,7 +1190,7 @@ mod tests {
         inner_handle: &ScrollHandle,
         inner_content_height: Pixels,
     ) -> &'a mut VisualTestContext {
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let outer_handle = outer_handle.clone();
             let inner_handle = inner_handle.clone();
             move |_, _| NestedVerticalScrollTest {
@@ -1193,7 +1199,7 @@ mod tests {
                 inner_content_height,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1335,7 +1341,7 @@ mod tests {
     fn vertical_mask_in_list_consumes_wheel_when_scrollable(cx: &mut TestAppContext) {
         let scroll_handle = ScrollHandle::new();
         let list_state = ListState::new(10, ListAlignment::Top, px(0.));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             let list_state = list_state.clone();
             move |_, _| ListWithVerticalAreaTest {
@@ -1343,7 +1349,7 @@ mod tests {
                 list_state,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -1400,11 +1406,11 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (&mut VisualTestContext, ScrollHandle, ScrollHandle) {
         let (strip, page) = (ScrollHandle::new(), ScrollHandle::new());
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let (strip, page) = (strip.clone(), page.clone());
             move |_, _| VerticalWheelTest { strip, page }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         (cx, strip, page)
     }

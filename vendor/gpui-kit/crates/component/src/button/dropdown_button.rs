@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::Corners;
 use gpui::{
     Anchor, App, Context, Edges, ElementId, InteractiveElement as _, IntoElement, ParentElement,
@@ -245,6 +248,9 @@ impl RenderOnce for DropdownButton {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[gpui::test]
@@ -319,7 +325,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let trigger = |cx: &mut gpui::VisualTestContext| {
@@ -337,7 +343,7 @@ mod tests {
 
         let position = trigger(cx).bounds().center();
         cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         assert_eq!(
@@ -378,7 +384,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let trigger = cx.update(|window, _| {
@@ -388,7 +394,7 @@ mod tests {
                 .center()
         });
         cx.simulate_mouse_down(trigger, MouseButton::Left, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let (menu, viewport) = cx.update(|window, _| {
@@ -408,7 +414,7 @@ mod tests {
 
         let downs = vec!["down"; ITEMS].join(" ");
         cx.simulate_keystrokes(&downs);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let last = cx.update(|window, _| {

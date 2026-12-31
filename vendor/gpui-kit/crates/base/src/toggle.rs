@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -218,6 +221,9 @@ impl RenderOnce for Toggle {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::ElementExt as _;
     use std::{
@@ -266,7 +272,7 @@ mod tests {
     ) {
         let changes = Rc::new(RefCell::new(Vec::new()));
         let keyboard_changes = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             let keyboard_changes = keyboard_changes.clone();
             move |_, _| Harness {
@@ -350,7 +356,7 @@ mod tests {
         }
 
         let captured = Arc::new(Mutex::new((None, None)));
-        let (_, context) = cx.add_window_view({
+        let (_, context) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| AlignmentProbe(captured)
         });
@@ -450,7 +456,7 @@ mod tests {
         }
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let (enabled, disabled) = result.lock().unwrap().take().unwrap();
         assert_eq!(enabled.role(), Role::Button);

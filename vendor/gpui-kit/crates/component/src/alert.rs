@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::LogicalStyledExt as _;
 use std::rc::Rc;
 
@@ -274,6 +277,9 @@ impl RenderOnce for Alert {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{Context, Render, TestAppContext, div, px, size};
@@ -298,7 +304,7 @@ mod tests {
     fn open(cx: &mut TestAppContext) -> (&mut gpui::VisualTestContext, Rc<Cell<usize>>) {
         cx.update(crate::init);
         let closed = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let closed = closed.clone();
             move |_, _| Harness { closed }
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{ActiveTheme, StyledExt};
 use gpui::{
     Animation, AnimationExt, IntoElement, RenderOnce, StyleRefinement, Styled, bounce, div,
@@ -61,6 +64,9 @@ impl RenderOnce for Skeleton {
 
 #[cfg(all(test, feature = "test-support", not(feature = "gpui-fast")))]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     #[cfg(all(feature = "test-support", not(feature = "gpui-fast")))]
     use super::*;
 
@@ -84,7 +90,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });

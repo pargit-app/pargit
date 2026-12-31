@@ -1,6 +1,9 @@
 //! Keyboard hover: `ShowHover` opens the editor's hover popover at the caret,
 //! and Escape, editing, caret moves and late answers behave as they do for
 //! the other editor overlays.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{
     cell::RefCell,
@@ -142,7 +145,7 @@ impl Fixture {
         let state = cx.update(|cx| view.read(cx).state.clone());
         cx.update_window(handle.into(), |_, window, _| window.activate_window())
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let fixture = Self {
             handle,
             state,
@@ -161,10 +164,10 @@ impl Fixture {
     }
 
     fn settle(&self, cx: &mut TestAppContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(self.handle.into(), |_, window, cx| window.render_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn press(&self, key: &str, cx: &mut TestAppContext) {
@@ -206,7 +209,7 @@ impl Fixture {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn show_hover_opens_the_popover_for_the_word_at_the_caret(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Some(Docs::default()));
     assert_eq!(fixture.hover_range(cx), None);
@@ -224,7 +227,7 @@ fn show_hover_opens_the_popover_for_the_word_at_the_caret(cx: &mut TestAppContex
     assert_eq!(fixture.hover_range(cx), Some(WORD));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn show_hover_from_a_command_focuses_the_editor(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Some(Docs::default()));
     cx.update_window(fixture.handle.into(), |_, window, cx| {
@@ -245,7 +248,7 @@ fn show_hover_from_a_command_focuses_the_editor(cx: &mut TestAppContext) {
     fixture.assert_editor(TEXT, cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn escape_closes_the_hover_and_keeps_text_and_focus(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Some(Docs::default()));
     fixture.press("ctrl-alt-h", cx);
@@ -258,7 +261,7 @@ fn escape_closes_the_hover_and_keeps_text_and_focus(cx: &mut TestAppContext) {
     fixture.assert_editor(TEXT, cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn typing_or_moving_the_caret_closes_the_hover(cx: &mut TestAppContext) {
     for typing in [true, false] {
         let fixture = Fixture::new(cx, Some(Docs::default()));
@@ -278,7 +281,7 @@ fn typing_or_moving_the_caret_closes_the_hover(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_late_answer_does_not_open_after_the_caret_moved(cx: &mut TestAppContext) {
     let fixture = Fixture::new(
         cx,
@@ -298,7 +301,7 @@ fn a_late_answer_does_not_open_after_the_caret_moved(cx: &mut TestAppContext) {
     assert_eq!(fixture.hover_range(cx), None);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn show_hover_without_a_provider_does_nothing(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, None);
     fixture.press("ctrl-alt-h", cx);
@@ -316,7 +319,7 @@ fn popover_width(fixture: &Fixture, cx: &mut TestAppContext) -> f32 {
     .unwrap()
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_short_hover_shrinks_to_its_text(cx: &mut TestAppContext) {
     let text = "docs";
     let fixture = Fixture::new(
@@ -330,7 +333,7 @@ fn a_short_hover_shrinks_to_its_text(cx: &mut TestAppContext) {
     assert!(width < 16., "short hover is {width}rem wide");
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_long_hover_wraps_at_the_readable_width(cx: &mut TestAppContext) {
     let text = "word ".repeat(200);
     let fixture = Fixture::new(
@@ -346,7 +349,7 @@ fn a_long_hover_wraps_at_the_readable_width(cx: &mut TestAppContext) {
 
 /// An open popover lays out outside the editor row, so the row's gap does not
 /// narrow the text area while it is shown (#4858).
-#[gpui_kit::test]
+#[gpui::test]
 fn an_open_hover_keeps_the_text_area_width(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Some(Docs::default()));
     let width = |cx: &mut TestAppContext| {

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use super::*;
 
 use gpui::{
@@ -500,6 +503,9 @@ impl BaseShowcase {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
@@ -512,9 +518,9 @@ mod tests {
     #[gpui::test]
     fn dock_showcase_reports_each_finished_resize(cx: &mut TestAppContext) {
         cx.update(gpui_base::init);
-        let (view, cx) = cx.add_window_view(|window, cx| BaseShowcase::new("dock", window, cx));
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| BaseShowcase::new("dock", window, cx));
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let area = cx.update(|_, cx| view.read(cx).dock.clone());
         let changes = Rc::new(Cell::new(0));
@@ -542,7 +548,7 @@ mod tests {
         let end = start - point(px(0.), px(40.));
         cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
         cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(bottom(cx) > initial);
         assert_eq!(changes.get(), 1);
 
@@ -554,7 +560,7 @@ mod tests {
         cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
         let dragged = bottom(cx);
         cx.simulate_mouse_move(end - point(px(0.), px(30.)), None, Modifiers::none());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             bottom(cx),
             dragged,

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{borrow::Cow, ops::Range, rc::Rc, sync::Arc};
 
 use gpui::prelude::FluentBuilder as _;
@@ -1417,6 +1420,9 @@ impl Element for TextView {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -1524,12 +1530,12 @@ mod tests {
                 .with_inherit_text_color(true)
                 .install(cx);
         });
-        let (root, cx) = cx.add_window_view(|_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
             inherited: cx.new(|cx| TextViewState::markdown("[link](https://a.b) `code`", cx)),
             explicit: cx.new(|cx| TextViewState::markdown("text", cx)),
             surface_text: colors.primary_foreground,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
@@ -1597,11 +1603,11 @@ mod tests {
         cx.update(crate::init);
         let clicks = Arc::new(Mutex::new(Vec::new()));
         let captured = clicks.clone();
-        let (root, cx) = cx.add_window_view(move |_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(move |_, cx| Root {
             view: cx.new(|cx| TextViewState::markdown("[one](control:one)[two](control:two)", cx)),
             clicks,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
@@ -1623,12 +1629,12 @@ mod tests {
         cx.update(crate::init);
         let builds = Arc::new(AtomicUsize::new(0));
         let source = "[@member](mention:member)";
-        let (root, cx) = cx.add_window_view(|_, cx| InlineHoverTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlineHoverTestRoot {
             view: cx.new(|cx| TextViewState::markdown(source, cx)),
             builds: builds.clone(),
             format: crate::text::SelectionFormat::Plain,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(builds.load(Ordering::Relaxed), 0);
         let view = root.read_with(cx, |root, _| root.view.clone());
@@ -1636,10 +1642,10 @@ mod tests {
         cx.update(|window, cx| {
             window.simulate_mouse_move(point(bounds.right() - px(1.), bounds.center().y), cx)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor()
             .advance_clock(std::time::Duration::from_secs(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(
             builds.load(Ordering::Relaxed) > 0,
@@ -1709,7 +1715,7 @@ mod tests {
     #[gpui::test]
     fn inline_plugins_drag_and_copy_across_formulas_in_both_directions(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown("中文 $x$ $y$ English", cx)),
             width: px(420.),
             font_size: px(16.),
@@ -1729,7 +1735,7 @@ mod tests {
                                 prepared.map(|value| Arc::new(AtomicUsize::new(value)));
                             cx.notify();
                         });
-                        cx.run_until_parked();
+                        cx.run_until_parked_and_draw();
                         cx.update(|window, cx| window.draw(cx).clear(cx));
                         let bounds =
                             root.read_with(cx, |root, cx| root.text_view.read(cx).bounds());
@@ -1771,7 +1777,7 @@ mod tests {
     fn inline_resource_size_update_reflows_without_changing_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let prepared_size = Arc::new(AtomicUsize::new(16));
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown("中文 $x$ $y$ English", cx)),
             width: px(160.),
             font_size: px(16.),
@@ -1779,7 +1785,7 @@ mod tests {
             prepared_size: Some(prepared_size.clone()),
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let before = root.read_with(cx, |root, cx| root.text_view.read(cx).bounds());
         let regions = root.read_with(cx, |root, cx| {
@@ -1805,7 +1811,7 @@ mod tests {
             root.text_view
                 .update(cx, |state, cx| state.invalidate_inline_layout(cx))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let after = root.read_with(cx, |root, cx| root.text_view.read(cx).bounds());
         assert!(after.size.height > before.size.height * 2.);
@@ -1819,7 +1825,7 @@ mod tests {
     #[gpui::test]
     fn triple_click_on_formula_selects_its_entire_mixed_line(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown("before $x$ after", cx)),
             width: px(420.),
             font_size: px(16.),
@@ -1827,7 +1833,7 @@ mod tests {
             prepared_size: None,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let regions = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -1869,7 +1875,7 @@ mod tests {
     /// laid out 160px wide, and returns the selected text.
     fn triple_click_second_row(markdown: &'static str, cx: &mut TestAppContext) -> String {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown(markdown, cx)),
             width: px(160.),
             font_size: px(16.),
@@ -1877,7 +1883,7 @@ mod tests {
             prepared_size: None,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let regions = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -1920,7 +1926,7 @@ mod tests {
         Vec<Bounds<Pixels>>,
     ) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown(markdown, cx)),
             width: px(160.),
             font_size: px(16.),
@@ -1928,7 +1934,7 @@ mod tests {
             prepared_size: None,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let mut rows: Vec<Bounds<Pixels>> = Vec::new();
         for region in root.read_with(cx, |root, cx| {
@@ -2081,7 +2087,7 @@ mod tests {
     #[gpui::test]
     fn double_click_on_formula_selects_only_that_object(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| InlinePluginTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| InlinePluginTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown("before $x$ after", cx)),
             width: px(420.),
             font_size: px(16.),
@@ -2089,7 +2095,7 @@ mod tests {
             prepared_size: None,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let regions = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -2155,7 +2161,7 @@ mod tests {
         let short = document_of(BLOCKS, 1);
         let tall = document_of(BLOCKS, 60);
 
-        let (root, cx) = cx.add_window_view(|_, cx| ScrollExtentTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| ScrollExtentTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown(&short, cx)),
         });
         let cx: &mut VisualTestContext = cx;
@@ -2163,9 +2169,9 @@ mod tests {
         // The list is populated and measured during layout, so every
         // assertion below has to follow a real frame.
         let settle = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         settle(cx);
 
@@ -2260,16 +2266,16 @@ mod tests {
     fn stateless_markdown_with_rebuilt_parser_settles(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let renders = Arc::new(AtomicUsize::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let renders = renders.clone();
             move |_, _| StatelessMarkdownRoot { renders }
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let renders_after_redraw = renders.load(Ordering::Relaxed);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             renders.load(Ordering::Relaxed),
             renders_after_redraw,
@@ -2286,10 +2292,10 @@ mod tests {
 
         cx.update(crate::init);
         let markdown = format!("Inline ![dot](data:image/png;base64,{PNG_BASE64}) image");
-        let (_, cx) = cx.add_window_view(|_, cx| TextViewTestRoot::new(&markdown, cx));
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new(&markdown, cx));
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         // `Image` keys the asset system by a hash of its bytes, so rebuilding it
@@ -2345,9 +2351,9 @@ mod tests {
             }
         });
         let (_, cx) =
-            cx.add_window_view(|_, cx| ImageSourceTestRoot::new(&markdown, image_source, cx));
+            cx.add_window_view_leaked(|_, cx| ImageSourceTestRoot::new(&markdown, image_source, cx));
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         assert_eq!(
@@ -2378,10 +2384,10 @@ mod tests {
             colors.primary = gpui::rgb(0x55aaff).into();
             colors.selection = gpui::rgb(0x335577).into();
         });
-        let (root, cx) = cx.add_window_view(|_, cx| TextViewTestRoot::new("[link](url)", cx));
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new("[link](url)", cx));
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         root.read_with(cx, |root, cx| {
             let style = &root.text_view.read(cx).text_view_style;
             assert_eq!(style.link(), gpui::rgb(0x55aaff).into());
@@ -2416,10 +2422,10 @@ mod tests {
                 ),
             )
         });
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             StyledCode(cx.new(|cx| TextViewState::markdown("before `code` after", cx)))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         root.read_with(cx, |root, cx| {
             let state = root.0.read(cx);
@@ -2457,10 +2463,10 @@ mod tests {
                 ),
             )
         });
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             StyledBlocks(cx.new(|cx| TextViewState::markdown("- item\n\n> quote", cx)))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         root.read_with(cx, |root, cx| {
             let style = &root.0.read(cx).text_view_style;
@@ -2512,7 +2518,7 @@ mod tests {
     #[gpui::test]
     fn table_drag_selection_settles_without_requesting_idle_frames(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| TableSelectionTestRoot {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| TableSelectionTestRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "| Header 1 | Header 2 |\n| --- | --- |\n| Cell A | Cell B |\n| Cell C | Cell D |",
@@ -2522,7 +2528,7 @@ mod tests {
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let bounds = cx
             .debug_bounds("table-selection-root")
             .expect("table bounds");
@@ -2546,7 +2552,7 @@ mod tests {
     #[gpui::test]
     fn table_drag_from_a_cell_stays_in_that_cell(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| TableSelectionTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| TableSelectionTestRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "Intro\n\n| Header 1 | Header 2 |\n| --- | --- |\n| Cell A | Cell B |\n| Cell C | Cell D |",
@@ -2555,7 +2561,7 @@ mod tests {
             }),
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let text_bounds = root.read_with(cx, |root, cx| {
@@ -2640,7 +2646,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| AlignedTableRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| AlignedTableRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "| Quarterly revenue | Review status |\n| ---: | :---: |\n| 42 | ok |",
@@ -2649,7 +2655,7 @@ mod tests {
             }),
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let mut underlines = cx.update(|window, _| {
@@ -2731,7 +2737,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_root, cx) = cx.add_window_view(|_, cx| TallRowRoot {
+        let (_root, cx) = cx.add_window_view_leaked(|_, cx| TallRowRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "| Name | Notes |\n| --- | --- |\n| x | one two three four five six seven eight nine ten eleven twelve |",
@@ -2740,7 +2746,7 @@ mod tests {
             }),
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let underlines = cx.update(|window, _| {
@@ -2804,12 +2810,12 @@ mod tests {
     #[gpui::test]
     fn table_cell_copy_excludes_following_blocks_in_a_scrollable_view(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| CellSelectionTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| CellSelectionTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown(
                 "| Header | Other |\n| --- | --- |\n| Cell A | Cell B |\n\nMiddle paragraph\n\nLast paragraph", cx)),
             scrollable: true,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let rows = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -2840,7 +2846,7 @@ mod tests {
     #[gpui::test]
     fn table_cell_touch_select_all_includes_every_cell(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| CellSelectionTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| CellSelectionTestRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "| Header | Other |\n| --- | --- |\n| Cell A | Cell B |",
@@ -2849,7 +2855,7 @@ mod tests {
             }),
             scrollable: false,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let rows = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -2879,7 +2885,7 @@ mod tests {
     fn table_cell_selection_does_not_leak_into_another_window(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let start = {
-            let (root, cx) = cx.add_window_view(|_, cx| CellSelectionTestRoot {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| CellSelectionTestRoot {
                 text_view: cx.new(|cx| {
                     TextViewState::markdown(
                         "| Header | Other |\n| --- | --- |\n| Cell A | Cell B |",
@@ -2888,7 +2894,7 @@ mod tests {
                 }),
                 scrollable: false,
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let rows = root.read_with(cx, |root, cx| {
                 root.text_view.read(cx).selection_adapter.text_bounds()
@@ -2906,11 +2912,11 @@ mod tests {
             );
             start
         };
-        let (root, cx) = cx.add_window_view(|_, cx| CellSelectionTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| CellSelectionTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown("ordinary text in another window", cx)),
             scrollable: false,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let rows = root.read_with(cx, |root, cx| {
             root.text_view.read(cx).selection_adapter.text_bounds()
@@ -2953,10 +2959,10 @@ mod tests {
     #[gpui::test]
     fn inline_image_keeps_surrounding_text_on_same_line(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (content, cx) = cx.add_window_view(|_, cx| InlineImageTextViewTestRoot::new(cx));
+        let (content, cx) = cx.add_window_view_leaked(|_, cx| InlineImageTextViewTestRoot::new(cx));
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -3022,12 +3028,12 @@ mod tests {
 
         cx.update(crate::init);
         let image_source = Arc::new(sized_image_source(200, 60));
-        let (content, cx) = cx.add_window_view(|_, cx| {
+        let (content, cx) = cx.add_window_view_leaked(|_, cx| {
             ImageSourceTestRoot::new("Before ![dot](test://dot) after", image_source, cx)
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let inline_bounds = content.read_with(cx, |content, cx| {
@@ -3058,11 +3064,11 @@ mod tests {
         fn next_paragraph_top(markdown: &str, cx: &mut TestAppContext) -> Pixels {
             let image_source = Arc::new(sized_image_source(64, 64));
             let markdown = markdown.to_string();
-            let (content, cx) = cx.add_window_view(move |_, cx| {
+            let (content, cx) = cx.add_window_view_leaked(move |_, cx| {
                 ImageSourceTestRoot::new(&markdown, image_source, cx)
             });
             let cx: &mut VisualTestContext = cx;
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let bounds = content.read_with(cx, |content, cx| {
                 content.text_view.read(cx).selection_adapter.text_bounds()
@@ -3094,12 +3100,12 @@ mod tests {
 
         cx.update(crate::init);
         let image_source = Arc::new(sized_image_source(600, 60));
-        let (content, cx) = cx.add_window_view(|_, cx| {
+        let (content, cx) = cx.add_window_view_leaked(|_, cx| {
             ImageSourceTestRoot::new("Before ![wide](test://wide) after", image_source, cx)
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let inline_bounds = content.read_with(cx, |content, cx| {
@@ -3115,7 +3121,7 @@ mod tests {
     #[gpui::test]
     fn inline_html_image_after_newline_does_not_panic(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| {
             TextViewTestRoot::new(
                 "Hi\n[<img src=\"https://example.com/image.svg\">](https://google.com/)",
                 cx,
@@ -3123,7 +3129,7 @@ mod tests {
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -3161,11 +3167,11 @@ mod tests {
         width: f32,
         cx: &mut TestAppContext,
     ) -> (Bounds<Pixels>, Vec<Bounds<Pixels>>) {
-        let (root, cx) = cx.add_window_view(|_, cx| FittedListTestRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| FittedListTestRoot {
             text_view: cx.new(|cx| TextViewState::markdown(source, cx)),
             width: px(width),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let bubble = cx.debug_bounds("fitted-list").unwrap();
         let rows = root.read_with(cx, |root, cx| {
@@ -3251,10 +3257,10 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| ListItemBlockRoot);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ListItemBlockRoot);
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -3303,13 +3309,13 @@ mod tests {
         // Scrolling must not depend on `code_block_actions`, which is what
         // gives a non-scrolling block its id.
         for actions in [false, true] {
-            let (root, cx) = cx.add_window_view(|_, cx| ScrollingCodeRoot {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| ScrollingCodeRoot {
                 text_view: cx.new(|cx| TextViewState::markdown(&markdown, cx)),
                 actions,
             });
             let cx: &mut VisualTestContext = cx;
             let draw = |cx: &mut VisualTestContext| {
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 cx.update(|window, cx| window.draw(cx).clear(cx));
             };
             let step = px(20.);
@@ -3391,12 +3397,12 @@ mod tests {
         cx.update(crate::init);
         let tail = "Paragraph after the code.\n\n".repeat(20);
         let markdown = format!("```\n{code}\n```\n\n{tail}");
-        let (root, cx) = cx.add_window_view(|_, cx| SidewaysCodeRoot {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| SidewaysCodeRoot {
             text_view: cx.new(|cx| TextViewState::markdown(&markdown, cx)),
             actions,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         (root, cx)
     }
@@ -3420,7 +3426,7 @@ mod tests {
             delta: gpui::ScrollDelta::Pixels(delta),
             ..Default::default()
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -3522,13 +3528,13 @@ mod tests {
 
         cx.update(crate::init);
         let captured = Arc::new(Mutex::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| TableRoot { scroll, captured }
         });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -3607,7 +3613,7 @@ mod tests {
     fn click_task_list(toggles: Option<TaskToggles>, cx: &mut TestAppContext) -> usize {
         cx.update(crate::init);
         let container_clicks = Arc::new(AtomicUsize::new(0));
-        let (root, cx) = cx.add_window_view({
+        let (root, cx) = cx.add_window_view_leaked({
             let container_clicks = container_clicks.clone();
             move |_, cx| TaskListTestRoot {
                 text_view: cx.new(|cx| TextViewState::markdown(TASK_LIST, cx)),
@@ -3615,7 +3621,7 @@ mod tests {
                 container_clicks,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let text = |label: &str, cx: &mut VisualTestContext| {
             root.read_with(cx, |root, cx| {
@@ -3714,7 +3720,7 @@ mod tests {
     #[gpui::test]
     fn clipped_markdown_link_does_not_open(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| {
             TextViewTestRoot::new("visible\n\n[hidden](https://example.com)", cx)
         });
         let cx: &mut VisualTestContext = cx;
@@ -3880,7 +3886,7 @@ mod tests {
     #[gpui::test]
     fn max_lines_measures_overflow_inside_a_sized_page(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             let text_view = cx.new(|cx| {
                 TextViewState::markdown(
                     "first\n\nsecond\n\nthird\n\nfourth\n\nfifth\n\nsixth\n\nseventh",
@@ -3900,7 +3906,7 @@ mod tests {
     #[gpui::test]
     fn max_lines_clamps_overflowing_content(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             MaxLinesTestRoot::new(
                 "first\n\nsecond\n\nthird\n\nfourth\n\nfifth\n\nsixth",
                 2,
@@ -3915,7 +3921,7 @@ mod tests {
     #[gpui::test]
     fn max_lines_leaves_short_content_unclamped(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| MaxLinesTestRoot::new("only line", 3, cx));
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| MaxLinesTestRoot::new("only line", 3, cx));
         let cx: &mut VisualTestContext = cx;
 
         assert!(!root.read_with(cx, |root, cx| root.text_view.read(cx).is_clamped()));
@@ -3966,7 +3972,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| HeadingStyleRoot);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| HeadingStyleRoot);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let default_h1 = cx.debug_bounds("default-h1").unwrap();
@@ -3980,7 +3986,7 @@ mod tests {
     #[gpui::test]
     fn max_lines_disables_links_hidden_by_the_clamp(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| {
             MaxLinesTestRoot::new(
                 "first\n\nsecond\n\nthird\n\n[hidden](https://example.com)",
                 2,
@@ -4010,13 +4016,13 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| SelectionRoot {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| SelectionRoot {
             format: crate::text::SelectionFormat::Plain,
             text_view: cx
                 .new(|cx| TextViewState::markdown("[`code`](https://example.com) after", cx)),
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.simulate_click(point(px(10.), px(10.)), Modifiers::default());
         assert_eq!(cx.opened_url(), Some("https://example.com".to_string()));
         // Just past the code span's leading padding, on its first glyph.
@@ -4069,7 +4075,7 @@ mod tests {
     #[test]
     fn inline_code_heading_reserves_painted_wrapped_lines_and_list_baseline() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{TestApp, rems};
+        use gpui::{rems};
 
         const MARKDOWN: &str = "The same words with inline code.\n\nThe same words with `inline code`.\n\n- The same words with inline code.\n- The same words with `inline code`.\n\n# Heading with inline code\n# Heading with `inline code`\n\nthis is a test";
 
@@ -4102,7 +4108,7 @@ mod tests {
                 preview_zoom,
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
             window.update(|root, _, cx| {
                 root.text_view.update(cx, |state, cx| state.select_all(cx));
@@ -4170,7 +4176,6 @@ mod tests {
     #[test]
     fn ordered_markdown_list_start_reaches_layout_marker() {
         use crate::text::inline::test_fonts::{WideMonoTextSystem, record_shaped_lines};
-        use gpui::TestApp;
 
         struct MarkdownRoot {
             text_view: Entity<TextViewState>,
@@ -4199,7 +4204,7 @@ mod tests {
                     }),
                 });
                 window.draw();
-                app.run_until_parked();
+                app.run_until_parked_and_draw();
                 window.draw();
             });
 
@@ -4256,7 +4261,7 @@ mod tests {
     #[test]
     fn inline_code_line_is_as_tall_as_a_plain_line() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{TestApp, rems};
+        use gpui::{rems};
 
         struct LineRoot {
             plain: Entity<TextViewState>,
@@ -4288,7 +4293,7 @@ mod tests {
                 });
                 window.simulate_scale_factor_change(scale_factor);
                 window.draw();
-                app.run_until_parked();
+                app.run_until_parked_and_draw();
                 window.draw();
                 let (plain, code) = window.read(|root, cx| {
                     (
@@ -4307,7 +4312,7 @@ mod tests {
     #[test]
     fn inline_code_list_body_paint_origin_matches_plain_list_item() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::{TestApp, rems};
+        use gpui::{rems};
 
         struct ListRoot {
             plain: Entity<TextViewState>,
@@ -4333,7 +4338,7 @@ mod tests {
                 preview_zoom,
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
             window.read(|root, cx| {
                 let first_body_line_top = |view: &Entity<TextViewState>| {
@@ -4373,7 +4378,6 @@ mod tests {
     #[test]
     fn superscript_digit_paints_smaller_and_higher_than_its_body() {
         use crate::text::inline::test_fonts::WideMonoTextSystem;
-        use gpui::TestApp;
 
         struct ScriptRoot {
             text_view: Entity<TextViewState>,
@@ -4391,7 +4395,7 @@ mod tests {
             text_view: cx.new(|cx| TextViewState::markdown("mc<sup>2</sup>", cx)),
         });
         window.draw();
-        app.run_until_parked();
+        app.run_until_parked_and_draw();
         window.draw();
         let (body, digit) = window.update(|_, window, _| {
             let painted = crate::test_support::texts(window);
@@ -4426,7 +4430,6 @@ mod tests {
     #[test]
     fn inline_code_fragment_does_not_paint_past_its_reserved_row() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::TestApp;
 
         const TEXT_BACKGROUND: u32 = 0x20f0b0;
 
@@ -4453,7 +4456,7 @@ mod tests {
             text_view: cx.new(|cx| TextViewState::markdown("`main` starts the paragraph", cx)),
         });
         window.draw();
-        app.run_until_parked();
+        app.run_until_parked_and_draw();
         window.draw();
 
         let (view_bounds, painted) = window.update(|root, window, cx| {
@@ -4490,7 +4493,6 @@ mod tests {
     #[test]
     fn inline_code_paragraph_follows_the_align_of_an_open_div() {
         use crate::text::inline::test_fonts::{MONO, WideMonoTextSystem};
-        use gpui::TestApp;
 
         const TEXT_BACKGROUND: u32 = 0x20f0b0;
 
@@ -4520,7 +4522,7 @@ mod tests {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
 
             let (view_bounds, painted) = window.update(|root, window, cx| {
@@ -4555,7 +4557,6 @@ mod tests {
 
     #[test]
     fn table_row_backgrounds_follow_the_frame_corner_radius() {
-        use gpui::TestApp;
 
         const HEAD_BACKGROUND: u32 = 0x11aa77;
         const RADIUS: f32 = 8.;
@@ -4594,7 +4595,7 @@ mod tests {
                 scroll,
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
 
             let (quad, scale) = window.update(|_, window, _| {
@@ -4629,7 +4630,6 @@ mod tests {
     /// same row of two tables.
     #[test]
     fn table_body_row_under_the_pointer_takes_the_hover_background() {
-        use gpui::TestApp;
         use std::{cell::Cell, rc::Rc};
 
         const HEAD_BACKGROUND: u32 = 0x11aa77;
@@ -4667,7 +4667,7 @@ mod tests {
                 scroll,
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
 
             // The text view's own view paints the rows, so it is the one
@@ -4756,7 +4756,6 @@ mod tests {
     #[test]
     fn table_keeps_narrow_columns_on_one_line_while_wide_ones_wrap() {
         use crate::text::inline::test_fonts::WideMonoTextSystem;
-        use gpui::TestApp;
         use std::sync::Arc;
 
         const CELL_BACKGROUND: u32 = 0x11aa77;
@@ -4792,7 +4791,7 @@ mod tests {
                 style,
             });
             window.draw();
-            app.run_until_parked();
+            app.run_until_parked_and_draw();
             window.draw();
             window.update(|_, window, _| {
                 let background: gpui::Background = gpui::rgb(CELL_BACKGROUND).into();
@@ -4871,24 +4870,24 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| Twice {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| Twice {
             view: cx.new(|cx| {
                 TextViewState::markdown("[preview destination](file:///tmp/report.json)", cx)
             }),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let bounds = root.read_with(cx, |root, cx| {
             root.view.read(cx).selection_adapter.text_bounds()[0]
         });
         let start = point(bounds.left() + px(2.), bounds.center().y);
         cx.update(|window, cx| window.simulate_mouse_move(start, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let mut requested = 0;
         for _ in 0..3 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
             requested = cx.update(|window, cx| window.simulate_next_frame(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         assert_eq!(requested, 0, "a settled hover stops redrawing");
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -4929,13 +4928,13 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
             covered: true,
             view: cx.new(|cx| {
                 TextViewState::markdown("[preview destination with a label that wraps over several lines](file:///tmp/report.json)", cx)
             }),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let rows = root.read_with(cx, |root, cx| {
             root.view.read(cx).selection_adapter.text_bounds()
@@ -4944,7 +4943,7 @@ mod tests {
         let bounds = rows[0];
         let start = point(bounds.left() + px(2.), bounds.center().y);
         cx.update(|window, cx| window.simulate_mouse_move(start, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(
             cx.debug_bounds("link-destination-preview").is_none(),
@@ -4954,14 +4953,14 @@ mod tests {
             root.covered = false;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert_eq!(
             cx.update(|window, cx| window.simulate_next_frame(cx)),
             1,
             "a new hover requests the frame that shows its preview",
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let first = cx
             .debug_bounds("link-destination-preview")
@@ -4972,20 +4971,20 @@ mod tests {
             "an idle preview does not request more frames",
         );
         cx.update(|window, cx| window.simulate_mouse_move(start + point(px(20.), px(0.)), cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let second = cx.debug_bounds("link-destination-preview").unwrap();
         assert_eq!(second.left() - first.left(), px(20.));
         assert_eq!(second.top(), first.top());
         cx.update(|window, cx| window.simulate_mouse_move(rows[1].center(), cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("link-destination-preview").is_some());
         root.update(cx, |root, cx| {
             root.covered = true;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(
             cx.debug_bounds("link-destination-preview").is_none(),
@@ -4995,11 +4994,11 @@ mod tests {
             root.covered = false;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.simulate_mouse_move(point(bounds.right() + px(30.), bounds.center().y), cx)
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("link-destination-preview").is_none());
     }
@@ -5023,7 +5022,7 @@ mod tests {
         }
         cx.update(crate::init);
         let seen: Seen = Arc::default();
-        let (root, cx) = cx.add_window_view({
+        let (root, cx) = cx.add_window_view_leaked({
             let seen = seen.clone();
             move |_, cx| Root {
                 seen,
@@ -5032,7 +5031,7 @@ mod tests {
                 }),
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let rows = root.read_with(cx, |root, cx| {
             root.view.read(cx).selection_adapter.text_bounds()
@@ -5040,17 +5039,17 @@ mod tests {
         let row = rows[0];
         let on_link = point(row.left() + px(4.), row.center().y);
         cx.update(|window, cx| window.simulate_mouse_move(on_link, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             seen.lock().unwrap().last(),
             Some(&Some("https://example.com/a".to_string()))
         );
         cx.update(|window, cx| window.simulate_mouse_move(point(px(390.), px(300.)), cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(seen.lock().unwrap().last(), Some(&None));
     }
 
@@ -5084,21 +5083,21 @@ mod tests {
         cx.update(crate::init);
         let tail = "Another paragraph to scroll past.\n\n".repeat(40);
         let markdown = format!("[a link](https://example.com/a) and text\n\n{tail}");
-        let (root, cx) = cx.add_window_view(move |_, cx| LinkHoverRoot {
+        let (root, cx) = cx.add_window_view_leaked(move |_, cx| LinkHoverRoot {
             view: cx.new(|cx| TextViewState::markdown(&markdown, cx)),
             seen: Arc::default(),
             shown: true,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let row = root.read_with(cx, |root, cx| {
             root.view.read(cx).selection_adapter.text_bounds()
         })[0];
         let on_link = point(row.left() + px(4.), row.center().y);
         cx.update(|window, cx| window.simulate_mouse_move(on_link, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let seen = root.read_with(cx, |root, _| root.seen.lock().unwrap().clone());
         assert_eq!(
             seen.last(),
@@ -5118,9 +5117,9 @@ mod tests {
                 delta: gpui::ScrollDelta::Pixels(point(px(0.), px(-60.))),
                 ..Default::default()
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         let seen = root.read_with(cx, |root, _| root.seen.lock().unwrap().clone());
         assert_eq!(seen.last(), Some(&None), "{seen:?}");
@@ -5139,11 +5138,11 @@ mod tests {
             root.shown = false;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let seen = root.read_with(cx, |root, _| root.seen.lock().unwrap().clone());
         assert_eq!(seen.last(), Some(&None), "{seen:?}");
     }
@@ -5152,7 +5151,7 @@ mod tests {
     fn markdown_link_opens_url_without_handler(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (_, cx) =
-            cx.add_window_view(|_, cx| TextViewTestRoot::new("[example](https://example.com)", cx));
+            cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new("[example](https://example.com)", cx));
         let cx: &mut VisualTestContext = cx;
 
         cx.simulate_click(point(px(10.), px(10.)), Modifiers::default());
@@ -5164,7 +5163,7 @@ mod tests {
     #[gpui::test]
     fn markdown_reference_link_opens_its_definition(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| {
             TextViewTestRoot::new("[example][ref]\n\n[ref]: https://example.com", cx)
         });
         let cx: &mut VisualTestContext = cx;
@@ -5178,7 +5177,7 @@ mod tests {
     fn right_click_does_not_open_url_without_handler(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (_, cx) =
-            cx.add_window_view(|_, cx| TextViewTestRoot::new("[example](https://example.com)", cx));
+            cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new("[example](https://example.com)", cx));
         let cx: &mut VisualTestContext = cx;
 
         cx.simulate_mouse_down(
@@ -5239,7 +5238,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Arc::new(Mutex::new(Vec::new()));
         let captured = clicks.clone();
-        let (root, cx) = cx.add_window_view(move |_, cx| LinkRoot {
+        let (root, cx) = cx.add_window_view_leaked(move |_, cx| LinkRoot {
             text_view: cx.new(|cx| {
                 TextViewState::markdown(
                     "See [first](https://a.example) and [second](https://b.example).\n\nThen [third](https://c.example).",
@@ -5249,7 +5248,7 @@ mod tests {
             clicks,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         for expected in [
             "https://a.example",
@@ -5257,9 +5256,9 @@ mod tests {
             "https://c.example",
         ] {
             cx.update(|window, cx| window.focus_next(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             press_enter(cx);
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 captured.lock().unwrap().pop(),
                 Some((SharedString::from(expected), true))
@@ -5268,7 +5267,7 @@ mod tests {
 
         // Shift-Tab walks back in reading order.
         cx.update(|window, cx| window.focus_prev(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         press_enter(cx);
         assert_eq!(
             captured.lock().unwrap().pop(),
@@ -5300,7 +5299,7 @@ mod tests {
         cx.update(crate::init);
         // One of these widths wraps the text right before a link.
         for width in (30..160).step_by(3) {
-            let (_, cx) = cx.add_window_view(move |_, cx| {
+            let (_, cx) = cx.add_window_view_leaked(move |_, cx| {
                 Root(
                     cx.new(|cx| {
                         TextViewState::markdown(
@@ -5312,7 +5311,7 @@ mod tests {
                 )
             });
             let cx: &mut VisualTestContext = cx;
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let mut focused = Vec::new();
             for _ in 0..3 {
                 cx.update(|window, cx| window.focus_next(cx));
@@ -5353,7 +5352,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Arc::new(Mutex::new(Vec::new()));
         let captured = clicks.clone();
-        let (_, cx) = cx.add_window_view(move |_, cx| LinkRoot {
+        let (_, cx) = cx.add_window_view_leaked(move |_, cx| LinkRoot {
             text_view: cx.new(|cx| TextViewState::markdown("[example](https://example.com)", cx)),
             clicks,
         });
@@ -5429,12 +5428,12 @@ mod tests {
         cx.update(crate::init);
         let clicks = Arc::new(Mutex::new(Vec::new()));
         let captured = clicks.clone();
-        let (root, cx) = cx.add_window_view(move |_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(move |_, cx| Root {
             state: cx.new(|cx| TextViewState::markdown("**[$x$](https://example.com)**", cx)),
             clicks,
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5494,12 +5493,12 @@ mod tests {
         // over it neither highlights it nor copies it. An object with text
         // stays a selection target between the words around it.
         let regions = |text: &'static str, cx: &mut TestAppContext| {
-            let (root, cx) = cx.add_window_view(move |_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(move |_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown("before $x$ after", cx)),
                 text,
             });
             let cx: &mut VisualTestContext = cx;
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             root.read_with(cx, |root, cx| {
                 root.state.read(cx).selection_adapter.text_bounds()
@@ -5545,7 +5544,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Arc::new(Mutex::new(Vec::new()));
         let captured = clicks.clone();
-        let (content, cx) = cx.add_window_view(move |_, cx| LinkedImageRoot {
+        let (content, cx) = cx.add_window_view_leaked(move |_, cx| LinkedImageRoot {
                 text_view: cx.new(|cx| {
                     TextViewState::markdown(
                         r#"Before [<img src="https://example.com/image.svg" width="32" height="32">](https://example.com/image-link) after."#,
@@ -5556,7 +5555,7 @@ mod tests {
             }
         );
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5598,7 +5597,7 @@ mod tests {
     fn clipped_markdown_cannot_start_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (view, cx) = cx
-            .add_window_view(|_, cx| TextViewTestRoot::new("visible\n\nhidden selection text", cx));
+            .add_window_view_leaked(|_, cx| TextViewTestRoot::new("visible\n\nhidden selection text", cx));
         let cx: &mut VisualTestContext = cx;
 
         cx.simulate_mouse_down(
@@ -5670,10 +5669,10 @@ mod tests {
     #[gpui::test]
     fn selection_band_beyond_clip_copies_offscreen_text(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (content, cx) = cx.add_window_view(|_, cx| ClippedTallTextViewTestRoot::new(cx));
+        let (content, cx) = cx.add_window_view_leaked(|_, cx| ClippedTallTextViewTestRoot::new(cx));
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5722,10 +5721,10 @@ mod tests {
     fn double_click_selects_word(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (view, cx) =
-            cx.add_window_view(|_, cx| TextViewTestRoot::new("quick select value", cx));
+            cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new("quick select value", cx));
 
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5765,10 +5764,10 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| TouchRoot {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| TouchRoot {
             text_view: cx.new(|cx| TextViewState::markdown("quick select value", cx)),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5819,7 +5818,7 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| TouchRoot {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| TouchRoot {
             text_view: cx.new(|cx| TextViewState::markdown("quick select value", cx)),
         });
         let draw = |cx: &mut VisualTestContext| {
@@ -5832,7 +5831,7 @@ mod tests {
                 .trim()
                 .to_string()
         };
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw(cx);
 
         let start_position = point(px(70.), px(16.));
@@ -5936,10 +5935,10 @@ mod tests {
     fn triple_click_selects_paragraph(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let (view, cx) =
-            cx.add_window_view(|_, cx| TextViewTestRoot::new("quick select value", cx));
+            cx.add_window_view_leaked(|_, cx| TextViewTestRoot::new("quick select value", cx));
 
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -5967,6 +5966,9 @@ mod tests {
     }
 
     mod multi_click_drag {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use super::*;
 
         struct Root {
@@ -5987,10 +5989,10 @@ mod tests {
             cx: &'a mut TestAppContext,
         ) -> (Entity<TextViewState>, &'a mut VisualTestContext) {
             cx.update(crate::init);
-            let (root, cx) = cx.add_window_view(|_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
                 text_view: cx.new(|cx| TextViewState::markdown(markdown, cx)),
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             (root.read_with(cx, |root, _| root.text_view.clone()), cx)
         }
@@ -6221,6 +6223,9 @@ mod tests {
     }
 
     mod copy_before_paint {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use super::*;
         use crate::{TextSelection, text::SelectionFormat};
 
@@ -6253,13 +6258,13 @@ mod tests {
             cx: &mut TestAppContext,
         ) -> (Entity<TextViewState>, &mut VisualTestContext) {
             cx.update(crate::init);
-            let (root, cx) = cx.add_window_view(|_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown(MARKDOWN, cx)),
                 format,
                 width: px(520.),
                 scrollable: false,
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             (root.read_with(cx, |root, _| root.state.clone()), cx)
         }
@@ -6271,13 +6276,13 @@ mod tests {
             cx: &'a mut TestAppContext,
         ) -> (Entity<Root>, &'a mut VisualTestContext) {
             cx.update(crate::init);
-            let (root, cx) = cx.add_window_view(|_, cx| Root {
+            let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown(markdown, cx)),
                 format,
                 width: px(520.),
                 scrollable,
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
             (root, cx)
         }
@@ -6405,13 +6410,13 @@ mod tests {
                             .w(px(520.))
                             .h(px(40.))
                     });
-                let (root, cx) = cx.add_window_view(|_, cx| CustomRoot {
+                let (root, cx) = cx.add_window_view_leaked(|_, cx| CustomRoot {
                     state: cx
                         .new(|cx| TextViewState::markdown("before $x$ after\n\n---\n\nlast", cx)),
                     format,
                     extensions,
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 cx.update(|window, cx| window.draw(cx).clear(cx));
                 let state = root.read_with(cx, |root, _| root.state.clone());
                 let (start, _, end) = endpoints(&state, cx);
@@ -6714,14 +6719,14 @@ mod tests {
         cx.update(crate::init);
         let state = ListState::new(n, ListAlignment::Top, px(2048.)).measure_all();
         let probe = state.clone();
-        let (_view, cx) = cx.add_window_view(|_w, _cx| ListRoot { state });
+        let (_view, cx) = cx.add_window_view_leaked(|_w, _cx| ListRoot { state });
         let cx: &mut VisualTestContext = cx;
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|w, cx| {
             let _ = w.draw(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|w, cx| {
             let _ = w.draw(cx);
         });
@@ -6735,7 +6740,7 @@ mod tests {
             cx.update(|w, cx| {
                 let _ = w.draw(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             totals.push(total(&probe));
         }
         let min = totals.iter().cloned().fold(f32::INFINITY, f32::min);
@@ -6777,14 +6782,14 @@ mod tests {
         cx.update(crate::init);
         let markdown = "Paragraph line.\n\n".repeat(40);
         let outer = gpui::ScrollHandle::new();
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             NestedScrollableTextView(
                 cx.new(|cx| TextViewState::markdown(&markdown, cx)),
                 outer.clone(),
             )
         });
         let draw = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
         };
         draw(cx);
@@ -6864,11 +6869,11 @@ mod tests {
 
         cx.update(crate::init);
         let measurements = Arc::new(std::sync::Mutex::new(None));
-        let (root, cx) = cx.add_window_view(|_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
             state: cx.new(|cx| TextViewState::markdown(SOURCE, cx)),
             measurements: measurements.clone(),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let guard = measurements.lock().unwrap();
@@ -6891,6 +6896,9 @@ mod tests {
 
 #[cfg(test)]
 mod selection_change_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{
@@ -6926,23 +6934,23 @@ mod selection_change_tests {
     ) -> (Entity<TextViewState>, Reports, &'a mut VisualTestContext) {
         cx.update(crate::init);
         let reports = Reports::default();
-        let (root, cx) = cx.add_window_view({
+        let (root, cx) = cx.add_window_view_leaked({
             let reports = reports.clone();
             move |_, cx| Root {
                 state: cx.new(|cx| TextViewState::markdown(source, cx)),
                 reports,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let state = root.read_with(cx, |root, _| root.state.clone());
         (state, reports, cx)
     }
 
     fn draw(cx: &mut VisualTestContext) {
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     #[gpui::test]

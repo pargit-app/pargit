@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{collections::BTreeMap, ops::Range, rc::Rc};
 
 use gpui::{App, Context, Hsla, SharedString, WeakEntity};
@@ -236,6 +239,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::cell::RefCell;
 
     use gpui::{AppContext as _, TestAppContext, hsla};
@@ -271,7 +277,7 @@ mod tests {
 
     fn editor(cx: &mut TestAppContext) -> gpui::Entity<EditorState> {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| cx.new(|cx| EditorState::new(window, cx)))
     }
 
@@ -397,7 +403,7 @@ mod tests {
             state.create_line_decorations_collection(EveryNth::new(1, red()), cx)
         });
         drop(editor);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.update(|cx| {
             collection.set_provider(EveryNth::new(1, green()), cx);

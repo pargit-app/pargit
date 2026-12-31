@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{Icon, IconName, Sizable, Size};
 use gpui::{
     Animation, AnimationExt as _, App, Hsla, IntoElement, ParentElement, RenderOnce, Styled as _,
@@ -80,6 +83,9 @@ impl RenderOnce for Spinner {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{Render, TestAppContext, px, size};
 
@@ -95,7 +101,7 @@ mod tests {
     fn reduced_motion_spinner_is_static_and_requests_no_frame(cx: &mut TestAppContext) {
         cx.update(|cx| cx.set_reduce_motion(true));
         let window = cx.open_window(size(px(100.), px(100.)), |_, _| SpinnerHost);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             window
@@ -126,7 +132,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| OvershootHost);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| OvershootHost);
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
@@ -274,6 +277,9 @@ impl RenderOnce for Pagination {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[cfg(feature = "test-support")]
@@ -298,7 +304,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| PageHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| PageHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {
@@ -347,7 +353,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Pager);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Pager);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {

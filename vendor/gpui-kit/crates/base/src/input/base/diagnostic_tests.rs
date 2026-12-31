@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use super::*;
 use crate::input::{
     Diagnostic, DiagnosticColors, DiagnosticSeverity, DiagnosticTag, Editor, EditorMode,

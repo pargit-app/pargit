@@ -16,6 +16,9 @@
 //! `inset_s`/`inset_e`, `flex_row_dir`, `justify_flex_start`/`justify_flex_end`)
 //! mirrors with it; physical helpers (`pl`, `left`, `flex_row`, `justify_start`,
 //! …) keep their physical meaning.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{AbsoluteLength, App, DefiniteLength, Global, JustifyContent, Length, Styled};
 
@@ -250,6 +253,9 @@ impl<T: Styled> LogicalStyledExt for T {}
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{TestAppContext, div, px};
 
@@ -316,7 +322,7 @@ mod tests {
             (LayoutDirection::Rtl, px(0.)),
         ] {
             cx.update(|cx| direction.set_global(cx));
-            let (_, window) = cx.add_window_view(|_, _| Row);
+            let (_, window) = cx.add_window_view_leaked(|_, _| Row);
             window.update(|window, cx| window.draw(cx).clear(cx));
             let item = window.debug_bounds("item").expect("item not rendered");
             assert_eq!(item.left(), expected_left, "{direction:?}");

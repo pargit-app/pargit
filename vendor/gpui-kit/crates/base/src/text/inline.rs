@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 mod selection_paint;
 
 use super::state::ParagraphRows;
@@ -2279,6 +2282,9 @@ pub(super) fn point_in_text_selection(
 
 #[cfg(test)]
 mod fade_highlights_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::Styled as _;
 
@@ -2377,12 +2383,15 @@ mod fade_highlights_tests {
 
 #[cfg(test)]
 mod line_bounds_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use super::{
         test_draw::in_prepaint,
         test_fonts::{BODY, WideMonoTextSystem},
     };
-    use gpui::{AvailableSpace, TestApp, size};
+    use gpui::{AvailableSpace, size};
 
     /// The character walk this replaced, kept as the oracle: one box per
     /// character from `position_for_index`, unioned per row.
@@ -2518,12 +2527,15 @@ mod line_bounds_tests {
 
 #[cfg(test)]
 mod row_selection_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use super::{
         test_draw::in_prepaint,
         test_fonts::{BODY, WideMonoTextSystem},
     };
-    use gpui::{AvailableSpace, TestApp, size};
+    use gpui::{AvailableSpace, size};
 
     /// The byte range each laid-out row holds, a row's trailing space included.
     fn rows(layout: &TextLayout) -> Vec<Range<usize>> {
@@ -2781,13 +2793,16 @@ mod row_selection_tests {
 
 #[cfg(test)]
 mod range_highlight_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use super::{
         test_draw::in_prepaint,
         test_fonts::{BODY, WideMonoTextSystem},
     };
     use crate::text_selection::text_rows_extent;
-    use gpui::{AvailableSpace, TestApp, size};
+    use gpui::{AvailableSpace, size};
 
     /// Lays `text` out at `wrap_width` and returns the highlight boxes of
     /// `range` with rows aligned by `align`: the left and right edges past
@@ -2971,7 +2986,10 @@ mod range_highlight_tests {
 /// run comes out visibly short.
 #[cfg(test)]
 pub(super) mod test_draw {
-    use gpui::{App, Context, IntoElement, Render, Styled as _, TestApp, Window, canvas, px};
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
+    use gpui::{App, Context, IntoElement, Render, Styled as _, Window, canvas, px};
     use std::{cell::RefCell, rc::Rc};
 
     struct Probe {
@@ -3019,6 +3037,9 @@ pub(super) mod test_draw {
 
 #[cfg(test)]
 pub(super) mod test_fonts {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{
         Bounds, DevicePixels, Font, FontId, FontMetrics, FontRun, FontWeight, GlyphId, LineLayout,
         Pixels, PlatformTextSystem, RenderGlyphParams, ShapedGlyph, ShapedRun, Size,
@@ -3247,6 +3268,9 @@ pub(super) mod test_fonts {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::{
         GlyphBox, InlineHighlight, aligned_row_left, combine_highlights, point_in_text_selection,
         range_boxes, range_foreground_highlights, text_runs,
@@ -3647,6 +3671,9 @@ mod tests {
 
 #[cfg(test)]
 mod retained_layout_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::Styled as _;
     use gpui::{
         AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, TestAppContext,
@@ -3687,11 +3714,11 @@ mod retained_layout_tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| Twice {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Twice {
             state: cx
                 .new(|cx| TextViewState::markdown("First paragraph.\n\nSecond **paragraph**.", cx)),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // Frame 1 fills the table, frame 2 reuses it; neither may lose the
         // shaped text of either copy (painting an unmeasured placeholder
@@ -3800,10 +3827,10 @@ mod retained_layout_tests {
         });
         assert_eq!(RETAINED_LAYOUTS.with(|layouts| layouts.borrow().len()), 1);
 
-        cx.background_executor
+        cx.background_executor()
             .spawn(async move { drop(state) })
             .detach();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(RETAINED_LAYOUTS.with(|layouts| layouts.borrow().is_empty()));
     }
@@ -3825,10 +3852,10 @@ mod retained_layout_tests {
     #[gpui::test]
     fn inline_flow_fragments_keep_their_layouts_across_frames(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| Once {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Once {
             state: cx.new(|cx| TextViewState::markdown("Call `foo` now.", cx)),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         for _ in 0..3 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -3857,10 +3884,10 @@ mod retained_layout_tests {
     fn shortening_an_inline_flow_releases_obsolete_fragment_layouts(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let source = "word `code` ".repeat(100);
-        let (view, cx) = cx.add_window_view(|_, cx| Once {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Once {
             state: cx.new(|cx| TextViewState::markdown(&source, cx)),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
         }
@@ -3870,7 +3897,7 @@ mod retained_layout_tests {
                 state.set_text("word `code` now", cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
         }
@@ -3895,10 +3922,10 @@ mod retained_layout_tests {
             .map(|index| format!("Paragraph {index} of the old document."))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let (view, cx) = cx.add_window_view(|_, cx| Once {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Once {
             state: cx.new(|cx| TextViewState::markdown(&paragraphs, cx)),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
         }
@@ -3907,7 +3934,7 @@ mod retained_layout_tests {
             view.state = cx.new(|cx| TextViewState::markdown("A new document.", cx));
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // The old state drops once nothing holds it (its background parse,
         // the last frame's elements); the first hand-over after that sweeps
@@ -3953,10 +3980,10 @@ mod retained_layout_tests {
             .map(|index| format!("Paragraph {index} of the closed document."))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let (view, cx) = cx.add_window_view(|_, cx| Removable {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Removable {
             state: Some(cx.new(|cx| TextViewState::markdown(&paragraphs, cx))),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
         }
@@ -3971,7 +3998,7 @@ mod retained_layout_tests {
         });
         for _ in 0..3 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         assert!(
@@ -3983,6 +4010,9 @@ mod retained_layout_tests {
 
 #[cfg(test)]
 mod link_hover_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::sync::Mutex;
 
     use gpui::HighlightStyle;
@@ -4032,6 +4062,9 @@ mod link_hover_tests {
 
 #[cfg(test)]
 mod uniform_list_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{
         AppContext as _, Context, Entity, IntoElement, ParentElement as _, Pixels, Render,
         Styled as _, TestAppContext, Window, div, prelude::FluentBuilder as _, px, relative,
@@ -4117,13 +4150,13 @@ mod uniform_list_tests {
 
     fn check(in_list: bool, cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| Rows {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Rows {
             date: cx.new(|cx| TextViewState::markdown("12/04/2026", cx)),
             notes: cx.new(|cx| TextViewState::markdown("Hello World", cx)),
             in_list,
             width: px(640.),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         RECORDING.set(true);
 
         for width in [640., 640., 640., 800., 800., 520., 640.] {
@@ -4155,6 +4188,9 @@ mod uniform_list_tests {
 
 #[cfg(test)]
 mod text_cursor_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::cell::RefCell;
 
     use gpui::{
@@ -4188,11 +4224,11 @@ mod text_cursor_tests {
     #[gpui::test]
     fn the_text_cursor_shows_over_the_text_only(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             Root(cx.new(|cx| TextViewState::markdown("short words here", cx)))
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         ROWS.with_borrow_mut(Vec::clear);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let view = root.read_with(cx, |root, cx| root.0.read(cx).bounds());
@@ -4212,11 +4248,11 @@ mod text_cursor_tests {
     fn the_text_cursor_stays_over_blank_space_during_a_drag(cx: &mut TestAppContext) {
         use gpui::{Modifiers, MouseButton, point};
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| {
             Root(cx.new(|cx| TextViewState::markdown("short words here", cx)))
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let view = root.read_with(cx, |root, cx| root.0.read(cx).bounds());
         let widest = || {

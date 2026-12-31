@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::OnceCell, hash::Hash, rc::Rc};
 
 use gpui::{
@@ -882,6 +885,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::cell::Cell;
 
     use gpui::{Context, Render, Styled as _, TestAppContext, VisualTestContext, canvas, size};
@@ -936,7 +942,7 @@ mod tests {
     #[gpui::test]
     fn a_missing_line_keeps_the_next_tooltip_index(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let rows = Rc::new(std::cell::RefCell::new(Vec::new()));
         let seen = rows.clone();
         let chart = chart(Rc::new(Cell::new(0)))
@@ -988,7 +994,7 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| View);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| View);
         cx.update(|window, cx| {
             crate::test_redraw(window, cx);
             let candles: Vec<_> = window
@@ -1090,7 +1096,7 @@ mod tests {
         });
         let x_reads = Rc::new(Cell::new(0));
         let titles = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view(|_, _| Candles {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Candles {
             x_reads: x_reads.clone(),
             titles: titles.clone(),
         });
@@ -1167,7 +1173,7 @@ mod tests {
 
         cx.update(crate::init);
         let ran = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view(|_, _| Harness { ran: ran.clone() });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness { ran: ran.clone() });
         cx.update(crate::test_redraw);
         assert!(ran.get());
     }
@@ -1215,7 +1221,7 @@ mod tests {
 
         cx.update(crate::init);
         let ran = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view(|_, _| Harness { ran: ran.clone() });
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness { ran: ran.clone() });
         cx.update(crate::test_redraw);
         assert!(ran.get());
     }
@@ -1339,7 +1345,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness {
             prepaint_labels: prepaint_labels.clone(),
             paint_labels: paint_labels.clone(),
             gutter: gutter.clone(),
@@ -1448,7 +1454,7 @@ mod tests {
 
         cx.update(crate::init);
         let ran = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view(|_, _| Harness {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness {
             seen: formatted,
             ran: ran.clone(),
         });
@@ -1496,7 +1502,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| View {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| View {
             plot_bottom: plot_bottom.clone(),
             formatted: formatted.clone(),
         });
@@ -1535,7 +1541,7 @@ mod tests {
                     .interactive(false)
             }
         }
-        let (_, cx) = cx.add_window_view(|_, _| OffscreenView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| OffscreenView);
         cx.update(|window, cx| {
             crate::test_redraw(window, cx);
             let bull = gpui::Background::from(gpui::rgb(0x247b51));
@@ -1591,7 +1597,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| DegenerateView {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| DegenerateView {
             formatted: formatted.clone(),
             checked: checked.clone(),
         });
@@ -1628,7 +1634,7 @@ mod tests {
                 .h(px(200.))
             }
         }
-        let (_, cx) = cx.add_window_view(|_, _| NarrowView);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NarrowView);
         cx.update(|window, cx| {
             crate::test_redraw(window, cx);
             let grid_color = gpui::Background::from(cx.theme().chart_grid);

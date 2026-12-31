@@ -1,5 +1,8 @@
 //! What of block surfaces only private state can tell. Their behavior is tested from
 //! outside in `tests/block_surface.rs`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -148,9 +151,9 @@ impl Render for Root {
 }
 
 fn settle(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
@@ -161,7 +164,7 @@ fn window<'a>(
     cx: &'a mut TestAppContext,
 ) -> (Entity<Root>, &'a mut VisualTestContext) {
     cx.update(crate::init);
-    let (root, cx) = cx.add_window_view(|_, cx| Root {
+    let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
         view: cx.new(|cx| TextViewState::markdown(source, cx)),
         extensions,
         width: px(500.),

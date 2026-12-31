@@ -289,7 +289,7 @@ indoc = "2"
 # else). The other desktops borrow theirs through the platform selector, as
 # the wrap-width and shaping tests in gpui-base do.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-gpui_apple = { workspace = true, features = ["font-kit", "runtime_shaders"] }
+gpui_apple = { workspace = true, features = ["font-kit"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dev-dependencies]
 # x11 keeps the Linux platform crate in the configuration gpui-kit itself

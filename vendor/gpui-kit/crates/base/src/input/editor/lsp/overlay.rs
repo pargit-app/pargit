@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use super::*;
 use crate::input::EditorMode;
 use std::ops::Range;
@@ -258,6 +261,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{EditorState, Undo};
     use gpui::{AppContext as _, TestAppContext, VisualTestContext, px, size};

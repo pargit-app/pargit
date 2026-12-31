@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::sync::Arc;
 
 use crate::{
@@ -423,6 +426,9 @@ impl RenderOnce for Slider {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AppContext as _, Context, Modifiers, Render, TestAppContext, point};
 
     use super::*;
@@ -456,7 +462,7 @@ mod tests {
         cx.update(crate::theme::init);
         let state = cx.new(|_| SliderState::new().default_value(value));
         let result = state.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Harness { state, disabled });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Harness { state, disabled });
         cx.update(|window, cx| window.draw(cx).clear(cx));
         (cx, result)
     }

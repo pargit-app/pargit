@@ -1,4 +1,7 @@
 //! Boundary displacement only: the list keeps its clamped logical position.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use crate::overscroll::Overscroll;
 use crate::{OngoingScrollExt as _, ScrollbarHandle};
@@ -1226,6 +1229,9 @@ impl Physics {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{
         Context, InteractiveElement as _, ParentElement as _, Render, ScrollHandle,
@@ -1295,7 +1301,7 @@ mod tests {
         for delta in [-0.09_f32, 0.09] {
             let mut app = cx.new_app();
             let handle = ScrollHandle::new();
-            let (_, cx) = app.add_window_view({
+            let (_, cx) = app.add_window_view_leaked({
                 let handle = handle.clone();
                 move |_, _| WheelViewport(handle, px(2_000_000.))
             });
@@ -1322,7 +1328,7 @@ mod tests {
     #[gpui::test]
     fn ordinary_mouse_wheel_keeps_the_shared_viewport_undisplaced(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| WheelViewport(handle, px(600.))
         });
@@ -1343,7 +1349,7 @@ mod tests {
     #[gpui::test]
     fn wheel_scrolling_interrupts_the_shared_return(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| WheelViewport(handle, px(600.))
         });
@@ -1411,7 +1417,7 @@ mod tests {
 
     fn nested(cx: &mut TestAppContext, inner_enabled: bool) -> (Nested, &mut VisualTestContext) {
         let (outer, inner) = (ScrollHandle::new(), ScrollHandle::new());
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let (outer, inner) = (outer.clone(), inner.clone());
             move |_, _| Nested {
                 outer,
@@ -1520,7 +1526,7 @@ mod tests {
     #[gpui::test]
     fn list_reverse_drag_preserves_events_before_the_next_frame(cx: &mut TestAppContext) {
         let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
         });
@@ -1536,7 +1542,7 @@ mod tests {
     #[gpui::test]
     fn trackpad_release_between_frames_does_not_bounce_in_the_middle(cx: &mut TestAppContext) {
         let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
         });
@@ -1569,7 +1575,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
         });
@@ -1600,7 +1606,7 @@ mod tests {
         for (start, delta, end) in [(-30., 50., 0.), (-970., -50., -1000.)] {
             let mut app = cx.new_app();
             let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
-            let (_, cx) = app.add_window_view({
+            let (_, cx) = app.add_window_view_leaked({
                 let handle = handle.clone();
                 move |_, _| ListTest(handle)
             });
@@ -1622,7 +1628,7 @@ mod tests {
     #[gpui::test]
     fn reverse_drag_consumes_stretch_before_scrolling_content(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1645,7 +1651,7 @@ mod tests {
     #[gpui::test]
     fn touch_release_ignores_momentum_until_a_new_touch_takes_over(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1678,7 +1684,7 @@ mod tests {
     #[gpui::test]
     fn phaseless_wheel_scrolls_back_right_after_bouncing(cx: &mut TestAppContext) {
         let handle = gpui::ListState::new(30, gpui::ListAlignment::Top, px(0.)).measure_all();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ListTest(handle)
         });
@@ -1699,7 +1705,7 @@ mod tests {
     #[gpui::test]
     fn phaseless_wheel_bounces_again_only_after_a_pause(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1725,7 +1731,7 @@ mod tests {
     #[gpui::test]
     fn tiny_drag_catching_momentum_does_not_start_a_reverse_fling(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1771,7 +1777,7 @@ mod tests {
     #[gpui::test]
     fn deliberate_drag_after_catching_momentum_can_fling(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1795,7 +1801,7 @@ mod tests {
     #[gpui::test]
     fn short_catch_release_still_stretches_past_the_edge(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -1822,7 +1828,7 @@ mod tests {
                 app.update(|cx| cx.set_reduce_motion(true));
             }
             let handle = ScrollHandle::new();
-            let (_, cx) = app.add_window_view({
+            let (_, cx) = app.add_window_view_leaked({
                 let handle = handle.clone();
                 move |_, _| ScrollTest { handle, enabled }
             });
@@ -1850,7 +1856,7 @@ mod tests {
     #[gpui::test]
     fn diagonal_wobble_stays_with_the_stretch(cx: &mut TestAppContext) {
         let handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| ScrollTest {
                 handle,
@@ -2020,6 +2026,9 @@ mod tests {
     }
 
     mod wheel_lifecycle {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use super::{Nested, nested};
         use crate::{
             ScrollBounce, ScrollbarHandle as _, VirtualListScrollHandle, input::TextareaState,
@@ -2522,7 +2531,7 @@ mod tests {
         ) -> (ScrollHandle, Child, &mut VisualTestContext) {
             cx.update(crate::init);
             let outer = ScrollHandle::new();
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let outer = outer.clone();
                 move |window, cx| {
                     let child = match kind {
@@ -2788,6 +2797,9 @@ mod tests {
     }
 
     mod wheel_sibling_interruption {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use crate::ScrollBounce;
         use gpui::{
             Context, InteractiveElement as _, IntoElement, ParentElement as _, PlatformInput,
@@ -2863,7 +2875,7 @@ mod tests {
                 later: ScrollHandle::new(),
             };
             let render_areas = areas.clone();
-            let (_, cx) = cx.add_window_view(move |_, _| render_areas);
+            let (_, cx) = cx.add_window_view_leaked(move |_, _| render_areas);
             draw(cx);
             areas.later.set_offset(point(px(0.), px(-250.)));
             draw(cx);

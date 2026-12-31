@@ -1,5 +1,8 @@
 //! Content drawn on the theme's `accent` fill takes `accent_foreground`, the
 //! color the theme pairs with that fill, rather than the page `foreground`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -67,7 +70,7 @@ fn content_color(
     build: impl Fn(TextColor) -> AnyElement + 'static,
 ) -> Hsla {
     let color = Rc::new(Cell::new(None));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let color = color.clone();
         move |_, _| Harness {
             build: Box::new(build),

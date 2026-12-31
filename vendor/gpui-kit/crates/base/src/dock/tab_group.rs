@@ -1,4 +1,7 @@
 //! A tab group's behavior, with no appearance of its own.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use crate::TestSupportExt as _;
 use std::{rc::Rc, sync::Arc};
@@ -1002,6 +1005,9 @@ impl TabGroupRenderer for BareTabGroup {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::cell::RefCell;
 
     use gpui::{
@@ -1088,7 +1094,7 @@ mod tests {
     fn a_group_announces_its_first_panel_active(cx: &mut TestAppContext) {
         let log = log_of();
         let (group, panels, cx) = build_group(&log, &["a"], cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), vec![("a", true)]);
         let _ = (group, panels);
@@ -1098,13 +1104,13 @@ mod tests {
     fn selecting_another_tab_deactivates_then_activates(cx: &mut TestAppContext) {
         let log = log_of();
         let (group, _panels, cx) = build_group(&log, &["a", "b"], cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain_active(&log);
 
         cx.update(|window, cx| {
             group.update(cx, |group, cx| group.select_tab(1, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), vec![("a", false), ("b", true)]);
     }
@@ -1137,7 +1143,7 @@ mod tests {
         cx.update(|_, cx| {
             panels[0].update(cx, |panel, cx| panel.set_visible(false, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), vec![("a", true)]);
         assert_eq!(
@@ -1153,7 +1159,7 @@ mod tests {
     fn a_panel_dropped_from_the_group_is_never_told_it_went_inactive(cx: &mut TestAppContext) {
         let log = log_of();
         let (group, panels, cx) = build_group(&log, &["a", "b"], cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain(&log);
 
         cx.update(|window, cx| {
@@ -1162,7 +1168,7 @@ mod tests {
                 group.sync_from_tree(remaining, 0, window, cx)
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(drain_active(&log), vec![("b", true)]);
     }
@@ -1171,14 +1177,14 @@ mod tests {
     fn selecting_a_tab_that_is_not_there_changes_nothing(cx: &mut TestAppContext) {
         let log = log_of();
         let (group, _panels, cx) = build_group(&log, &["a", "b"], cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         drain_active(&log);
         let events = record_events(&group, cx);
 
         cx.update(|window, cx| {
             group.update(cx, |group, cx| group.select_tab(5, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(cx.update(|_, cx| group.read(cx).active_ix()), 0);
         assert!(events.borrow().is_empty());
@@ -1268,7 +1274,7 @@ mod tests {
         cx.update(|_, cx| {
             group.update(cx, |group, cx| group.on_drop(&drag, None, true, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             *events.borrow(),
@@ -1287,7 +1293,7 @@ mod tests {
         cx.update(|_, cx| {
             group.update(cx, |group, cx| group.on_drop(&drag, None, true, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(events.borrow().is_empty());
     }
@@ -1311,7 +1317,7 @@ mod tests {
                 group.on_drop(&drag, None, true, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*events.borrow(), vec!["drop panel 99 from 7 split 1 Right"]);
     }
@@ -1337,7 +1343,7 @@ mod tests {
                 group.on_drop(&drag, Some(0), true, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             *events.borrow(),
@@ -1366,7 +1372,7 @@ mod tests {
                 group.on_drop(&drag, None, true, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(events.borrow().is_empty());
     }
@@ -1395,7 +1401,7 @@ mod tests {
                 group.on_drop(&drag, None, true, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(events.borrow().is_empty());
     }
@@ -1499,7 +1505,7 @@ mod tests {
                 group.emit_drag_drop(&AnyDrag::new(7u32), Some(Placement::Bottom), cx)
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*events.borrow(), vec!["item onto 1 at Some(Bottom)"]);
     }
@@ -1518,7 +1524,7 @@ mod tests {
                 group.close_panel(PanelId::from_u64(4242), cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*events.borrow(), vec![format!("close {}", panel.as_u64())]);
         assert_eq!(
@@ -1535,9 +1541,9 @@ mod tests {
         let events = record_events(&group, cx);
 
         cx.update(|window, cx| group.update(cx, |group, cx| group.toggle_zoom(window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| group.update(cx, |group, cx| group.toggle_zoom(window, cx)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*events.borrow(), vec!["zoom in", "zoom out"]);
         assert!(!cx.update(|_, cx| group.read(cx).is_zoomed()));
@@ -1598,7 +1604,7 @@ mod tests {
                 group.close_panel(panel, cx);
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(!cx.update(|_, cx| group.read(cx).context(cx).is_closable()));
         assert!(events.borrow().is_empty());
@@ -1676,7 +1682,7 @@ mod tests {
     ) {
         let log = log_of();
         let (group, _panels, cx) = build_group(&log, &["a", "b"], cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), vec![("a", true)]);
 
         cx.update(|window, cx| {
@@ -1688,7 +1694,7 @@ mod tests {
                 )
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), vec![("a", false)]);
 
         cx.update(|window, cx| {
@@ -1696,7 +1702,7 @@ mod tests {
                 group.set_constraints(TabGroupConstraints::in_split(false), window, cx)
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drain_active(&log), vec![("a", true)]);
     }
 
@@ -1808,7 +1814,7 @@ mod tests {
         let renderer = Rc::new(RecordingRenderer {
             calls: calls.clone(),
         });
-        let (group, cx) = cx.add_window_view(|window, cx| {
+        let (group, cx) = cx.add_window_view_leaked(|window, cx| {
             TabGroup::new(NodeId::from_u64(1), window, cx).with_renderer(renderer)
         });
 
@@ -1828,7 +1834,7 @@ mod tests {
                 group.sync_from_tree(views, 0, window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         calls.borrow_mut().clear();
 
         (group, calls, cx)
@@ -1925,7 +1931,7 @@ mod tests {
             MouseButton::Left,
             Modifiers::none(),
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(events.borrow().len(), 1, "got {:?}", events.borrow());
         assert!(

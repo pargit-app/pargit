@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -184,6 +187,9 @@ impl RenderOnce for Combobox {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{
         Context, Focusable, InteractiveElement as _, Render, TestAppContext, VisualTestContext,
@@ -244,7 +250,7 @@ mod tests {
 
     fn harness(cx: &mut TestAppContext) -> (&mut VisualTestContext, gpui::Entity<Harness>) {
         cx.update(crate::init);
-        let (state, cx) = cx.add_window_view(|_, cx| Harness::new(cx));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| Harness::new(cx));
         cx.update(|window, cx| {
             let content_focus = state.read(cx).content_focus.clone();
             content_focus.focus(window, cx);

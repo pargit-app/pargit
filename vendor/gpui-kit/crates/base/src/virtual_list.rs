@@ -10,6 +10,9 @@
 //! Unlike the `uniform_list`, the each item can have different size.
 //!
 //! This is useful for more complex layout, for example, a table with different row height.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{
     cell::RefCell,
     ops::{Deref, Range},
@@ -885,6 +888,9 @@ impl VirtualList {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     use gpui::{
@@ -928,7 +934,7 @@ mod tests {
         let item_sizes = Rc::new(vec![item_size; 20]);
         let scroll_handle = VirtualListScrollHandle::new();
         let visible_ranges = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let item_sizes = item_sizes.clone();
             let scroll_handle = scroll_handle.clone();
             let visible_ranges = visible_ranges.clone();
@@ -1008,7 +1014,7 @@ mod tests {
         let scroll_handle = VirtualListScrollHandle::new();
         // Before the first frame the handle has not seen any items yet.
         scroll_handle.scroll_to_bottom();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let visible_ranges = visible_ranges.clone();
             let scroll_handle = scroll_handle.clone();
             move |_, _| VirtualListHarness {
@@ -1110,7 +1116,7 @@ mod tests {
 
     #[gpui::test]
     fn fractional_item_sizes_are_snapped_to_device_pixels(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| FractionalHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| FractionalHarness);
         for scale_factor in [2., 1.5] {
             cx.simulate_scale_factor_change(scale_factor);
             let expected = cx.update(|window, cx| {
@@ -1128,7 +1134,7 @@ mod tests {
 
     #[gpui::test]
     fn changing_the_gap_moves_the_items(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, _| GeometryHarness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| GeometryHarness {
             axis: Axis::Vertical,
             gap: px(0.),
         });
@@ -1147,7 +1153,7 @@ mod tests {
 
     #[gpui::test]
     fn changing_the_axis_moves_the_items(cx: &mut TestAppContext) {
-        let (view, cx) = cx.add_window_view(|_, _| GeometryHarness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| GeometryHarness {
             axis: Axis::Vertical,
             gap: px(0.),
         });
@@ -1198,7 +1204,7 @@ mod tests {
     #[gpui::test]
     fn scroll_to_item_aligns_the_item_not_the_gap_after_it(cx: &mut TestAppContext) {
         let scroll_handle = VirtualListScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| GapHarness {
                 gap: px(20.),
@@ -1261,7 +1267,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| InferHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| InferHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         // The list is as tall as its items, not as wide as itself.
         assert_eq!(cx.debug_bounds("after-list").unwrap().top(), px(10.));
@@ -1270,7 +1276,7 @@ mod tests {
     #[gpui::test]
     fn empty_list_draws_without_requesting_items(cx: &mut TestAppContext) {
         let visible_ranges = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let visible_ranges = visible_ranges.clone();
             move |_, _| VirtualListHarness {
                 axis: Axis::Vertical,
@@ -1348,7 +1354,7 @@ mod tests {
     ) -> (ScrollHandle, VirtualListScrollHandle) {
         let page = ScrollHandle::new();
         let list = VirtualListScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let (page, list) = (page.clone(), list.clone());
             move |_, _| PageHarness {
                 page,
@@ -1379,7 +1385,7 @@ mod tests {
     fn the_wheel_at_the_list_end_scrolls_the_page(cx: &mut TestAppContext) {
         let page = ScrollHandle::new();
         let list = VirtualListScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let (page, list) = (page.clone(), list.clone());
             move |_, _| PageHarness {
                 page,
@@ -1407,7 +1413,7 @@ mod tests {
     fn a_trackpad_past_a_bouncing_list_edge_still_moves_something(cx: &mut TestAppContext) {
         let page = ScrollHandle::new();
         let list = VirtualListScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let (page, list) = (page.clone(), list.clone());
             move |_, _| PageHarness {
                 page,

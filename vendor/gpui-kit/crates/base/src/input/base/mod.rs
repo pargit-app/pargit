@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::{StateStyle, StyledExt as _, TestSupportExt as _, a11y_disabled::A11yDisabledExt as _};
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement, Interactivity, IntoElement, ParentElement,
@@ -292,6 +295,9 @@ impl RenderOnce for InputBase {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -340,7 +346,7 @@ mod tests {
         }
 
         let owner = cx.update(|cx| cx.new(|_| ()).entity_id());
-        let (_, cx) = cx.add_window_view(|_, _| Empty);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Empty);
         cx.update(|window, cx| {
             let default_frame = InputBase::new("default")
                 .accessibility_label("Email")

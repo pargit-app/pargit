@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     App, BoxShadow, Corners, DefiniteLength, Div, Edges, FocusHandle, Hsla, Pixels,
     Refineable as _, Role, StyleRefinement, Styled, Window, div, hsla, point,
@@ -218,6 +221,9 @@ fn hsl(hue: f32, saturation: f32, lightness: f32) -> Hsla {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{
         Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, TestAppContext,
@@ -264,8 +270,8 @@ mod tests {
     /// stretch. The asymmetry is deliberate but easy to trip over, so lock it.
     #[gpui::test]
     fn h_flex_centers_and_v_flex_stretches_on_the_cross_axis(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| CrossAxisTest);
-        cx.run_until_parked();
+        let (_, cx) = cx.add_window_view_leaked(|_, _| CrossAxisTest);
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });

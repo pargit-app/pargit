@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
 

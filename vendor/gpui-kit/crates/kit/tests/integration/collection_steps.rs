@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::component::{
@@ -86,7 +89,7 @@ fn open_picker(
     })
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn list_activation_uses_modifiers_at_release_and_not_at_pointer_down(cx: &mut TestAppContext) {
     let (handle, picker) = open_picker(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -119,7 +122,7 @@ fn list_activation_uses_modifiers_at_release_and_not_at_pointer_down(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn list_drag_out_release_does_not_activate_or_replace_selection(cx: &mut TestAppContext) {
     let (handle, picker) = open_picker(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -150,7 +153,7 @@ fn list_drag_out_release_does_not_activate_or_replace_selection(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn list_repeated_navigation_confirms_current_item_and_cancel_clears_selection(
     cx: &mut TestAppContext,
 ) {

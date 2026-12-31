@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     App, ElementId, Entity, Focusable as _, FontFeatures, IntoElement, ParentElement as _,
     RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -142,13 +145,16 @@ impl RenderOnce for TimeField {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AppContext as _, px};
 
     use super::*;
 
     #[gpui::test]
     fn test_time_field_builder(cx: &mut gpui::TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         let state = window.update(|window, cx| {
             cx.new(|cx| {
                 TimeFieldState::new(window, cx)
@@ -191,7 +197,7 @@ mod tests {
     #[gpui::test]
     fn pressing_outside_the_segments_focuses_the_first_segment(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| FieldHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| FieldHarness {
             state: cx.new(|cx| TimeFieldState::new(window, cx)),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));

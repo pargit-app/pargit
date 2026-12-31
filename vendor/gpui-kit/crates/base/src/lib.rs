@@ -290,3 +290,6 @@ pub fn init(cx: &mut App) {
 
 #[cfg(feature = "test-support")]
 pub mod test_support;
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod gpui_main_compat;

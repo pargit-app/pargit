@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc};
 
 use crate::styled::concentric_radius;
@@ -512,6 +515,9 @@ impl Render for CompletionMenu {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     struct EditorHarness {
@@ -550,7 +556,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         let (editor, menu) = window.update(|window, cx| {
             let editor = cx.new(|cx| EditorState::new(window, cx).default_value("co"));
             let menu = CompletionMenu::new(editor.clone(), window, cx);
@@ -583,7 +589,7 @@ mod tests {
             (editor, menu)
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.read(|cx| {
             let completion = editor.read(cx).completion_menu_state();
@@ -600,7 +606,7 @@ mod tests {
         cx.update(crate::init);
         let propagated_down = Rc::new(std::cell::Cell::new(0));
         let count = propagated_down.clone();
-        let (view, cx) = cx.add_window_view(|window, cx| EditorHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| EditorHarness {
             editor: cx.new(|cx| EditorState::new(window, cx)),
             propagated_down: count,
         });
@@ -627,7 +633,7 @@ mod tests {
 
         cx.simulate_keystrokes("down");
         cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             propagated_down.get(),
@@ -645,7 +651,7 @@ mod tests {
         cx.update(crate::init);
         let propagated_down = Rc::new(std::cell::Cell::new(0));
         let count = propagated_down.clone();
-        let (view, cx) = cx.add_window_view(|window, cx| EditorHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| EditorHarness {
             editor: cx.new(|cx| EditorState::new(window, cx)),
             propagated_down: count,
         });
@@ -680,7 +686,7 @@ mod tests {
     #[gpui::test]
     fn tab_accepts_the_selected_completion(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| EditorHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| EditorHarness {
             editor: cx.new(|cx| EditorState::new(window, cx)),
             propagated_down: Rc::default(),
         });
@@ -706,7 +712,7 @@ mod tests {
         });
 
         cx.simulate_keystrokes("down tab");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.read(|cx| {
             let editor = editor.read(cx);
             assert_eq!(editor.value().as_ref(), "beta");
@@ -718,7 +724,7 @@ mod tests {
             editor.update(cx, |editor, cx| editor.set_value("", window, cx));
         });
         cx.simulate_keystrokes("tab");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let indented = editor.read_with(cx, |editor, _| editor.value().to_string());
         assert!(
             !indented.is_empty() && indented.trim().is_empty(),
@@ -729,7 +735,7 @@ mod tests {
     #[gpui::test]
     fn tab_indents_with_the_code_action_menu_open(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| EditorHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| EditorHarness {
             editor: cx.new(|cx| EditorState::new(window, cx)),
             propagated_down: Rc::default(),
         });
@@ -753,7 +759,7 @@ mod tests {
         });
 
         cx.simulate_keystrokes("tab");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let indented = editor.read_with(cx, |editor, _| editor.value().to_string());
         assert!(
             !indented.is_empty() && indented.trim().is_empty(),

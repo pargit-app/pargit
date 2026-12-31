@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{AppContext, Empty, ListOffset, TestAppContext, px, size};
@@ -343,7 +346,7 @@ fn builders_after_new_shape_the_prepared_emphasis(cx: &mut TestAppContext) {
     let patch = "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-let total = price;\n+let total = cost;\n";
     let inline_count = |state: &gpui::Entity<DiffState>, cx: &mut TestAppContext| {
         state.update(cx, |state, cx| state.ensure_presentation(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         state.read_with(cx, |state, _| {
             let file = &state.files()[0];
             let line = &file.lines(DiffSide::Modified)[0];

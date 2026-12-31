@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::{
@@ -38,7 +41,7 @@ impl Render for Editor {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, editor) = common::open_window(cx, Some(size(px(640.), px(360.))), |window, cx| {
@@ -75,7 +78,7 @@ fn resize_and_display_scale_keep_input_state_and_pointer_targets(cx: &mut TestAp
     cx.update(|cx| assert_eq!(editor.read(cx).saves, 3));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clipboard_transfers_between_windows_without_sharing_editor_state(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (source, source_editor) =
@@ -153,7 +156,7 @@ impl Render for DocumentationLink {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn link_pointer_activation_opens_url_and_notifies_owner(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, link) = common::open_window(cx, Some(size(px(320.), px(120.))), |_, cx| {

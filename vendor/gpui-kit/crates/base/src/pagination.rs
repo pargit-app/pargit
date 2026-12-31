@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
@@ -206,6 +209,9 @@ fn calculate_items(current: usize, total: usize, max_visible: usize) -> Vec<Pagi
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::cell::Cell;
 
@@ -301,7 +307,7 @@ mod tests {
 
     #[gpui::test]
     fn validates_every_page_change_request(cx: &mut gpui::TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let requested = Rc::new(Cell::new(None));
             let state = PaginationState::new(3, 5).on_change({
@@ -324,7 +330,7 @@ mod tests {
 
     #[gpui::test]
     fn exposes_a_named_navigation_landmark(cx: &mut gpui::TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let mut node = accesskit::Node::new(Role::Navigation);
             Pagination::new("pagination", PaginationState::new(1, 5))

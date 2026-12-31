@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -143,6 +146,9 @@ impl RenderOnce for Stepper {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Element as _;
 
@@ -173,7 +179,7 @@ mod tests {
     fn a_stepper_is_a_list(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let facts = Rc::new(std::cell::RefCell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let facts = facts.clone();
             move |_, _| Probe { facts }
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, ScrollDelta,
     ScrollEvent, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px,
@@ -22,7 +25,7 @@ impl Render for Host {
 }
 
 fn draw(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| {
         _ = window.draw(cx);
     });
@@ -38,7 +41,7 @@ fn long_patch(cx: &mut TestAppContext) -> (Entity<DiffState>, &mut VisualTestCon
         .collect::<String>();
     let state =
         cx.new(|cx| DiffState::new([fixture::modified("long.txt", &original, &modified)], cx));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| Host { state }
     });
@@ -206,7 +209,7 @@ fn a_mode_switch_at_the_top_keeps_the_file_header_in_view(cx: &mut TestAppContex
     let modified = (0..40).map(|ix| line("new", ix)).collect::<String>();
     let state =
         cx.new(|cx| DiffState::new([fixture::modified("long.txt", &original, &modified)], cx));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| WrappedHost { state }
     });
@@ -250,7 +253,7 @@ fn split_columns_keep_half_the_viewport_beside_a_long_line(cx: &mut TestAppConte
         state.set_mode(super::DiffMode::Split, cx);
         state
     });
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| Host { state }
     });
@@ -306,7 +309,7 @@ fn file_headers_stay_in_the_viewport_under_horizontal_scrolling(cx: &mut TestApp
             state.set_mode(mode, cx);
             state
         });
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| Host { state }
         });
@@ -395,7 +398,7 @@ fn collapsing_the_scrolled_file_shows_its_header(cx: &mut TestAppContext) {
             cx,
         )
     });
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| Host { state }
     });
@@ -446,7 +449,7 @@ fn an_always_shown_split_scrollbar_takes_a_press_without_a_hover(cx: &mut TestAp
         state.set_mode(super::DiffMode::Split, cx);
         state
     });
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| AlwaysHost { state }
     });
@@ -504,7 +507,7 @@ fn text_size_and_font_family_replace_the_theme_monospace_font(cx: &mut TestAppCo
     let modified = "new line\n".repeat(20);
     let state =
         cx.new(|cx| DiffState::new([fixture::modified("prose.md", &original, &modified)], cx));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| StyledHost { state }
     });

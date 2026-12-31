@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     App, Hsla, ImageSource, InteractiveElement, Interactivity, IntoElement, ObjectFit,
     ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled, StyledImage as _,
@@ -237,6 +240,9 @@ fn extract_text_initials(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Rgba;
 
@@ -341,7 +347,7 @@ mod tests {
             })
             .to_vec();
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Pictures(sources));
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Pictures(sources));
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {
@@ -376,11 +382,11 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Broken);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Broken);
         // The first frame starts the load; the test's HTTP client answers
         // 404, and the second frame draws the error view.
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {

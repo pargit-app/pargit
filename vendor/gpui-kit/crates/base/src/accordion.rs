@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::{A11yDisabledExt as _, TestSupportExt as _};
 use std::rc::Rc;
 
@@ -363,6 +366,9 @@ impl RenderOnce for AccordionTrigger {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::{cell::RefCell, rc::Rc};
 
@@ -401,7 +407,7 @@ mod tests {
             }
         }
 
-        let (_, window) = cx.add_window_view({
+        let (_, window) = cx.add_window_view_leaked({
             let requested = requested.clone();
             let captured = captured.clone();
             move |_, _| Probe {
@@ -441,7 +447,7 @@ mod tests {
         disabled: bool,
     ) -> (&mut VisualTestContext, Rc<RefCell<Vec<bool>>>) {
         let requested = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let requested = requested.clone();
             move |_, _| TriggerHarness {
                 open,
@@ -497,7 +503,7 @@ mod tests {
             }
         }
 
-        let (_, view) = cx.add_window_view({
+        let (_, view) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| Probe(captured)
         });
@@ -536,7 +542,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_trigger_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         let nodes = std::rc::Rc::default();
-        let (_, view) = cx.add_window_view({
+        let (_, view) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| DisabledProbe { nodes }
         });

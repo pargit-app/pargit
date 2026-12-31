@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId,
     Pixels, Window, point, px,
@@ -99,6 +102,9 @@ impl Element for EntranceSurface {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::IntoElement as _;
     use gpui::{
@@ -138,7 +144,7 @@ mod tests {
     fn fade_slide_uses_resolved_bounds_and_keeps_the_surface_inside_the_window(
         cx: &mut TestAppContext,
     ) {
-        let (view, cx) = cx.add_window_view(|_, _| SurfaceProbe {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| SurfaceProbe {
             progress: 0.,
             requested_y: px(200.),
             clicks: 0,

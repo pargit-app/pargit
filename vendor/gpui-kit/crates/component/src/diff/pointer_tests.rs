@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -58,7 +61,7 @@ impl Render for Host {
 }
 
 fn draw(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| {
         _ = window.draw(cx);
     });
@@ -87,7 +90,7 @@ fn stage(cx: &mut TestAppContext, claim: bool) -> Stage<'_> {
     let hovered = Heard::default();
     let text_clicks = Rc::default();
     let line_clicks = Rc::default();
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let (state, hovered) = (state.clone(), hovered.clone());
         let (text_clicks, line_clicks) = (Rc::clone(&text_clicks), Rc::clone(&line_clicks));
         move |_, _| Host {
@@ -251,7 +254,7 @@ fn a_selected_lines_button_annotates_the_whole_selection(cx: &mut TestAppContext
         cx.new(|cx| DiffState::new([fixture::modified("file.rs", "", "one\ntwo\nthree\n")], cx));
     let added = Rc::new(RefCell::new(Vec::new()));
     // Root paints the window's text selection, which a press clears.
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let (state, added) = (state.clone(), added.clone());
         move |window, cx| {
             let view = cx.new(|_| Annotating { state, added });

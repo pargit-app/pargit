@@ -4,22 +4,25 @@
 //! Test modules import what they use rather than `use gpui_kit::*;`: with
 //! `test-support` on, the glob also brings in GPUI's `test` attribute, which
 //! would shadow the built-in `#[test]` the expansion relies on.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use gpui_kit::{AppContext as _, TestAppContext};
 
 struct Counter(u32);
 
-#[gpui_kit::test]
+#[gpui::test]
 fn entity_round_trip(cx: &mut TestAppContext) {
     let counter = cx.new(|_| Counter(1));
     counter.update(cx, |counter, _| counter.0 += 1);
     assert_eq!(counter.read_with(cx, |counter, _| counter.0), 2);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn async_test_runs(cx: &mut TestAppContext) {
     let counter = cx.new(|_| Counter(0));
-    cx.background_executor.run_until_parked();
+    cx.background_executor().run_until_parked_and_draw();
     assert_eq!(counter.read_with(cx, |counter, _| counter.0), 0);
 }
 

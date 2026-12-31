@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::{a11y_disabled::A11yDisabledExt as _, input::InputState};
 use std::rc::Rc;
 
@@ -797,6 +800,9 @@ impl RenderOnce for ColorSwatch {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Element as _, TestAppContext, accesskit, hsla, px};
     use std::{cell::RefCell, rc::Rc};
@@ -842,7 +848,7 @@ mod tests {
     #[gpui::test]
     fn disabled_controls_mark_their_nodes_disabled(cx: &mut TestAppContext) {
         let nodes = Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = Rc::clone(&nodes);
             move |_, _| DisabledProbe { nodes }
         });
@@ -884,7 +890,7 @@ mod tests {
 
     #[gpui::test]
     fn a_swatch_tracks_the_focus_handle_it_is_given(cx: &mut TestAppContext) {
-        let (row, cx) = cx.add_window_view(|_, cx| SwatchRow {
+        let (row, cx) = cx.add_window_view_leaked(|_, cx| SwatchRow {
             red: cx.focus_handle(),
             blue: cx.focus_handle(),
         });
@@ -922,14 +928,14 @@ mod tests {
     }
 
     fn state(cx: &mut TestAppContext) -> (Entity<ColorPickerState>, &mut gpui::VisualTestContext) {
-        let (state, cx) = cx.add_window_view(ColorPickerState::new);
+        let (state, cx) = cx.add_window_view_leaked(ColorPickerState::new);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         (state, cx)
     }
 
     #[gpui::test]
     fn default_value_reaches_the_hex_field_and_sliders(cx: &mut TestAppContext) {
-        let (state, cx) = cx.add_window_view(|window, cx| {
+        let (state, cx) = cx.add_window_view_leaked(|window, cx| {
             ColorPickerState::new(window, cx).default_value(hsla(0., 1., 0.5, 1.))
         });
         cx.update(|window, cx| {
@@ -1124,7 +1130,7 @@ mod tests {
     fn confirm_toggles_and_cancel_dismisses(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
-        let (state, cx) = cx.add_window_view({
+        let (state, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |_, cx| PickerHarness {
                 open: false,

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
 use std::{
@@ -205,9 +208,15 @@ pub(crate) fn confine_to_cell(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     mod table_cell {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use gpui::{Bounds, point, px, size};
 
         use super::super::confine_to_cell;

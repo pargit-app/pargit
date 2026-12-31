@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
@@ -625,6 +628,9 @@ impl RenderOnce for NavPage {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, time::Duration};
 
     use gpui::{AppContext as _, Render, TestAppContext};
@@ -877,7 +883,7 @@ mod tests {
     fn the_outgoing_view_is_dropped_once_its_exit_has_run(cx: &mut TestAppContext) {
         let stack = cx.new(|_| NavStackState::new());
         let (root, second) = (page(cx), page(cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             move |_, _| Host { stack }
         });
@@ -913,7 +919,7 @@ mod tests {
     fn pushing_a_view_over_itself_still_finishes_the_change(cx: &mut TestAppContext) {
         let stack = cx.new(|_| NavStackState::new());
         let root = page(cx);
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             move |_, _| Host { stack }
         });
@@ -945,7 +951,7 @@ mod tests {
     fn replacing_a_view_with_itself_does_not_start_a_change(cx: &mut TestAppContext) {
         let stack = cx.new(|_| NavStackState::new());
         let root = page(cx);
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             move |_, _| Host { stack }
         });
@@ -968,7 +974,7 @@ mod tests {
     fn a_page_covered_before_it_is_drawn_is_dropped_at_once(cx: &mut TestAppContext) {
         let stack = cx.new(|_| NavStackState::new());
         let (root, second) = (page(cx), page(cx));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             move |_, _| Host { stack }
         });
@@ -1014,7 +1020,7 @@ mod tests {
                 stack.push(view.clone(), NavMotion::Immediate, cx)
             });
         }
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             move |_, _| Host { stack }
         });
@@ -1069,7 +1075,7 @@ mod tests {
         let stack = cx.new(|_| NavStackState::new());
         let (root, first, second) = (page(cx), page(cx), page(cx));
         let pages = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let stack = stack.clone();
             let pages = pages.clone();
             move |_, _| Recording { stack, pages }

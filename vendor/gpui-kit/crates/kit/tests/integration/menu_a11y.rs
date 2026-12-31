@@ -1,4 +1,7 @@
 //! What a screen reader learns about a `PopupMenu` (#4130).
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_kit::component::{button::Button, menu::DropdownMenu};
@@ -69,7 +72,7 @@ fn active_item(window: &Window) -> Option<String> {
 /// Separators only draw a line and group labels only title a group, so they
 /// are neither announced as items nor counted, and a submenu is named after
 /// the item that opens it.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_is_named_and_numbers_its_items_without_separators(cx: &mut TestAppContext) {
     // GPUI Fast's test window builds accessibility data only when asked to.
     // Re-run in a child so the flag is set before any frame, without changing

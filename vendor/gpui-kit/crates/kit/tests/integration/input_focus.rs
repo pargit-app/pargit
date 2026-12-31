@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::{
@@ -70,7 +73,7 @@ fn press(handle: WindowHandle<Root>, key: &str, cx: &mut TestAppContext) {
         .unwrap();
     // Focus subscriptions and deferred actions must settle before checking the
     // destination or typing; otherwise addon focus theft can go unnoticed.
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 }
 
 fn assert_focus(
@@ -106,12 +109,12 @@ fn assert_focus(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn semantic_owner_follows_the_keyboard_editor(cx: &mut TestAppContext) {
     let (handle, view) = open_inputs(cx, true);
     cx.update_window(handle.into(), |_, window, cx| window.click("third", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 
     for (key, expected) in [
         ("shift-tab", "suffix-button"),
@@ -144,13 +147,13 @@ fn semantic_owner_follows_the_keyboard_editor(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn reverse_tab_cycles_three_inputs_with_passive_addons(cx: &mut TestAppContext) {
     let order = INPUT_IDS;
     let (handle, view) = open_inputs(cx, false);
     cx.update_window(handle.into(), |_, window, cx| window.click(order[2], cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert_focus(handle, &view, order[2], cx);
 
     // Start with reverse traversal: duplicate entries used to leave the last
@@ -166,7 +169,7 @@ fn reverse_tab_cycles_three_inputs_with_passive_addons(cx: &mut TestAppContext) 
                 assert_focus(handle, &view, destination, cx);
                 cx.update_window(handle.into(), |_, window, cx| window.input("x", cx))
                     .unwrap();
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
         }
     }
@@ -181,12 +184,12 @@ fn reverse_tab_cycles_three_inputs_with_passive_addons(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_cycles_keep_prefix_and_suffix_buttons_focused(cx: &mut TestAppContext) {
     let (handle, view) = open_inputs(cx, true);
     cx.update_window(handle.into(), |_, window, cx| window.click("third", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         let frame = window.find("second").bounds();
         let mut scoped = window.within("second");
@@ -220,7 +223,7 @@ fn tab_cycles_keep_prefix_and_suffix_buttons_focused(cx: &mut TestAppContext) {
             } else {
                 cx.update_window(handle.into(), |_, window, cx| window.input("x", cx))
                     .unwrap();
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
         }
     }
@@ -295,7 +298,7 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
     });
     cx.update_window(handle.into(), |_, window, cx| window.click("previous", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 
     let (state, id) = cx
         .update_window(handle.into(), |_, window, cx| {
@@ -321,7 +324,7 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
             (state, id)
         })
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -353,7 +356,7 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
         window.focus_prev(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(view.read(cx).previous.focus_handle(cx).is_focused(window));
@@ -367,12 +370,12 @@ fn exercise_multiline_body_focus(cx: &mut TestAppContext, code_editor: bool) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn textarea_body_click_focuses_editor_and_supports_editing(cx: &mut TestAppContext) {
     exercise_multiline_body_focus(cx, false);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn editor_body_click_focuses_editor_and_supports_editing(cx: &mut TestAppContext) {
     exercise_multiline_body_focus(cx, true);
 }

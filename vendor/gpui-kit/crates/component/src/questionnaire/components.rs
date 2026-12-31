@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -1433,6 +1436,9 @@ questionnaire_action_part!(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{
         AppContext as _, Context, Element as _, Focusable as _, KeyDownEvent, Keystroke, Render,
@@ -1500,7 +1506,7 @@ mod tests {
         shortcuts: Option<QuestionnaireShortcutMode>,
     ) -> (&mut VisualTestContext, Entity<QuestionnaireState>) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(move |_, cx| {
+        let (view, cx) = cx.add_window_view_leaked(move |_, cx| {
             let state = cx.new(|cx| {
                 let state = QuestionnaireState::new(items, cx).unwrap();
                 match shortcuts {
@@ -1527,7 +1533,7 @@ mod tests {
         multiple: bool,
     ) -> (&mut VisualTestContext, Entity<QuestionnaireState>) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(move |window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(move |window, cx| {
             let input = cx.new(|cx| crate::input::InputState::new(window, cx));
             let state = cx.new(|cx| {
                 QuestionnaireState::new(
@@ -1561,7 +1567,7 @@ mod tests {
         override_skip_margin: bool,
     ) -> (&mut VisualTestContext, Entity<QuestionnaireState>) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| {
             let state = cx.new(|cx| {
                 QuestionnaireState::new(
                     vec![
@@ -1630,7 +1636,7 @@ mod tests {
     #[gpui::test]
     fn progress_projects_numeric_accessibility(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let state = cx.new(|cx| {
                 QuestionnaireState::new(
@@ -1766,7 +1772,7 @@ mod tests {
         part_size: Option<Size>,
     ) -> gpui::Bounds<gpui::Pixels> {
         cx.update(crate::init);
-        let (_view, cx) = cx.add_window_view(move |_, cx| {
+        let (_view, cx) = cx.add_window_view_leaked(move |_, cx| {
             let state = cx.new(|cx| {
                 QuestionnaireState::new(
                     vec![
@@ -2076,7 +2082,7 @@ mod tests {
         Entity<QuestionnaireState>,
     ) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let input = cx.new(|cx| crate::input::InputState::new(window, cx));
             let state = cx.new(|cx| {
                 QuestionnaireState::new(
@@ -2124,7 +2130,7 @@ mod tests {
     fn wait_out_hold(cx: &mut VisualTestContext) {
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(200));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -2179,7 +2185,7 @@ mod tests {
         let (cx, view, state) = choose_harness(cx);
 
         click_choice(cx, "first", "alpha");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             choices(cx, &state, "first"),
             vec![SharedString::from("alpha")]
@@ -2236,7 +2242,7 @@ mod tests {
         );
 
         simulate_key(cx, "1", false, true);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             choices(cx, &state, "first"),
             vec![SharedString::from("alpha")]

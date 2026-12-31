@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use std::ops::Range;
 
@@ -16,7 +19,7 @@ use gpui_kit::{
     prelude::*, px, size,
 };
 
-#[gpui_kit::test]
+#[gpui::test]
 fn sidebar_menu_navigates_and_activates_with_one_tab_stop(cx: &mut TestAppContext) {
     use gpui_kit::{ClickEvent, KeyboardButton};
 
@@ -112,7 +115,7 @@ fn sidebar_menu_navigates_and_activates_with_one_tab_stop(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn sidebar_menu_keeps_keyboard_focus_on_an_item_by_its_id(cx: &mut TestAppContext) {
     use gpui_kit::ClickEvent;
 
@@ -226,7 +229,7 @@ fn focused_row(window: &mut Window, content: &Entity<GroupedLists>, cx: &mut App
         .expect("a row has the focus")
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn sidebar_moves_through_all_groups_with_one_tab_stop(cx: &mut TestAppContext) {
     let (handle, content) = open_grouped_lists(cx, false);
     cx.update_window(handle, |_, window, cx| {
@@ -266,7 +269,7 @@ fn sidebar_moves_through_all_groups_with_one_tab_stop(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn sidebar_group_header_buttons_keep_their_tab_stop(cx: &mut TestAppContext) {
     let (handle, content) = open_grouped_lists(cx, true);
     cx.update_window(handle, |_, window, cx| {
@@ -307,7 +310,7 @@ impl Render for Files {
             }))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn tree_pointer_and_keyboard_expand_collapse_and_select_nodes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(480.), px(320.))), |window, cx| {
@@ -381,7 +384,7 @@ impl Render for Records {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_copies_the_selected_cells(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
@@ -404,7 +407,7 @@ fn table_copies_the_selected_cells(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_selection_getters_follow_the_active_mode(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -516,7 +519,7 @@ impl Render for LabelledRecords {
 /// Plain text in a cell is invisible to a screen reader, so the table exposes
 /// its own structure: a grid, column headers named after their columns, and
 /// cells named by the delegate.
-#[gpui_kit::test]
+#[gpui::test]
 fn table_exposes_its_header_and_cells_to_assistive_technology(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
@@ -542,7 +545,7 @@ fn table_exposes_its_header_and_cells_to_assistive_technology(cx: &mut TestAppCo
 /// A row's text is in its cells, so each row is named after them, and a screen
 /// reader moving through the rows reads more than "row". A table whose cells
 /// have no labels leaves its rows unnamed.
-#[gpui_kit::test]
+#[gpui::test]
 fn table_rows_are_named_after_their_cells(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (labelled, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
@@ -573,7 +576,7 @@ fn table_rows_are_named_after_their_cells(cx: &mut TestAppContext) {
 
 /// The grid is the element that holds the keyboard focus, so a screen reader
 /// is told the grid has the focus, not the window, and follows the arrows.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_focused_table_is_its_named_grid(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, content) =
@@ -612,7 +615,7 @@ impl Render for TableBetweenButtons {
 
 /// The table is one tab stop: Tab and Shift+Tab leave it, and the arrow keys
 /// keep moving inside it, in both row and cell selection.
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_moves_focus_through_a_table_as_one_stop(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for cell_selectable in [false, true] {
@@ -639,7 +642,7 @@ fn tab_moves_focus_through_a_table_as_one_stop(cx: &mut TestAppContext) {
                     );
                 })
                 .unwrap();
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             };
 
         cx.update_window(handle.into(), |_, window, cx| {
@@ -715,7 +718,7 @@ impl Render for WideRecords {
 /// A column narrowed while the table is scrolled to its right end loses as
 /// much width as the pointer moves, though the scroll clamps as the columns
 /// narrow and moves the column's left edge.
-#[gpui_kit::test]
+#[gpui::test]
 fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppContext) {
     use gpui_kit::InputEvent as _;
     cx.update(gpui_kit::init);
@@ -790,7 +793,7 @@ fn resizing_a_column_in_a_scrolled_table_follows_the_pointer(cx: &mut TestAppCon
 }
 
 /// A second press can begin a resize when the delegate cannot fit the column.
-#[gpui_kit::test]
+#[gpui::test]
 fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
     use gpui_kit::InputEvent as _;
     cx.update(gpui_kit::init);
@@ -863,7 +866,7 @@ fn dragging_after_an_unavailable_column_fit_resizes(cx: &mut TestAppContext) {
 
 /// In cell selection mode each cell is a grid cell that reports whether it is
 /// selected, which is how a screen reader learns the selection.
-#[gpui_kit::test]
+#[gpui::test]
 fn selectable_cells_report_their_selection(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, content) =
@@ -1003,7 +1006,7 @@ fn open_press_records(
     (handle.into(), table)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_keeps_focus_when_a_cell_selects_its_row_on_mouse_down(cx: &mut TestAppContext) {
     let (handle, table) = open_press_records(cx, false);
     cx.update_window(handle, |_, window, cx| {
@@ -1016,7 +1019,7 @@ fn table_keeps_focus_when_a_cell_selects_its_row_on_mouse_down(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_row_header_click_selects_its_row_once(cx: &mut TestAppContext) {
     let (handle, table) = open_press_records(cx, true);
     let selected = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -1039,7 +1042,7 @@ fn table_row_header_click_selects_its_row_once(cx: &mut TestAppContext) {
     assert_eq!(*selected.borrow(), [2]);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_forgets_a_right_clicked_cell_on_the_next_click(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -1073,7 +1076,7 @@ fn table_forgets_a_right_clicked_cell_on_the_next_click(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_retains_navigation_positions_when_selection_mode_changes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -1100,7 +1103,7 @@ fn table_retains_navigation_positions_when_selection_mode_changes(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_home_and_end_select_the_first_and_last_row(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -1143,7 +1146,7 @@ fn table_home_and_end_select_the_first_and_last_row(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_selects_rows_and_keyboard_scrolls_virtualized_content(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(320.))), |window, cx| {
@@ -1177,7 +1180,7 @@ fn table_selects_rows_and_keyboard_scrolls_virtualized_content(cx: &mut TestAppC
     })
     .unwrap();
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn table_keyboard_leaves_rows_unselected_when_rows_are_not_selectable(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -1314,7 +1317,7 @@ fn open_table_probe_with_delegate(
     (handle.into(), table)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_reports_one_row_and_empty_visible_ranges(cx: &mut TestAppContext) {
     let (handle, table) = open_table_probe(cx, 1, false);
     cx.update_window(handle, |_, window, cx| {
@@ -1337,7 +1340,7 @@ fn table_reports_one_row_and_empty_visible_ranges(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_visible_range_stops_at_the_last_row_under_stripe_filler(cx: &mut TestAppContext) {
     let (handle, table) = open_table_probe(cx, 3, true);
     cx.update_window(handle, |_, window, cx| {
@@ -1352,7 +1355,7 @@ fn table_visible_range_stops_at_the_last_row_under_stripe_filler(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_reports_one_scrollable_column_with_and_without_fixed_columns(cx: &mut TestAppContext) {
     for left_columns_count in [0, 1] {
         let delegate = TableProbe {
@@ -1378,7 +1381,7 @@ fn table_reports_one_scrollable_column_with_and_without_fixed_columns(cx: &mut T
 
 /// Right-fixed columns stay at the right edge while the columns between the
 /// fixed ones scroll, and are left out of the scrollable column ranges.
-#[gpui_kit::test]
+#[gpui::test]
 fn table_pins_right_fixed_columns_while_scrolling(cx: &mut TestAppContext) {
     let delegate = TableProbe {
         columns_count: 8,
@@ -1427,7 +1430,7 @@ fn table_pins_right_fixed_columns_while_scrolling(cx: &mut TestAppContext) {
 
 /// Reordering columns of differing widths and switching to RTL keeps scrolled
 /// body cells aligned with their column headers alongside fixed columns.
-#[gpui_kit::test]
+#[gpui::test]
 fn table_aligns_body_cells_with_headers_after_reorder_and_rtl(cx: &mut TestAppContext) {
     use gpui_kit::InputEvent as _;
 
@@ -1533,7 +1536,7 @@ fn table_aligns_body_cells_with_headers_after_reorder_and_rtl(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_modifier_clicks_select_rows_unless_turned_off(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let secondary = cx.update(|cx| Modifiers::secondary_key(cx));
@@ -1579,7 +1582,7 @@ fn table_modifier_clicks_select_rows_unless_turned_off(cx: &mut TestAppContext) 
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_modifier_clicks_on_the_selected_cell_escalate_unless_turned_off(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     // Without a row header, the first cell starts at the row's leading edge.
@@ -1653,7 +1656,7 @@ impl Render for Picker {
         div().size_full().child(List::new(&self.list))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn list_click_confirms_as_secondary_with_the_secondary_modifier(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, picker) = common::open_window(cx, Some(size(px(320.), px(240.))), |window, cx| {
@@ -1718,7 +1721,7 @@ impl Render for SortableRecords {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn table_sort_icon_is_a_labelled_button_that_cycles_the_sort(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, handle_content) =
@@ -1830,7 +1833,7 @@ fn menu_labels_at(
         right_click_at(window, position, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let labels = cx
         .update_window(handle, |_, window, cx| {
             window.render_frame(cx);
@@ -1851,7 +1854,7 @@ fn menu_labels_at(
             labels
         })
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_none());
@@ -1872,7 +1875,7 @@ fn below_rows_point(window: &mut Window) -> gpui_kit::Point<gpui_kit::Pixels> {
 
 /// A table without a menu of its own must not take the right-click from a
 /// menu around it: on a row, on the header, or below the last row.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_table_without_a_menu_leaves_right_clicks_to_the_menu_around_it(cx: &mut TestAppContext) {
     let handle = open_records_in_menu(false, cx);
     assert_eq!(menu_labels_at(handle, row_point, cx), ["Refresh"]);
@@ -1883,7 +1886,7 @@ fn a_table_without_a_menu_leaves_right_clicks_to_the_menu_around_it(cx: &mut Tes
 /// A table with a row menu keeps it for rows, and the menu around the table
 /// still opens on the header and below the last row, even right after a row
 /// was right clicked.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_table_row_menu_wins_on_rows_only(cx: &mut TestAppContext) {
     let handle = open_records_in_menu(true, cx);
     assert_eq!(menu_labels_at(handle, row_point, cx), ["Open row 1"]);
@@ -1908,7 +1911,7 @@ impl Render for FilesInMenu {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_tree_without_a_menu_leaves_right_clicks_to_the_menu_around_it(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(480.), px(320.))), |_, cx| {
