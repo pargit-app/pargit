@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     GlobalState,
@@ -64,7 +67,7 @@ impl Render for Commands {
             }))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 async fn menu_skips_disabled_commands_confirms_and_restores_focus(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -126,7 +129,7 @@ impl Render for Placement {
 /// The check a menu draws beside an item is its state for assistive
 /// technology too, so a screen reader can say which option is chosen. An
 /// option left unchecked says so, and a plain command has no check state.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_, cx| {
@@ -143,7 +146,7 @@ fn a_checked_menu_item_reports_its_check(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for keyboard in [false, true] {
@@ -203,7 +206,7 @@ fn activating_a_submenu_enters_it_without_dismissing_its_parent(cx: &mut TestApp
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, commands) =
@@ -247,7 +250,7 @@ fn submenu_activation_skips_disabled_items(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn hovering_submenu_opens_and_clicking_item_dismisses_the_chain(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -322,7 +325,7 @@ impl Render for ScrollableCommands {
 /// The submenu is painted as a deferred draw outside the items container, so
 /// the container's `overflow_y_scroll` clip must not hide it and its items
 /// must still be hit-testable.
-#[gpui_kit::test]
+#[gpui::test]
 async fn submenu_opens_unclipped_from_a_scrollable_menu(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -417,7 +420,7 @@ fn menu_item_top(window: &mut Window, ix: usize) -> Pixels {
 /// A scrollable menu opens scrolled so its checked item is the first one in
 /// view, as a native picker opens on its current value, and leaves scrolling
 /// to the user after that. A menu with nothing checked opens on its first item.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_scrollable_menu_opens_on_its_checked_item(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -556,7 +559,7 @@ fn assert_scrolls_to_its_last_item(
 
 /// A menu too short to be marked scrollable still scrolls in a window it does
 /// not fit, however it was opened.
-#[gpui_kit::test]
+#[gpui::test]
 async fn a_menu_taller_than_the_window_scrolls(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -570,7 +573,7 @@ async fn a_menu_taller_than_the_window_scrolls(cx: &mut TestAppContext) {
     let handle = open_short_window(320., None, cx);
     cx.update_window(handle, |_, window, cx| window.right_click("context", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         assert_scrolls_to_its_last_item(window, "popup-menu", px(8.), cx);
     })
@@ -595,7 +598,7 @@ async fn a_menu_taller_than_the_window_scrolls(cx: &mut TestAppContext) {
 
 /// A menu that fits the window keeps its full height, even past the half of
 /// the window a scrollable menu is capped at, and has nothing to scroll.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_that_fits_the_window_keeps_its_height(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -626,7 +629,7 @@ fn a_menu_that_fits_the_window_keeps_its_height(cx: &mut TestAppContext) {
 
 /// A menu that scrolls only because the window is short opens on its checked
 /// item, as one marked scrollable does.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_taller_than_the_window_opens_on_its_checked_item(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -665,7 +668,7 @@ impl Render for CheckedCommands {
 /// A context menu holds commands, and its checks show toggles rather than a
 /// current value, so it opens on its first command however far down a checked
 /// one is.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_scrollable_context_menu_opens_on_its_first_item(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -678,7 +681,7 @@ fn a_scrollable_context_menu_opens_on_its_first_item(cx: &mut TestAppContext) {
         window.right_click("commands", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         let top = menu_item_top(window, 0);
@@ -693,7 +696,7 @@ fn a_scrollable_context_menu_opens_on_its_first_item(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_bar_title_is_a_menu_item_that_says_whether_it_is_open(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {
@@ -739,7 +742,7 @@ impl Render for CheckedSubmenuCommands {
 
 /// A submenu of a context menu holds commands too, so it opens on its first
 /// command rather than jumping to a checked one.
-#[gpui_kit::test]
+#[gpui::test]
 async fn a_scrollable_context_submenu_opens_on_its_first_item(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
 
@@ -752,7 +755,7 @@ async fn a_scrollable_context_submenu_opens_on_its_first_item(cx: &mut TestAppCo
         window.right_click("commands", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         window.within("popup-menu").hover(0usize, cx);
@@ -774,7 +777,7 @@ async fn a_scrollable_context_submenu_opens_on_its_first_item(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn an_open_menu_bar_menu_survives_a_reload(cx: &mut TestAppContext) {
     let set_menu = |item: &'static str, cx: &mut App| {
         let menu = Menu::new("File").items([MenuItem::action(item, Save)]);
@@ -831,7 +834,7 @@ impl Render for CheckedMenuBar {
 
 /// A menu bar menu holds commands, and its checks show toggles, so it opens
 /// on its first command, as native menu bar menus do.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_long_menu_bar_menu_opens_on_its_first_item(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {
@@ -853,7 +856,7 @@ fn a_long_menu_bar_menu_opens_on_its_first_item(cx: &mut TestAppContext) {
         window.click("menu", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         let top = menu_item_top(window, 0);
@@ -947,15 +950,15 @@ fn press_context_menu_key(handle: AnyWindowHandle, key: &str, cx: &mut TestAppCo
     .unwrap();
     // Native key-down and key-up arrive in separate app updates. Process the
     // dismissal subscription before key-up can redraw and refocus the menu.
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle, |_, window, cx| {
         window.dispatch_event(KeyUpEvent { keystroke }.to_platform_input(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -981,7 +984,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
         }
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 
     // First use automatic ownership, then an explicit action target for Copy.
     for explicit_target in [false, true] {
@@ -994,7 +997,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
             window.right_click(source_id, cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             assert_selection_menu(&source, &other, window, cx);
             if !explicit_target {
@@ -1025,7 +1028,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
             }
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             assert_selection_menu(&source, &other, window, cx);
             window.press("down", cx);
@@ -1071,7 +1074,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
         window.right_click("unrelated-menu", cx)
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("popup-menu").focused(), Some(true));
@@ -1084,7 +1087,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
         window.right_click(source_id, cx)
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_selection_menu(&source, &other, window, cx);
         window.hover("other-input", cx);
@@ -1102,7 +1105,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         let position = window.find("other-input").bounds().center();
         window.dispatch_event(
@@ -1119,7 +1122,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
         window.input("destination", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_none());
@@ -1131,7 +1134,7 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -1154,7 +1157,7 @@ fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
         window.right_click(source_id, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("popup-menu").focused(), Some(true));
@@ -1167,7 +1170,7 @@ fn right_click_on_unfocused_input_keeps_selection(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -1195,7 +1198,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
         window.right_click(source_id, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.press("down", cx);
@@ -1207,7 +1210,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
             .hover(1usize, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     // Native pointer events run in separate app updates. Let dismissal
     // subscriptions run before another frame can refocus the open menu.
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1230,7 +1233,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         let position = window
             .within("submenu")
@@ -1250,7 +1253,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_none());
@@ -1264,7 +1267,7 @@ fn submenu_select_all_uses_the_parent_input_action_target(cx: &mut TestAppContex
 
 /// Pointing at another item closes a submenu the keyboard had entered, so the
 /// parent menu must take focus back for its keys to keep working.
-#[gpui_kit::test]
+#[gpui::test]
 fn hovering_away_from_a_keyboard_entered_submenu_refocuses_its_parent(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -1282,7 +1285,7 @@ fn hovering_away_from_a_keyboard_entered_submenu_refocuses_its_parent(cx: &mut T
         window.right_click(source_id, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.press("down", cx);
@@ -1319,14 +1322,14 @@ fn hovering_away_from_a_keyboard_entered_submenu_refocuses_its_parent(cx: &mut T
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("submenu").is_none());
         window.press("escape", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_none());
@@ -1400,7 +1403,7 @@ fn long_press_menus(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Long
 }
 
 /// A finger has no right button, so a long press opens the same menu.
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_opens_the_context_menu(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1409,7 +1412,7 @@ fn long_press_opens_the_context_menu(cx: &mut TestAppContext) {
         long_press(window, cx, row.center());
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("popup-menu").is_some());
@@ -1418,7 +1421,7 @@ fn long_press_opens_the_context_menu(cx: &mut TestAppContext) {
 }
 
 /// An input inside the trigger keeps its own long press.
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_on_an_input_in_a_context_menu_trigger_selects(cx: &mut TestAppContext) {
     let (handle, view) = long_press_menus(cx);
     let input = view.read_with(cx, |view, _| view.input.clone());
@@ -1432,7 +1435,7 @@ fn long_press_on_an_input_in_a_context_menu_trigger_selects(cx: &mut TestAppCont
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(input.read(cx).selected_range(), 0..5);
@@ -1442,7 +1445,7 @@ fn long_press_on_an_input_in_a_context_menu_trigger_selects(cx: &mut TestAppCont
 }
 
 /// Window-level text selection takes priority over the trigger's menu.
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1455,7 +1458,7 @@ fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext)
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(
@@ -1469,7 +1472,7 @@ fn long_press_on_text_in_a_context_menu_trigger_selects(cx: &mut TestAppContext)
 }
 
 /// Blank space in a selectable text row still opens the object's menu.
-#[gpui_kit::test]
+#[gpui::test]
 fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppContext) {
     let (handle, _) = long_press_menus(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1482,7 +1485,7 @@ fn long_press_on_blank_space_in_a_text_trigger_opens_the_menu(cx: &mut TestAppCo
         );
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(gpui_kit::base::TextSelection::selected_text(window, cx).is_empty());
@@ -1534,7 +1537,7 @@ impl Render for NestedContextMenus {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let inner_chosen = Rc::new(Cell::new(0));
@@ -1551,7 +1554,7 @@ fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppCon
         window.right_click("share", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let mut menu = window.within("popup-menu");
@@ -1570,7 +1573,7 @@ fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppCon
         window.right_click("card-title", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let menu = window.within("popup-menu");
@@ -1587,7 +1590,7 @@ fn nested_context_menu_uses_the_innermost_right_click_target(cx: &mut TestAppCon
         window.right_click("card-title", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let mut menu = window.within("popup-menu");
@@ -1651,7 +1654,7 @@ async fn open_submenu_at(
         window.click_with_options("window-menu", options, cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     // The pointer rests on the first item, which opens its submenu; the
     // parent is the menu that isn't inside another.
     let parent_menu = |window: &mut Window| {
@@ -1701,7 +1704,7 @@ async fn open_submenu_at(
 
 /// A submenu with room on the right opens there, though its menu is within
 /// the 500 px cap on a menu's width of the window's right edge.
-#[gpui_kit::test]
+#[gpui::test]
 async fn a_submenu_with_room_opens_on_the_right(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(400., 128., 128., cx).await;
     assert!(
@@ -1715,7 +1718,7 @@ async fn a_submenu_with_room_opens_on_the_right(cx: &mut TestAppContext) {
 }
 
 /// A submenu without room on the right opens on the left.
-#[gpui_kit::test]
+#[gpui::test]
 async fn a_submenu_by_the_window_s_edge_opens_on_the_left(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(790., 128., 128., cx).await;
     assert!(
@@ -1725,7 +1728,7 @@ async fn a_submenu_by_the_window_s_edge_opens_on_the_left(cx: &mut TestAppContex
 }
 
 /// The first layout must use the measured submenu width, not its parent's width.
-#[gpui_kit::test]
+#[gpui::test]
 async fn submenus_with_different_widths_choose_the_side_that_fits(cx: &mut TestAppContext) {
     let (item, submenu) = open_submenu_at(420., 128., 320., cx).await;
     assert!(
@@ -1740,7 +1743,7 @@ async fn submenus_with_different_widths_choose_the_side_that_fits(cx: &mut TestA
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_bar_menu_opens_afresh_after_moving_away(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {

@@ -15,6 +15,9 @@
 //! base's trait by delegation, so base holds a `PanelHandle` and the skin
 //! recovers it with [`PanelHandle::of`], which downcasts to a single known
 //! type.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{any::Any, sync::Arc};
 
@@ -332,6 +335,9 @@ pub fn panel_handle<P: Panel>(panel: Entity<P>) -> Arc<dyn gpui_base::dock::Pane
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{
@@ -468,7 +474,7 @@ mod tests {
             recovered: recovered.clone(),
         });
 
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("seam", None, window, cx).with_renderer(skin)
         });
 
@@ -477,7 +483,7 @@ mod tests {
             let layout = DockLayout::tabs().panel_view(Arc::new(panel), cx);
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         recovered.borrow_mut().tab_names.clear();
         cx.update(|window, cx| crate::test_redraw(window, cx));
 
@@ -508,7 +514,7 @@ mod tests {
             recovered: recovered.clone(),
         });
 
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("seam", None, window, cx).with_renderer(skin)
         });
 
@@ -521,11 +527,11 @@ mod tests {
             let layout = DockLayout::tabs().panel_view(Arc::new(panel), cx);
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let state = cx.read(|cx| area.read(cx).dump(cx));
         cx.update(|window, cx| area.update(cx, |area, cx| area.load(state, window, cx).unwrap()));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         recovered.borrow_mut().tab_names.clear();
         cx.update(|window, cx| crate::test_redraw(window, cx));
 
@@ -549,7 +555,7 @@ mod tests {
             recovered: recovered.clone(),
         });
 
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("seam", None, window, cx).with_renderer(skin)
         });
 
@@ -557,7 +563,7 @@ mod tests {
             let layout = DockLayout::tabs().panel(Probe::new("Probe Tab", cx));
             area.update(cx, |area, cx| area.set_center(layout, window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         recovered.borrow_mut().tab_names.clear();
         cx.update(|window, cx| crate::test_redraw(window, cx));
 

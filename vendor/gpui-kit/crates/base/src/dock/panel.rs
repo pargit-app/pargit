@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{any::Any, collections::HashMap, sync::Arc};
 
 use gpui::{
@@ -246,6 +249,9 @@ impl PanelSource for LivePanels<'_> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::super::state::PanelInfo;
     use super::*;
     use gpui::{

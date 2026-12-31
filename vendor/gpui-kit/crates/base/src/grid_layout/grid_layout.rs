@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
@@ -781,6 +784,9 @@ impl ItemParts<'_> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{Context, Modifiers, Point, TestAppContext, VisualTestContext, point};
@@ -844,7 +850,7 @@ mod tests {
             })
             .detach();
         });
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| Harness { state, reflow }
         });

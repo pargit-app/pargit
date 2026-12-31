@@ -9,6 +9,9 @@
 //! ```sh
 //! cargo test --release -p gpui-component --test command_bench -- --ignored --nocapture --test-threads=1
 //! ```
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -155,7 +158,7 @@ fn bench_open(cx: &mut TestAppContext, rows: usize, iters: usize) {
             window.draw(cx).clear(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(window.into(), |_, window, cx| {
             window.draw(cx).clear(cx);
         })
@@ -187,12 +190,12 @@ fn bench_query(cx: &mut TestAppContext, rows: usize, warmup: usize, frames: usiz
         width: px(460.),
     });
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
@@ -266,12 +269,12 @@ fn bench_pure_query(cx: &mut TestAppContext, rows: usize, warmup: usize, frames:
         width: px(460.),
     });
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
@@ -319,12 +322,12 @@ fn bench_pure_resize(cx: &mut TestAppContext, rows: usize, warmup: usize, frames
         width: px(460.),
     });
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
@@ -349,7 +352,7 @@ fn bench_pure_resize(cx: &mut TestAppContext, rows: usize, warmup: usize, frames
             window.draw(cx).clear(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(window.into(), |_, window, cx| {
             window.draw(cx).clear(cx);
         })
@@ -380,12 +383,12 @@ fn bench_resize(cx: &mut TestAppContext, rows: usize, warmup: usize, frames: usi
         width: px(460.),
     });
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
@@ -411,7 +414,7 @@ fn bench_resize(cx: &mut TestAppContext, rows: usize, warmup: usize, frames: usi
             window.draw(cx).clear(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(window.into(), |_, window, cx| {
             window.draw(cx).clear(cx);
         })
@@ -447,12 +450,12 @@ fn bench_parent_redraw_with_child(
         width: px(460.),
     });
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(window.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
     })

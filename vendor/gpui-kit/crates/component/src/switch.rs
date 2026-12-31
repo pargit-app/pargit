@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     ActiveTheme, Disableable, FocusableExt, Side, Sizable, Size, StyleSized as _, StyledExt,
     ThemeStyled as _,
@@ -360,6 +363,9 @@ impl RenderOnce for Switch {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{
@@ -426,7 +432,7 @@ mod tests {
         cx.update(crate::init);
         let toggles = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let toggles = toggles.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| SwitchHarness {
@@ -503,7 +509,7 @@ mod tests {
         focus_ring: bool,
     ) -> &mut VisualTestContext {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(move |_, _| FocusRingHarness {
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| FocusRingHarness {
             disabled,
             focus_ring,
         });
@@ -618,7 +624,7 @@ mod tests {
         ] {
             for checked in [false, true] {
                 for disabled in [false, true] {
-                    let (_, cx) = cx.add_window_view(move |_, _| NarrowSwitch {
+                    let (_, cx) = cx.add_window_view_leaked(move |_, _| NarrowSwitch {
                         size,
                         checked,
                         disabled,
@@ -651,7 +657,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| LabelHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| LabelHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let bounds = cx
@@ -691,7 +697,7 @@ mod tests {
 
         cx.update(crate::init);
 
-        let (_, cx_right) = cx.add_window_view(|_, _| LabelSideHarness { side: Side::Right });
+        let (_, cx_right) = cx.add_window_view_leaked(|_, _| LabelSideHarness { side: Side::Right });
         cx_right.update(|window, cx| window.draw(cx).clear(cx));
         let bar_right = cx_right.debug_bounds("switch-bar").unwrap();
         let label_right = cx_right.debug_bounds("switch-label").unwrap();
@@ -700,7 +706,7 @@ mod tests {
             "Side::Right must place the label to the right of the track in LTR"
         );
 
-        let (_, cx_left) = cx.add_window_view(|_, _| LabelSideHarness { side: Side::Left });
+        let (_, cx_left) = cx.add_window_view_leaked(|_, _| LabelSideHarness { side: Side::Left });
         cx_left.update(|window, cx| window.draw(cx).clear(cx));
         let bar_left = cx_left.debug_bounds("switch-bar").unwrap();
         let label_left = cx_left.debug_bounds("switch-label").unwrap();
@@ -729,7 +735,7 @@ mod tests {
     fn a_disabled_switch_adopts_the_new_thumb_position_without_animating(cx: &mut TestAppContext) {
         cx.update(crate::init);
         for disabled in [false, true] {
-            let (entity, cx) = cx.add_window_view(|_, _| DisabledMotionHarness {
+            let (entity, cx) = cx.add_window_view_leaked(|_, _| DisabledMotionHarness {
                 disabled,
                 checked: false,
             });
@@ -763,7 +769,7 @@ mod tests {
     fn the_thumb_eases_all_the_way_to_its_resting_place(cx: &mut TestAppContext) {
         cx.update(crate::init);
         for rem_size in [px(16.), px(24.)] {
-            let (entity, cx) = cx.add_window_view(|window, _| {
+            let (entity, cx) = cx.add_window_view_leaked(|window, _| {
                 window.set_rem_size(rem_size);
                 DisabledMotionHarness {
                     disabled: false,
@@ -839,7 +845,7 @@ mod tests {
             .expect("the label must participate in prepaint");
         cx.simulate_mouse_move(label.center(), None, Default::default());
         cx.executor().advance_clock(Duration::from_secs(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });

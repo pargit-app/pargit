@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
 
@@ -24,7 +27,7 @@ impl Render for PrepaintHarness {
 fn prepaint_callback_observes_the_parent_bounds(cx: &mut TestAppContext) {
     let captured = Rc::new(RefCell::new(None));
     let result = captured.clone();
-    let (_, cx) = cx.add_window_view(move |_, _| PrepaintHarness { captured });
+    let (_, cx) = cx.add_window_view_leaked(move |_, _| PrepaintHarness { captured });
 
     cx.update(|window, cx| window.draw(cx).clear(cx));
 

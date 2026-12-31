@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Axis, Background, ClickEvent, InteractiveElement as _, IntoElement,
     ParentElement, Pixels, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement,
@@ -181,6 +184,9 @@ impl RenderOnce for StepperTrigger {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Element as _;
 
@@ -218,7 +224,7 @@ mod tests {
     fn a_step_trigger_is_a_button_that_reports_its_disabled_state(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| Probe { nodes }
         });

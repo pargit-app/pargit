@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -236,7 +239,7 @@ impl RenderOnce for Radio {
                 this.aria_label(label)
             })
             .when_some(self.position_in_set, |this, position| {
-                this.aria_position_in_set(position)
+                this.aria_position_in_set(position + 1)
             })
             .when_some(standalone_size, |this, size| this.aria_size_of_set(size))
             // Keep the current focus in the dispatch tree when activation
@@ -266,6 +269,9 @@ impl RenderOnce for Radio {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use std::{
         cell::Cell,
@@ -361,7 +367,7 @@ mod tests {
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>, Rc<Cell<usize>>) {
         let changes = Rc::new(Cell::new(0));
         let keyboard_changes = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             let keyboard_changes = keyboard_changes.clone();
             move |_, _| RadioHarness {
@@ -408,7 +414,7 @@ mod tests {
 
     #[gpui::test]
     fn standalone_radio_keeps_its_set_size(cx: &mut gpui::TestAppContext) {
-        cx.add_empty_window().update(|window, cx| {
+        cx.add_empty_window_leaked().update(|window, cx| {
             let mut node = accesskit::Node::new(Role::RadioButton);
             Radio::new("last")
                 .track_focus(&cx.focus_handle())
@@ -447,7 +453,7 @@ mod tests {
         }
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let node = result.lock().unwrap().take().unwrap();
         assert_eq!(node.role(), Role::RadioButton);

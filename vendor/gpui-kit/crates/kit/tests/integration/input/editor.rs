@@ -1,4 +1,7 @@
 //! Styled editor workflows driven through the production window and native events.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use gpui_kit::base::test_support::texts;
 use gpui_kit::{
@@ -100,7 +103,7 @@ fn redo_shortcut() -> &'static str {
     platform_shortcut("cmd-shift-z", "ctrl-y")
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn nested_json_pairs_skip_their_generated_closers(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "json", "");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -127,7 +130,7 @@ fn nested_json_pairs_skip_their_generated_closers(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn toggle_comment_uses_the_syntax_of_the_language(cx: &mut TestAppContext) {
     use gpui_kit::{KeyBinding, component::input::ToggleComments};
 
@@ -157,7 +160,7 @@ fn toggle_comment_uses_the_syntax_of_the_language(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn quoted_unicode_text_keeps_one_closer_and_a_collapsed_caret(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "json", "");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -177,7 +180,7 @@ fn quoted_unicode_text_keeps_one_closer_and_a_collapsed_caret(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn plaintext_language_does_not_auto_close_or_split_brackets(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -195,7 +198,7 @@ fn plaintext_language_does_not_auto_close_or_split_brackets(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn paired_backspace_and_undo_preserve_unicode_neighbors(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "json", "中 ");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -221,7 +224,7 @@ fn paired_backspace_and_undo_preserve_unicode_neighbors(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn enter_between_braces_indents_the_body_and_retains_the_closing_line(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "json", "{}");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -243,7 +246,7 @@ fn enter_between_braces_indents_the_body_and_retains_the_closing_line(cx: &mut T
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn python_enter_uses_colon_indent_and_outdents_before_a_closer(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "python", "if ready:");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -262,7 +265,7 @@ fn python_enter_uses_colon_indent_and_outdents_before_a_closer(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_and_shift_tab_preserve_multiline_selection_and_undo(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "rust", "one\n  two");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -285,7 +288,7 @@ fn tab_and_shift_tab_preserve_multiline_selection_and_undo(cx: &mut TestAppConte
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn readonly_editor_rejects_indentation_and_keeps_multiline_text_copyable(cx: &mut TestAppContext) {
     let value = "  one\n    中🦀";
     let (handle, state) = editor_with_readonly(cx, "rust", value, true);
@@ -312,7 +315,7 @@ fn readonly_editor_rejects_indentation_and_keeps_multiline_text_copyable(cx: &mu
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn keyboard_multicursor_replacement_undo_and_escape_keep_the_active_cursor(
     cx: &mut TestAppContext,
 ) {
@@ -343,7 +346,7 @@ fn keyboard_multicursor_replacement_undo_and_escape_keep_the_active_cursor(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multicursor_vertical_selection_replaces_and_undoes_each_range(cx: &mut TestAppContext) {
     let value = "abcd\nabcd\nabcd\nabcd\nabcd\nabcd";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -432,7 +435,7 @@ fn multicursor_vertical_selection_replaces_and_undoes_each_range(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_keyboard_navigation_wraps_and_escape_returns_editor_focus(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one two one");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -442,14 +445,14 @@ fn search_keyboard_navigation_wraps_and_escape_returns_editor_focus(cx: &mut Tes
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.within("search-panel").find("next").visible());
         window.input("one", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).value(), "one two one");
         assert_eq!(state.read(cx).search_session().query, "one");
@@ -482,7 +485,7 @@ fn search_keyboard_navigation_wraps_and_escape_returns_editor_focus(cx: &mut Tes
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "cat dog cat");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -492,7 +495,7 @@ fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut Test
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(state.read(cx).search_session().replace_mode);
@@ -500,7 +503,7 @@ fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut Test
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().query, "cat");
         assert_eq!(state.read(cx).search_session().matcher.len(), 2);
@@ -513,7 +516,7 @@ fn replace_overlay_tabs_to_replacement_and_replace_all_is_one_undo(cx: &mut Test
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().query, "cat");
         assert_eq!(state.read(cx).value(), "cat dog cat");
@@ -587,7 +590,7 @@ fn scroll_custom_search_to_later_match(
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn custom_search_fresh_query_replaces_viewport_match_and_undoes(cx: &mut TestAppContext) {
     let (handle, state, value) = custom_search_editor(cx);
     let start = value.find("Needle on row 90").unwrap();
@@ -611,7 +614,7 @@ fn custom_search_fresh_query_replaces_viewport_match_and_undoes(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn custom_search_retained_query_resumes_navigation_after_manual_scroll(cx: &mut TestAppContext) {
     let (handle, state, value) = custom_search_editor(cx);
     let middle = value.find("Needle on row 90").unwrap();
@@ -646,7 +649,7 @@ fn custom_search_retained_query_resumes_navigation_after_manual_scroll(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn custom_search_case_change_reanchors_replacement_to_viewport(cx: &mut TestAppContext) {
     let (handle, state, value) = custom_search_editor(cx);
     let start = value.find("Needle on row 90").unwrap();
@@ -668,7 +671,7 @@ fn custom_search_case_change_reanchors_replacement_to_viewport(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn block_indent_outdent_preserves_reversed_selection_and_redo(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one\n  two");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -700,7 +703,7 @@ fn block_indent_outdent_preserves_reversed_selection_and_redo(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn block_indent_at_a_caret_changes_only_its_line(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one\ntwo\nthree");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -722,7 +725,7 @@ fn block_indent_at_a_caret_changes_only_its_line(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn outdent_removes_a_partial_indent_or_a_tab(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one\n two\n\tthree\n   four");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -740,7 +743,7 @@ fn outdent_removes_a_partial_indent_or_a_tab(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn block_indent_skips_the_line_a_selection_ends_at_the_start_of(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one\ntwo\nthree");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -759,7 +762,7 @@ fn block_indent_skips_the_line_a_selection_ends_at_the_start_of(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn block_indent_leaves_the_empty_lines_of_a_selection_empty(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "one\n\ntwo\n\r\nthree");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -780,7 +783,7 @@ fn block_indent_leaves_the_empty_lines_of_a_selection_empty(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn word_and_document_movement_select_and_replace_across_lines(cx: &mut TestAppContext) {
     let value = "alpha beta\ngamma delta";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -820,7 +823,7 @@ fn word_and_document_movement_select_and_replace_across_lines(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn page_movement_preserves_column_and_clamps_at_document_edges(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "");
     let value = vec!["abcd"; 100].join("\n");
@@ -850,11 +853,11 @@ fn page_movement_preserves_column_and_clamps_at_document_edges(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn gutter_fold_and_unfold_change_vertical_navigation_without_editing(cx: &mut TestAppContext) {
     let value = "start\ninside\nend\ntail";
     let (handle, state) = editor(cx, "plaintext", value);
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("input", state.entity_id()), cx);
         window.press(platform_shortcut("cmd-up", "ctrl-home"), cx);
@@ -925,13 +928,13 @@ fn assert_outlined(state: &Entity<EditorState>, offsets: &[usize], window: &Wind
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_bracket_at_the_caret_and_its_partner_are_outlined(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "json", r#"{"a": {}, "b": [1]}"#);
     // The outlines, like a selection, show only in the active window.
     cx.update_window(handle.into(), |_, window, _| window.activate_window())
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.click(("input", state.entity_id()), cx);
     })
@@ -952,10 +955,10 @@ fn the_bracket_at_the_caret_and_its_partner_are_outlined(cx: &mut TestAppContext
         })
         .unwrap();
         // The outlines wait until the caret rests.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(50));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             assert_outlined(&state, &brackets, window, cx);
         })
@@ -963,7 +966,7 @@ fn the_bracket_at_the_caret_and_its_partner_are_outlined(cx: &mut TestAppContext
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn line_commands_run_from_the_keyboard_at_every_cursor(cx: &mut TestAppContext) {
     use gpui_kit::{
         KeyBinding,
@@ -1002,7 +1005,7 @@ fn line_commands_run_from_the_keyboard_at_every_cursor(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multicursor_copy_cut_paste_and_redo_restore_every_selection(cx: &mut TestAppContext) {
     let value = "ab\ncd\nef";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1043,7 +1046,7 @@ fn multicursor_copy_cut_paste_and_redo_restore_every_selection(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multicursor_paste_broadcasts_when_clipboard_line_count_differs(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "ab\ncd\nef");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1063,7 +1066,7 @@ fn multicursor_paste_broadcasts_when_clipboard_line_count_differs(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn readonly_editor_rejects_native_mutations_and_keeps_search_available(cx: &mut TestAppContext) {
     let value = "alpha\nbeta";
     let (handle, state) = editor_with_readonly(cx, "plaintext", value, true);
@@ -1098,14 +1101,14 @@ fn readonly_editor_rejects_native_mutations_and_keeps_search_available(cx: &mut 
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("replace-mode").is_none());
         window.input("beta", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             state
@@ -1129,7 +1132,7 @@ fn readonly_editor_rejects_native_mutations_and_keeps_search_available(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_case_toggle_recomputes_matches_and_buttons_wrap(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "Cat cat CAT");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1138,13 +1141,13 @@ fn search_case_toggle_recomputes_matches_and_buttons_wrap(cx: &mut TestAppContex
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             state
@@ -1180,7 +1183,7 @@ fn search_case_toggle_recomputes_matches_and_buttons_wrap(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_whole_word_filters_navigation_and_persists_across_query_edits(cx: &mut TestAppContext) {
     let value = "cat catalog cat cat_2 cat dog dogma dog";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1190,13 +1193,13 @@ fn search_whole_word_filters_navigation_and_persists_across_query_edits(cx: &mut
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             state
@@ -1233,7 +1236,7 @@ fn search_whole_word_filters_navigation_and_persists_across_query_edits(cx: &mut
         window.render_frame(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert!(state.read(cx).search_session().is_whole_word());
         assert_eq!(state.read(cx).search_session().query, "dog");
@@ -1253,7 +1256,7 @@ fn search_whole_word_filters_navigation_and_persists_across_query_edits(cx: &mut
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_whole_word_replace_all_uses_only_filtered_matches(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "cat catalog cat cat_2 cat");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1262,13 +1265,13 @@ fn search_whole_word_replace_all_uses_only_filtered_matches(cx: &mut TestAppCont
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().matcher.len(), 5);
         window.press("tab", cx);
@@ -1291,7 +1294,7 @@ fn search_whole_word_replace_all_uses_only_filtered_matches(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_regex_key_keeps_the_field_focused_while_a_pattern_is_typed(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "a.b axb a.b");
     // The field is the bordered box around the toggle that leaves out the
@@ -1325,14 +1328,14 @@ fn search_regex_key_keeps_the_field_focused_while_a_pattern_is_typed(cx: &mut Te
         ("[z]", "0/0", false),
         ("a.b", "1/3", false),
     ] {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             window.press("secondary-a", cx);
             window.input(typed, cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             assert_eq!(state.read(cx).search_session().query, typed);
@@ -1365,7 +1368,7 @@ fn search_regex_key_keeps_the_field_focused_while_a_pattern_is_typed(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_regex_panel_keeps_a_pattern_of_several_lines(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "foo foobar foobar");
     let pattern = "(?x)foo # comment\nbar";
@@ -1380,7 +1383,7 @@ fn search_regex_panel_keeps_a_pattern_of_several_lines(cx: &mut TestAppContext) 
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(state.read(cx).search_session().query, pattern);
@@ -1403,7 +1406,7 @@ fn search_regex_panel_keeps_a_pattern_of_several_lines(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_panel_finds_a_selection_of_several_lines_until_its_field_is_edited(
     cx: &mut TestAppContext,
 ) {
@@ -1414,7 +1417,7 @@ fn search_panel_finds_a_selection_of_several_lines_until_its_field_is_edited(
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let matcher = &state.read(cx).search_session().matcher;
@@ -1423,7 +1426,7 @@ fn search_panel_finds_a_selection_of_several_lines_until_its_field_is_edited(
         window.input("ab", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, _, cx| {
         let matcher = &state.read(cx).search_session().matcher;
         assert_eq!(matcher.matched_ranges().as_ref(), &[5..7]);
@@ -1437,7 +1440,7 @@ fn search_panel_finds_a_selection_of_several_lines_until_its_field_is_edited(
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         let session = state.read(cx).search_session();
@@ -1448,7 +1451,7 @@ fn search_panel_finds_a_selection_of_several_lines_until_its_field_is_edited(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn search_treats_regex_metacharacters_literally_and_handles_no_matches(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "a.b axb a.b");
     cx.update_window(handle.into(), |_, window, cx| {
@@ -1457,13 +1460,13 @@ fn search_treats_regex_metacharacters_literally_and_handles_no_matches(cx: &mut 
         window.press("secondary-f", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("a.b", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             state
@@ -1478,7 +1481,7 @@ fn search_treats_regex_metacharacters_literally_and_handles_no_matches(cx: &mut 
         window.input("[", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert!(state.read(cx).search_session().matcher.is_empty());
         window.within("search-panel").click("next", cx);
@@ -1494,7 +1497,7 @@ fn search_treats_regex_metacharacters_literally_and_handles_no_matches(cx: &mut 
         window.within("search-panel").press("backspace", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().query, "");
         assert!(state.read(cx).search_session().matcher.is_empty());
@@ -1504,7 +1507,7 @@ fn search_treats_regex_metacharacters_literally_and_handles_no_matches(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn replace_one_updates_unicode_match_offsets_and_undoes_atomically(cx: &mut TestAppContext) {
     let value = "🦀 cat cat 中";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1514,13 +1517,13 @@ fn replace_one_updates_unicode_match_offsets_and_undoes_atomically(cx: &mut Test
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             state
@@ -1562,7 +1565,7 @@ fn replace_one_updates_unicode_match_offsets_and_undoes_atomically(cx: &mut Test
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn replace_all_with_empty_replacement_preserves_unicode_suffix(cx: &mut TestAppContext) {
     let value = "🦀 cat cat 中";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1572,13 +1575,13 @@ fn replace_all_with_empty_replacement_preserves_unicode_suffix(cx: &mut TestAppC
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().matcher.len(), 2);
         window.within("search-panel").click("replace-all", cx);
@@ -1593,7 +1596,7 @@ fn replace_all_with_empty_replacement_preserves_unicode_suffix(cx: &mut TestAppC
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multicursor_block_indent_outdent_is_one_history_entry(cx: &mut TestAppContext) {
     let value = "ab\ncd\nef";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1621,7 +1624,7 @@ fn multicursor_block_indent_outdent_is_one_history_entry(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn word_deletion_at_multiple_cursors_restores_ranges_on_undo(cx: &mut TestAppContext) {
     let value = "one two\nred fox";
     let (handle, state) = editor(cx, "plaintext", value);
@@ -1644,7 +1647,7 @@ fn word_deletion_at_multiple_cursors_restores_ranges_on_undo(cx: &mut TestAppCon
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unwrapped_editor_scrolls_horizontally_and_navigates_logical_lines(cx: &mut TestAppContext) {
     let (handle, state) = editor(cx, "plaintext", "");
     let first_line = "abcdefghij".repeat(80);
@@ -1681,7 +1684,7 @@ fn unwrapped_editor_scrolls_horizontally_and_navigates_logical_lines(cx: &mut Te
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, view) = common::open_window(cx, Some(size(px(800.), px(480.))), |window, cx| {
@@ -1701,13 +1704,13 @@ fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
         window.press(replace_shortcut(), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.input("cat", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(state.read(cx).search_session().matcher.len(), 2);
         window.press("tab", cx);
@@ -1721,7 +1724,7 @@ fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
         window.render_frame(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(state.read(cx).search_session().open);
@@ -1739,7 +1742,7 @@ fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
         window.render_frame(cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.within("search-panel").click("replace-mode", cx);
@@ -1755,7 +1758,7 @@ fn open_replace_panel_tracks_live_readonly_changes(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn shift_end_then_down_preserves_editor_visual_row_end_affinity(cx: &mut TestAppContext) {
     let value = "x".repeat(600);
     let (handle, state) = editor(cx, "plaintext", "");
@@ -1815,7 +1818,7 @@ fn shift_end_then_down_preserves_editor_visual_row_end_affinity(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn visual_end_does_not_scroll_a_fully_visible_wrapped_editor_row(cx: &mut TestAppContext) {
     let value = "x".repeat(600);
     let (handle, state) = editor(cx, "plaintext", "");
@@ -1853,7 +1856,7 @@ fn visual_end_does_not_scroll_a_fully_visible_wrapped_editor_row(cx: &mut TestAp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn typing_replaces_the_selected_occurrences(cx: &mut TestAppContext) {
     use gpui_kit::{
         KeyBinding,

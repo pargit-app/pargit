@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::ThemeStyled as _;
 use crate::actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp};
 use crate::actions::{SelectLeft, SelectRight};
@@ -2126,6 +2129,9 @@ fn item_icon(icon: Icon) -> Icon {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::actions;
 
@@ -2155,7 +2161,7 @@ mod tests {
 
         cx.update(crate::init);
         let events = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let events = events.clone();
             move |_, cx| {
                 PopupMenu::new(cx).item(
@@ -2183,7 +2189,7 @@ mod tests {
             modifiers,
             click_count: 2,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let events = events.borrow();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].mouse_position(), Some(position));
@@ -2199,7 +2205,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(crate::init);
-        let (menu, cx) = cx.add_window_view(|window, cx| {
+        let (menu, cx) = cx.add_window_view_leaked(|window, cx| {
             let menu = PopupMenu::new(cx)
                 .label("Recent")
                 .item(PopupMenuItem::new("Off").disabled(true))
@@ -2304,7 +2310,7 @@ mod tests {
     #[gpui::test]
     fn scrollable_menu_that_fits_has_nothing_to_scroll(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (menu, cx) = cx.add_window_view(|_, cx| {
+        let (menu, cx) = cx.add_window_view_leaked(|_, cx| {
             PopupMenu::new(cx)
                 .scrollable(true)
                 .item(PopupMenuItem::new("One"))
@@ -2331,7 +2337,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (host, cx) = cx.add_window_view(|_, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|_, cx| {
             let menu = cx.new(|cx| {
                 PopupMenu::new(cx)
                     .max_w(px(160.))
@@ -2500,7 +2506,7 @@ mod tests {
 
         cx.update(crate::init);
         let mut open = |room: Option<Pixels>| {
-            let (host, cx) = cx.add_window_view(|_, cx| MenuHost {
+            let (host, cx) = cx.add_window_view_leaked(|_, cx| MenuHost {
                 menu: cx.new(|cx| {
                     (0..10).fold(PopupMenu::new(cx), |menu, ix| {
                         menu.menu_with_check(format!("Item {ix}"), ix == 9, Box::new(CheckItem))
@@ -2626,7 +2632,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (host, cx) = cx.add_window_view(|window, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|window, cx| {
             let menu = PopupMenu::build(window, cx, |menu, window, cx| {
                 menu.max_w(px(160.)).submenu(
                     "Left: a-repository-name@e6b8a2bdbded8e6fe9b76f8273dd77d278c679df",
@@ -2676,7 +2682,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (host, cx) = cx.add_window_view(|window, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|window, cx| {
             let menu = PopupMenu::build(window, cx, |menu, window, cx| {
                 let submenu = PopupMenu::build(window, cx, |menu, _, _| {
                     menu.item(PopupMenuItem::new("Child"))
@@ -2700,7 +2706,7 @@ mod tests {
         });
 
         cx.simulate_mouse_move(disabled_row.center(), None, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         menu.read_with(cx, |menu, _| {
@@ -2720,7 +2726,7 @@ mod tests {
         // The same hover on an enabled row selects it, so the check above is
         // not passing because hover never reached the menu at all.
         cx.simulate_mouse_move(enabled_row.center(), None, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         menu.read_with(cx, |menu, _| {
             assert_eq!(menu.selected_index, Some(0), "hover selects an enabled row");
@@ -2733,7 +2739,7 @@ mod tests {
         use gpui::{Menu, MenuItem};
 
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let menu = cx.update(|window, cx| {
             PopupMenu::build(window, cx, |menu, window, cx| {
                 let items = [true, false].map(|disabled| {
@@ -2773,7 +2779,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (host, cx) = cx.add_window_view(|_, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|_, cx| {
             let menu = cx
                 .new(|cx| PopupMenu::new(cx).menu_with_check("Option", true, Box::new(CheckItem)));
             MenuHost { menu }
@@ -2834,7 +2840,7 @@ mod tests {
                 KeyBinding::new("ctrl-b", ElementAction, Some(ELEMENT_SHORTCUT_CONTEXT)),
             ]);
         });
-        let (host, cx) = cx.add_window_view(|_, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|_, cx| {
             let menu = cx.new(|cx| {
                 PopupMenu::new(cx)
                     .item(PopupMenuItem::new("Plain").action(Box::new(PlainAction)))
@@ -2880,7 +2886,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (host, cx) = cx.add_window_view(|_, cx| {
+        let (host, cx) = cx.add_window_view_leaked(|_, cx| {
             let menu = cx.new(|cx| {
                 PopupMenu::new(cx)
                     .scrollable(true)
@@ -2941,7 +2947,7 @@ mod tests {
     #[gpui::test]
     fn a_menu_that_opens_on_its_checked_item_highlights_it(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (menu, cx) = cx.add_window_view(|_, cx| fruit_menu(cx));
+        let (menu, cx) = cx.add_window_view_leaked(|_, cx| fruit_menu(cx));
         let focus = menu.read_with(cx, |menu, _| menu.focus_handle.clone());
         cx.update(|window, cx| focus.focus(window, cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -2954,7 +2960,7 @@ mod tests {
     #[gpui::test]
     fn a_menu_of_commands_opens_with_nothing_highlighted(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (menu, cx) = cx.add_window_view(|_, cx| {
+        let (menu, cx) = cx.add_window_view_leaked(|_, cx| {
             let mut menu = fruit_menu(cx);
             menu.set_opens_on_checked_item(false);
             menu
@@ -2967,7 +2973,7 @@ mod tests {
     #[gpui::test]
     fn typing_highlights_the_item_that_starts_with_the_letters(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (menu, cx) = cx.add_window_view(|_, cx| fruit_menu(cx));
+        let (menu, cx) = cx.add_window_view_leaked(|_, cx| fruit_menu(cx));
         let focus = menu.read_with(cx, |menu, _| menu.focus_handle.clone());
         cx.update(|window, cx| focus.focus(window, cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -3013,7 +3019,7 @@ mod tests {
 
         cx.update(crate::init);
         let activated = Rc::new(RefCell::new(Vec::new()));
-        let (menu, cx) = cx.add_window_view({
+        let (menu, cx) = cx.add_window_view_leaked({
             let activated = activated.clone();
             move |_, cx| {
                 let item = |label: &'static str| {

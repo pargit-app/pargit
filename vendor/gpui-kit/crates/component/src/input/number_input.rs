@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::theme::ActiveTheme;
 use gpui::{
     AnyElement, App, Entity, FocusHandle, Focusable, InteractiveElement as _,
@@ -277,6 +280,9 @@ impl RenderOnce for NumberInput {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::StepAction;
     use gpui_base::step_value;
 
@@ -386,6 +392,9 @@ mod tests {
 
 #[cfg(all(test, feature = "test-support"))]
 mod interaction_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Render, TestAppContext, VisualTestContext};
     use gpui_base::test_support::{ElementSnapshot, find};
@@ -404,7 +413,7 @@ mod interaction_tests {
     }
 
     fn draw(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -417,7 +426,7 @@ mod interaction_tests {
         use gpui::AppContext as _;
 
         cx.update(crate::init);
-        let (probe, mut cx) = cx.add_window_view(|window, cx| Probe {
+        let (probe, mut cx) = cx.add_window_view_leaked(|window, cx| Probe {
             state: cx.new(|cx| InputState::new(window, cx).default_value("3")),
             show_stepper: true,
         });
@@ -474,7 +483,7 @@ mod interaction_tests {
         }
 
         cx.update(crate::init);
-        let (probe, mut cx) = cx.add_window_view(|window, cx| Probe {
+        let (probe, mut cx) = cx.add_window_view_leaked(|window, cx| Probe {
             state: cx.new(|cx| {
                 InputState::new(window, cx)
                     .default_value("10")
@@ -567,7 +576,7 @@ mod interaction_tests {
         }
 
         cx.update(crate::init);
-        let (probe, mut cx) = cx.add_window_view(|window, cx| Probe {
+        let (probe, mut cx) = cx.add_window_view_leaked(|window, cx| Probe {
             state: cx.new(|cx| InputState::new(window, cx).min(0.)),
             show_stepper: true,
         });
@@ -616,7 +625,7 @@ mod interaction_tests {
         use gpui::{AppContext as _, Modifiers, MouseButton};
 
         cx.update(crate::init);
-        let (probe, mut cx) = cx.add_window_view(|window, cx| Probe {
+        let (probe, mut cx) = cx.add_window_view_leaked(|window, cx| Probe {
             state: cx.new(|cx| InputState::new(window, cx).default_value("3")),
             show_stepper: true,
         });
@@ -670,7 +679,7 @@ mod interaction_tests {
         }
 
         cx.update(crate::init);
-        let (view, mut cx) = cx.add_window_view(|window, cx| Placeholders {
+        let (view, mut cx) = cx.add_window_view_leaked(|window, cx| Placeholders {
             named: cx.new(|cx| InputState::new(window, cx)),
             plain: cx.new(|cx| InputState::new(window, cx).placeholder("From the state")),
         });

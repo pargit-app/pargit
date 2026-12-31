@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -363,6 +366,9 @@ impl IntoElement for AlertDialog {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Render, div, point, px};
     use std::{cell::Cell, rc::Rc};
@@ -384,7 +390,7 @@ mod tests {
     fn backdrop_is_not_closable_by_default(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let close_requested = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let close_requested = close_requested.clone();
             move |_, _| Harness { close_requested }
         });
@@ -413,7 +419,7 @@ mod tests {
 
         cx.update(crate::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let bounds = bounds.clone();
             move |_, _| TopLeft(bounds)
         });
@@ -484,7 +490,7 @@ mod tests {
         });
         let (o, confirmed_in, cancelled_in) =
             (outside.clone(), confirmed.clone(), cancelled.clone());
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| Harness {
                 outside: o,
                 confirmed: confirmed_in,
@@ -502,7 +508,7 @@ mod tests {
             .expect("action painted")
             .center();
         cx.simulate_click(action, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(confirmed.get(), 1, "the action reached the alert dialog");
 
         let cancel = cx
@@ -510,7 +516,7 @@ mod tests {
             .expect("cancel painted")
             .center();
         cx.simulate_click(cancel, Modifiers::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(cancelled.get(), 1, "the cancel reached the alert dialog");
     }
 }

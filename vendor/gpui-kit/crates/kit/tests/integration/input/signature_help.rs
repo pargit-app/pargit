@@ -1,6 +1,9 @@
 //! Signature help: the signature of the call being typed, opened by a trigger
 //! the provider opts into or by `ShowSignatureHelp`, kept in step with edits
 //! and caret moves, and closed by Escape, blur and an empty answer.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{
     cell::RefCell,
@@ -272,7 +275,7 @@ impl Fixture {
         let state = cx.update(|cx| view.read(cx).state.clone());
         cx.update_window(handle.into(), |_, window, _| window.activate_window())
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let fixture = Self {
             handle,
             state,
@@ -292,10 +295,10 @@ impl Fixture {
     }
 
     fn settle(&self, cx: &mut TestAppContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(self.handle.into(), |_, window, cx| window.render_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn press(&self, key: &str, cx: &mut TestAppContext) {
@@ -363,7 +366,7 @@ fn triggers() -> Signatures {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_trigger_opens_signature_help_and_edits_keep_it_in_step(cx: &mut TestAppContext) {
     use SignatureHelpTriggerKind as Kind;
     let fixture = Fixture::new(cx, triggers(), false);
@@ -407,7 +410,7 @@ fn a_trigger_opens_signature_help_and_edits_keep_it_in_step(cx: &mut TestAppCont
     fixture.assert_focused(cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn typing_opens_nothing_until_the_provider_opts_in(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Signatures::default(), false);
 
@@ -426,7 +429,7 @@ fn typing_opens_nothing_until_the_provider_opts_in(cx: &mut TestAppContext) {
     assert!(fixture.popover_painted(cx));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn show_signature_help_from_a_command_focuses_the_editor(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Signatures::default(), false);
     fixture.input("(", cx);
@@ -448,7 +451,7 @@ fn show_signature_help_from_a_command_focuses_the_editor(cx: &mut TestAppContext
     fixture.assert_focused(cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn moving_the_caret_out_of_the_call_closes_signature_help(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), false);
     fixture.input("(", cx);
@@ -470,7 +473,7 @@ fn moving_the_caret_out_of_the_call_closes_signature_help(cx: &mut TestAppContex
     assert_eq!(fixture.shown(cx), None);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn escape_closes_signature_help_and_keeps_text_and_focus(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), false);
     fixture.input("(", cx);
@@ -491,7 +494,7 @@ fn escape_closes_signature_help_and_keeps_text_and_focus(cx: &mut TestAppContext
     assert_eq!(fixture.shown(cx), None);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn escape_closes_the_completion_menu_before_signature_help(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), true);
     fixture.input("(", cx);
@@ -508,7 +511,7 @@ fn escape_closes_the_completion_menu_before_signature_help(cx: &mut TestAppConte
     fixture.assert_focused(cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn losing_focus_closes_signature_help(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), false);
     fixture.input("(", cx);
@@ -524,7 +527,7 @@ fn losing_focus_closes_signature_help(cx: &mut TestAppContext) {
     assert!(!fixture.popover_painted(cx));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_late_answer_for_an_old_caret_is_dropped(cx: &mut TestAppContext) {
     let fixture = Fixture::new(
         cx,
@@ -550,7 +553,7 @@ fn a_late_answer_for_an_old_caret_is_dropped(cx: &mut TestAppContext) {
     assert_eq!(fixture.shown(cx), Some(Some(1)));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn signature_help_opens_above_the_caret(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), false);
     fixture.input("(", cx);
@@ -572,7 +575,7 @@ fn signature_help_opens_above_the_caret(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn overload_signatures_can_be_switched_without_asking_again(cx: &mut TestAppContext) {
     let fixture = Fixture::new(
         cx,
@@ -661,7 +664,7 @@ fn overload_signatures_can_be_switched_without_asking_again(cx: &mut TestAppCont
     assert_eq!(fixture.shown_signature(cx), None);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn single_signature_leaves_up_and_down_to_caret_movement(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, triggers(), false);
     fixture.input("(", cx);
@@ -674,7 +677,7 @@ fn single_signature_leaves_up_and_down_to_caret_movement(cx: &mut TestAppContext
     assert!(!fixture.popover_painted(cx));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn show_signature_help_without_a_provider_does_nothing(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, Signatures::default(), false);
     fixture.state.update(cx, |state, _| {

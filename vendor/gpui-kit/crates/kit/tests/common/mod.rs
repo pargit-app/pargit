@@ -1,5 +1,8 @@
 //! Fixtures mount the Base Root in synchronous test windows with deterministic bounds.
 #![allow(dead_code)]
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, Context, Entity, Pixels, Render, Size, TestAppContext,
     Window, WindowHandle, base::Root,

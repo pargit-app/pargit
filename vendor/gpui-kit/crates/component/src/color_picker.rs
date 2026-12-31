@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     Anchor, AnyElement, App, ElementId, Entity, FocusHandle, Focusable, Hsla,
     InteractiveElement as _, IntoElement, ParentElement, RenderOnce, SharedString,
@@ -632,6 +635,9 @@ impl RenderOnce for ColorSelect {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AppContext as _, Context, Render, TestAppContext, px};
 
     use super::*;
@@ -653,7 +659,7 @@ mod tests {
     #[gpui::test]
     fn repeated_palette_colors_have_independent_focus_stops(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| PaletteHarness {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| PaletteHarness {
             state: cx.new(|cx| ColorPickerState::new(window, cx)),
         });
         cx.update(|window, cx| {
@@ -697,7 +703,7 @@ mod tests {
     #[gpui::test]
     fn featured_colors_keep_their_swatch_size_in_the_palette(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_view, cx) = cx.add_window_view(|window, cx| {
+        let (_view, cx) = cx.add_window_view_leaked(|window, cx| {
             let state =
                 cx.new(|cx| ColorPickerState::new(window, cx).default_value(hsla(0., 1., 0.5, 1.)));
             state.update(cx, |state, cx| state.set_open(true, cx));
@@ -729,7 +735,7 @@ mod tests {
     #[gpui::test]
     fn every_slider_is_named(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let state =
                 cx.new(|cx| ColorPickerState::new(window, cx).default_value(hsla(0., 1., 0.5, 1.)));
             state.update(cx, |state, cx| state.set_open(true, cx));
@@ -769,7 +775,7 @@ mod tests {
     #[gpui::test]
     fn an_explicit_accessibility_label_replaces_the_visible_one(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
 
@@ -796,7 +802,7 @@ mod tests {
     #[gpui::test]
     fn test_color_select_builder(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
             let select = ColorSelect::new(&state)
@@ -851,7 +857,7 @@ mod tests {
     #[gpui::test]
     fn anchor_places_the_popover_on_the_named_corner(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, window) = cx.add_window_view(|window, cx| {
+        let (view, window) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| ColorPickerState::new(window, cx));
             state.update(cx, |state, cx| state.set_open(true, cx));
             AnchorHarness {
@@ -887,7 +893,7 @@ mod tests {
     #[gpui::test]
     fn a_click_anywhere_on_the_color_select_opens_the_picker(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| SelectHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| SelectHarness {
             state: cx.new(|cx| ColorPickerState::new(window, cx)),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));

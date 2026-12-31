@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{ActiveTheme, Sizable, Size, StyledExt};
 use gpui::{
     Animation, AnimationExt as _, App, Background, ElementId, Hsla, IntoElement, IsZero as _,
@@ -194,6 +197,9 @@ impl RenderOnce for Progress {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -226,7 +232,7 @@ mod tests {
 
         cx.update(crate::init);
         let value = Rc::new(Cell::new(100.));
-        let (view, mut cx) = cx.add_window_view({
+        let (view, mut cx) = cx.add_window_view_leaked({
             let value = value.clone();
             move |_, _| Harness { value }
         });

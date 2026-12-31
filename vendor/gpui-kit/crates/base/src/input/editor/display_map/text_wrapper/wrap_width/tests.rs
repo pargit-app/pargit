@@ -1,4 +1,7 @@
 //! Differential wrapping and edit invalidation checks over the original display-map implementation.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use super::super::char_widths::CharWidths;
 use super::super::monospace::MonospaceWidths;
@@ -216,7 +219,7 @@ fn assert_cold(cached: &TextWrapper, cx: &mut App) {
 fn native_cached_resize_matches_original_word_and_grapheme_breaks() {
     let platform = gpui_platform::current_platform(false);
     let cx = TestAppContext::build_with_text_system(
-        gpui::TestDispatcher::new(0),
+        TestDispatcher::new(0),
         None,
         platform.text_system(),
     );
@@ -303,7 +306,7 @@ fn native_width(
 fn native_tab_size_changes_invalidate_warm_wrap_caches() {
     let platform = gpui_platform::current_platform(false);
     let cx = TestAppContext::build_with_text_system(
-        gpui::TestDispatcher::new(0),
+        TestDispatcher::new(0),
         None,
         platform.text_system(),
     );

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
@@ -661,6 +664,9 @@ impl RenderOnce for Toast {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Element as _, accesskit, point};
 
@@ -793,7 +799,7 @@ mod tests {
 
     #[gpui::test]
     fn toast_exposes_alert_semantics(cx: &mut gpui::TestAppContext) {
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let mut node = accesskit::Node::new(Role::Alert);
             Toast::new("toast")
@@ -817,7 +823,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, _| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Harness {
             state: ToastStackState::default(),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -848,7 +854,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, cx| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Harness {
             state: ToastStackState::default(),
             focus: cx.focus_handle().tab_stop(true),
         });
@@ -901,7 +907,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, _| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Harness {
             state: ToastStackState::default(),
             show_second: false,
         });
@@ -915,7 +921,7 @@ mod tests {
             view.show_second = true;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let first_reflow_y = cx.debug_bounds("first-toast").unwrap().origin.y;
         assert_eq!(first_reflow_y, initial_y);
 
@@ -966,7 +972,7 @@ mod tests {
             }
         }
 
-        let (view, cx) = cx.add_window_view(|_, _| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Harness {
             state: ToastStackState::default(),
             show_second: false,
         });
@@ -987,7 +993,7 @@ mod tests {
             view.show_second = true;
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             cx.debug_bounds("bottom-first-toast").unwrap().origin.y,
             initial_y

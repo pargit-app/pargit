@@ -13,6 +13,8 @@ pre-commit:
       run: rustfmt --check {staged_files}
     typos:
       # Without --force-exclude, typos checks files passed by name even when _typos.toml excludes them.
+      # typos 1.53.0 on Windows still checks a file deeper inside an excluded directory, so lefthook leaves vendor/ out too.
+      exclude: ["vendor/**"]
       run: typos --force-exclude {staged_files}
 
 pre-push:

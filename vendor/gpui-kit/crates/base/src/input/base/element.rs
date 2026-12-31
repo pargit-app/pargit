@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::input::{
     DiagnosticColors, DiagnosticEntry, DiagnosticSeverity, DiagnosticTag, DisplayMap,
     EditorLineNumberRenderer, FoldRange, InputExtras as _, InputModeKind, OverviewRulerLane,
@@ -6056,6 +6059,9 @@ fn split_runs_by_bg_segments(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{
         Editor, EditorMode, EditorState, FoldPlaceholderRenderer, FoldRange, GutterDecoration,
@@ -6087,7 +6093,7 @@ mod tests {
     fn auto_grow_textarea_follows_rewrap_at_unchanged_width(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let long = "5277e49f-ad10-4d1c-9ce1-0123456789ab-5277e49f-ad10-4d1c-9ce1-0123456789ab";
-        let (view, cx) = cx.add_window_view(move |window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(move |window, cx| {
             FontSizeHarness(
                 cx.new(|cx| {
                     crate::input::TextareaState::new(window, cx)
@@ -6109,9 +6115,9 @@ mod tests {
             cx.notify();
         });
         // Only the event loop and the frames the input itself asks for.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         while cx.update(|window, cx| window.simulate_next_frame(cx)) > 0 {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         let (height, line, wrapped) = field.read_with(cx, |f, _| {
             (
@@ -6148,7 +6154,7 @@ mod tests {
     fn auto_grow_textarea_has_its_wrapped_height_in_the_first_frame(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let long = "5277e49f-ad10-4d1c-9ce1-0123456789ab-5277e49f-ad10-4d1c-9ce1-0123456789ab";
-        let (view, cx) = cx.add_window_view(|_, _| FirstFrameHarness(None));
+        let (view, cx) = cx.add_window_view_leaked(|_, _| FirstFrameHarness(None));
         let draw = |cx: &mut VisualTestContext| {
             cx.update(|window, cx| {
                 window.refresh();
@@ -6279,7 +6285,7 @@ mod tests {
     #[gpui::test]
     fn auto_grow_textarea_shrinks_in_the_first_wider_frame(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let field = cx.new(|cx| {
                 crate::input::TextareaState::new(window, cx)
                     .auto_grow(2, 5)
@@ -6317,7 +6323,7 @@ mod tests {
     ) -> (Pixels, Pixels, Pixels) {
         cx.update(crate::init);
         let text = text.to_string();
-        let (view, cx) = cx.add_window_view(move |window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(move |window, cx| {
             let field = cx.new(|cx| {
                 crate::input::TextareaState::new(window, cx)
                     .auto_grow(min_rows, max_rows)
@@ -6863,7 +6869,7 @@ mod tests {
             window.activate_window();
             editor.update(cx, |state, cx| state.focus(window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (editor, cx)
     }
 
@@ -7928,7 +7934,7 @@ mod tests {
         let view = window.root(cx).unwrap();
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, _| window.activate_window());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let draw = |cx: &mut VisualTestContext| {
             cx.update(|window, cx| {
                 window.refresh();
@@ -8559,7 +8565,7 @@ mod tests {
     /// Lets the request of the last frame run and its answer arrive.
     fn answer_inlay_hints(cx: &mut VisualTestContext) {
         cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     #[gpui::test]
@@ -8831,7 +8837,7 @@ mod tests {
         let input = input.unwrap();
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let dirty_after_painting_at = |y: f32, cx: &mut VisualTestContext| {
             top.set(y);
             cx.update(|window, cx| {
@@ -8909,7 +8915,7 @@ mod tests {
         // The input's first layout notifies it, for a second frame.
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         let page_renders = renders.get();
@@ -8920,7 +8926,7 @@ mod tests {
                 delta: ScrollDelta::Pixels(point(px(0.), px(-8.))),
                 ..Default::default()
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             // The next frame, with nothing dirty.
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(renders.get(), page_renders, "wheel {wheel}");
@@ -10454,9 +10460,9 @@ mod tests {
             });
         });
         // The first frame after the window is active asks.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (editor, cx)
     }
 
@@ -10615,7 +10621,7 @@ mod tests {
         for _ in 0..2 {
             cx.update(|window, cx| window.draw(cx).clear(cx));
             cx.executor().advance_clock(Duration::from_millis(100));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
         let (moved, same_width) = highlight(&mut cx);
         assert!(moved > left);
@@ -12348,7 +12354,7 @@ mod tests {
         let right_click = |cx: &mut VisualTestContext, position: Point<Pixels>| {
             cx.simulate_mouse_down(position, MouseButton::Right, Default::default());
             cx.simulate_mouse_up(position, MouseButton::Right, Default::default());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let hit = opened.borrow_mut().pop().expect("the menu opened");
             let selected = cx.update(|_, cx| editor.read(cx).selected_range());
             (hit.unwrap(), selected)
@@ -12368,6 +12374,9 @@ mod tests {
     }
 
     mod wheel_input_boundaries {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use crate::{
             ScrollBounce,
             input::{InlineToken, InlineTokenPresentation, TextareaState},

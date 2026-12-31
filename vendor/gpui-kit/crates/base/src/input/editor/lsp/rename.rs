@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc};
 
 use anyhow::Result;
@@ -521,6 +524,9 @@ fn caret_after(symbol: &Range<usize>, edits: &[(Range<usize>, String)]) -> usize
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{EntityInputHandler as _, TestAppContext, VisualTestContext};
 
     use super::*;
@@ -546,7 +552,7 @@ mod tests {
         cx: &'a mut TestAppContext,
     ) -> (Entity<EditorState>, &'a mut VisualTestContext) {
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| {
+        cx.add_window_view_leaked(|window, cx| {
             let mut editor = EditorState::new(window, cx).default_value(text);
             editor.lsp_mut().rename_provider = Some(Rc::new(Names));
             editor
@@ -570,7 +576,7 @@ mod tests {
                     editor.focus_handle.is_focused(window)
                 })
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let opened = editor.read_with(cx, |editor, _| editor.rename_session().is_some());
             assert_eq!(asked, opened);
             opened

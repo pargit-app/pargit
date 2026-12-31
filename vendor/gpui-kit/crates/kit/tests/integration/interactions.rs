@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::test::{ClickOptions, TestAppContextExt, TestSupportExt, TestWindowExt};
 use gpui_kit::{
@@ -27,7 +30,7 @@ impl Render for Scopes {
         }))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_queries_follow_existing_gpui_paths_without_observed_containers(cx: &mut TestAppContext) {
     let clicks = Rc::new(RefCell::new(vec![]));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -48,7 +51,7 @@ fn scoped_queries_follow_existing_gpui_paths_without_observed_containers(cx: &mu
     assert_eq!(&*clicks.borrow(), &["dialog"]);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "Registered paths:")]
 fn missing_targets_explain_the_registered_frame(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -89,7 +92,7 @@ impl Render for Pointer {
             })
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn hover_right_click_and_double_click_dispatch_native_pointer_events(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(vec![]));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -142,7 +145,7 @@ impl Render for ModifiedClick {
         })
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn modified_clicks_carry_modifiers_on_every_pointer_event(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(vec![]));
     let (handle, view) = common::open_window(cx, None, |_, cx| {
@@ -212,7 +215,7 @@ impl Render for ConfiguredClick {
         )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn click_options_combine_offset_button_count_and_modifiers(cx: &mut TestAppContext) {
     let down = Rc::new(RefCell::new(vec![]));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -286,7 +289,7 @@ impl Render for Scrolling {
             }))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn scrolling_changes_clipping_and_resolved_row_positions(cx: &mut TestAppContext) {
     let scroll = ScrollHandle::new();
     let (handle, _) = common::open_window(cx, Some(size(px(200.), px(200.))), |_, cx| {
@@ -337,7 +340,7 @@ impl Render for Dropping {
             )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn dragging_runs_gpui_drag_creation_and_drop_hit_testing(cx: &mut TestAppContext) {
     let drops = Rc::new(RefCell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -365,7 +368,7 @@ impl Render for Loading {
         })
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 async fn wait_for_drives_test_time_and_refreshes_async_changes(cx: &mut TestAppContext) {
     let (handle, handle_content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| Loading { ready: false }));
@@ -383,7 +386,7 @@ async fn wait_for_drives_test_time_and_refreshes_async_changes(cx: &mut TestAppC
     })
     .await;
 }
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "UI condition timed out")]
 async fn wait_for_has_a_bounded_failure(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Loading { ready: false }));
@@ -441,7 +444,7 @@ impl Render for ChoiceStates {
             )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn mixed_checkbox_radio_and_toggle_report_distinct_states(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -503,7 +506,7 @@ impl Render for VirtualRows {
             )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn scrolling_a_real_virtual_list_registers_new_rows_and_releases_old_ones(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(200.), px(200.))), |_, cx| {
         cx.new(|_| VirtualRows {
@@ -541,7 +544,7 @@ impl<T: Render> Render for Pair<T> {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_pointer_events_do_not_reach_duplicate_ids_in_another_scope(cx: &mut TestAppContext) {
     let left = Rc::new(RefCell::new(vec![]));
     let right = Rc::new(RefCell::new(vec![]));
@@ -570,7 +573,7 @@ fn scoped_pointer_events_do_not_reach_duplicate_ids_in_another_scope(cx: &mut Te
     assert!(events.windows(2).any(|pair| pair == ["left:1", "left:2"]));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_scroll_moves_only_the_selected_list(cx: &mut TestAppContext) {
     let left = ScrollHandle::new();
     let right = ScrollHandle::new();
@@ -597,7 +600,7 @@ fn scoped_scroll_moves_only_the_selected_list(cx: &mut TestAppContext) {
     assert!(right.offset().y < px(0.));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_drag_to_resolves_both_ids_inside_the_scope(cx: &mut TestAppContext) {
     let left = Rc::new(RefCell::new(0));
     let right = Rc::new(RefCell::new(0));
@@ -620,7 +623,7 @@ fn scoped_drag_to_resolves_both_ids_inside_the_scope(cx: &mut TestAppContext) {
     assert_eq!(*right.borrow(), 1);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn drag_to_uses_native_drop_dispatch(cx: &mut TestAppContext) {
     let drops = Rc::new(RefCell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -675,7 +678,7 @@ impl Render for KeyboardJump {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_input_stops_when_a_handler_moves_focus_to_another_scope(cx: &mut TestAppContext) {
     let keys = Rc::new(RefCell::new(vec![]));
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
@@ -748,7 +751,7 @@ impl Render for KeyboardEvents {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn press_sends_key_down_and_up_without_synthetic_enter_or_tab_text(cx: &mut TestAppContext) {
     let events = Rc::new(RefCell::new(Vec::new()));
     let clicks = Rc::new(std::cell::Cell::new(0));
@@ -804,7 +807,7 @@ impl Render for KeyboardFrames {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_keyboard_refreshes_without_extra_renders(cx: &mut TestAppContext) {
     let renders = Rc::new(std::cell::Cell::new(0));
     let keys = Rc::new(RefCell::new(vec![]));

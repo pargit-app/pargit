@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{
     cell::{Cell, RefCell},
     rc::{Rc, Weak},
@@ -707,6 +710,9 @@ fn open_menu(trigger: &Rc<Trigger>, position: Point<Pixels>, window: &mut Window
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::menu::PopupMenuItem;
     use crate::theme::Theme;
@@ -760,7 +766,7 @@ mod tests {
         });
 
         let received = Rc::new(Cell::new(false));
-        let (root, cx) = cx.add_window_view({
+        let (root, cx) = cx.add_window_view_leaked({
             let received = received.clone();
             move |window, cx| {
                 let content_focus = cx.focus_handle();
@@ -773,7 +779,7 @@ mod tests {
         });
         let content_focus = root.read_with(cx, |root, _| root.content_focus.clone());
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -788,7 +794,7 @@ mod tests {
         });
         // The menu entity is built and focused in a deferred callback, then
         // rendered on the next draw.
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -796,7 +802,7 @@ mod tests {
         // Select "Close" and confirm. Keyboard confirm and mouse click share
         // the same `confirm` path in `PopupMenu`.
         cx.simulate_keystrokes("down enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         // The action must reach the handler on the trigger's ancestor chain,
         // even though the action bar was never on the focus path.
@@ -836,7 +842,7 @@ mod tests {
     fn shift_f10_opens_the_menu_of_the_focused_element(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let received = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let received = received.clone();
             move |window, cx| {
                 let field = cx.focus_handle();
@@ -849,12 +855,12 @@ mod tests {
         });
 
         cx.simulate_keystrokes("shift-f10");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
         cx.simulate_keystrokes("down enter");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             received.get(),
@@ -920,7 +926,7 @@ mod tests {
     fn item_click_fires_once_from_rows_without_an_id(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let clicked = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicked = clicked.clone();
             move |_, _| RowsRoot { clicked }
         });
@@ -932,7 +938,7 @@ mod tests {
         let press = point(px(10.), px(40.));
         cx.simulate_mouse_down(press, MouseButton::Right, Default::default());
         cx.simulate_mouse_up(press, MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
@@ -941,7 +947,7 @@ mod tests {
         let item = point(press.x + px(30.), press.y + px(17.));
         cx.simulate_mouse_move(item, None, Default::default());
         cx.simulate_click(item, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             clicked.get(),
@@ -962,7 +968,7 @@ mod tests {
         let before = cx.update(|cx| cx.leak_detector_snapshot());
 
         {
-            let (_, cx) = cx.add_window_view(|_, _| RowsRoot {
+            let (_, cx) = cx.add_window_view_leaked(|_, _| RowsRoot {
                 clicked: Rc::new(Cell::new(0)),
             });
             cx.update(|window, cx| {
@@ -973,14 +979,14 @@ mod tests {
             let press = point(px(10.), px(10.));
             cx.simulate_mouse_down(press, MouseButton::Right, Default::default());
             cx.simulate_mouse_up(press, MouseButton::Right, Default::default());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 window.draw(cx).clear(cx);
             });
 
             // Close the window without dismissing the menu.
             cx.update(|window, _| window.remove_window());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         // The app itself is still alive here, so the global listener registry
@@ -1024,7 +1030,7 @@ mod tests {
     fn menu_takes_focus_before_its_first_frame(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let content_focused_at_render = Rc::new(Cell::new(false));
-        let (root, cx) = cx.add_window_view({
+        let (root, cx) = cx.add_window_view_leaked({
             let content_focused_at_render = content_focused_at_render.clone();
             move |window, cx| {
                 let content_focus = cx.focus_handle();
@@ -1084,7 +1090,7 @@ mod tests {
     #[gpui::test]
     fn an_empty_menu_leaves_focus_where_it_was(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let content_focus = cx.focus_handle();
             content_focus.focus(window, cx);
             EmptyMenuRoot { content_focus }
@@ -1097,7 +1103,7 @@ mod tests {
         let press = point(px(50.), px(70.));
         cx.simulate_mouse_down(press, MouseButton::Right, Default::default());
         cx.simulate_mouse_up(press, MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             assert_eq!(window.focused(cx).as_ref(), Some(&content_focus));
@@ -1111,7 +1117,7 @@ mod tests {
             cx.bind_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT))]);
         });
         let frames = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let frames = frames.clone();
             move |_, _| UnfocusedRoot { frames }
         });
@@ -1176,7 +1182,7 @@ mod tests {
             super::super::popup_menu::init(cx);
         });
         let clicked = Rc::new(Cell::new(false));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicked = clicked.clone();
             move |_, _| ClickBelowRoot { occlude, clicked }
         });
@@ -1192,13 +1198,13 @@ mod tests {
             click_count: 1,
             first_mouse: false,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
 
         cx.simulate_click(point(px(50.), px(100.)), Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         clicked.get()
     }
 
@@ -1253,7 +1259,7 @@ mod tests {
     fn wait(cx: &mut VisualTestContext) {
         cx.executor()
             .advance_clock(std::time::Duration::from_secs(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     #[gpui::test]
@@ -1280,7 +1286,7 @@ mod tests {
 
         cx.simulate_mouse_down(at, MouseButton::Right, Default::default());
         cx.simulate_mouse_up(at, MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(!tooltip_painted(cx), "opening the menu hides the tooltip");
         wait(cx);
         assert!(
@@ -1317,7 +1323,7 @@ mod tests {
         cx.update(crate::init);
         for direction in [LayoutDirection::Ltr, LayoutDirection::Rtl] {
             cx.update(|cx| direction.set_global(cx));
-            let (_, cx) = cx.add_window_view(|window, cx| {
+            let (_, cx) = cx.add_window_view_leaked(|window, cx| {
                 let field = cx.focus_handle();
                 field.focus(window, cx);
                 StartCornerRoot { field }
@@ -1325,7 +1331,7 @@ mod tests {
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             cx.simulate_keystrokes("shift-f10");
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             cx.update(|window, _| {
@@ -1375,7 +1381,7 @@ mod tests {
             crate::init(cx);
             gpui_base::set_popups_beyond_window(false, cx);
         });
-        let (_, cx) = cx.add_window_view(|_, _| FullWindowTrigger);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| FullWindowTrigger);
         let handle = cx.update(|window, _| {
             window.set_client_inset(SHADOW);
             window.window_handle()
@@ -1390,7 +1396,7 @@ mod tests {
 
         let menu_at = |position: Point<Pixels>, cx: &mut VisualTestContext| {
             cx.simulate_mouse_down(position, MouseButton::Right, gpui::Modifiers::default());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 window.draw(cx).clear(cx);
                 find(window, &[], &"popup-menu".into())
@@ -1403,7 +1409,7 @@ mod tests {
         // the shadow without crossing the window's outer edge.
         let size = menu_at(point(px(100.), px(100.)), cx).size;
         cx.simulate_keystrokes("escape");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let viewport = cx.update(|window, _| window.viewport_size());
         let position = point(
             viewport.width - size.width - px(2.),

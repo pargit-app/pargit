@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui_base::{LayoutDirection, LogicalStyledExt as _};
@@ -637,6 +640,9 @@ impl RenderOnce for TitleBar {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{
         AppContext as _, Modifiers, Rgba, TestAppContext, VisualTestContext, linear_color_stop,

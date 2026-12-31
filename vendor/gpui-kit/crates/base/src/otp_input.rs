@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::{StyledExt as _, input::blink_cursor::BlinkCursor};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Empty, Entity, EventEmitter, FocusHandle, Focusable,
@@ -217,6 +220,9 @@ impl RenderOnce for OtpInput {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -245,7 +251,7 @@ mod tests {
 
     #[gpui::test]
     fn a_shortcut_with_a_digit_is_not_typed(cx: &mut gpui::TestAppContext) {
-        let (fields, cx) = cx.add_window_view(|window, cx| Fields {
+        let (fields, cx) = cx.add_window_view_leaked(|window, cx| Fields {
             otp: cx.new(|cx| OtpState::new(6, window, cx).default_value("12")),
             disabled: false,
             next: cx.focus_handle(),
@@ -287,7 +293,7 @@ mod tests {
 
     #[gpui::test]
     fn tab_reaches_the_input_unless_it_is_disabled(cx: &mut gpui::TestAppContext) {
-        let (fields, cx) = cx.add_window_view(|window, cx| Fields {
+        let (fields, cx) = cx.add_window_view_leaked(|window, cx| Fields {
             otp: cx.new(|cx| OtpState::new(6, window, cx)),
             disabled: false,
             next: cx.focus_handle().tab_stop(true),

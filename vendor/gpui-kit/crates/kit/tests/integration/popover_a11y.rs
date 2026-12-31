@@ -1,6 +1,9 @@
 //! A controlled popover can open inside an element that lays out its children
 //! during prepaint, such as `MotionReveal`, while an accessibility tree is
 //! being built (#3705).
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_kit::base::MotionReveal;
@@ -34,7 +37,7 @@ impl Render for Revealed {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_controlled_popover_inside_a_motion_reveal_opens_and_closes_with_accessibility_on(
     cx: &mut TestAppContext,
 ) {
@@ -75,7 +78,7 @@ fn a_controlled_popover_inside_a_motion_reveal_opens_and_closes_with_accessibili
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         let controller = view.read(cx).controller.clone();
@@ -89,7 +92,7 @@ fn a_controlled_popover_inside_a_motion_reveal_opens_and_closes_with_accessibili
         });
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         assert!(

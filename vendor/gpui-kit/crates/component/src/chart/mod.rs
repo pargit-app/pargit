@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 mod area_chart;
 mod bar_chart;
 mod candlestick_chart;
@@ -705,6 +708,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::cell::Cell;
 
     use gpui::{Hsla, SharedString, TestAppContext, blue, div, green, point, px, red, size};
@@ -964,7 +970,7 @@ mod tests {
         let mut content = TooltipContent::<f64>::default();
         content.set_value(|_, ix, value| format!("{ix}: {value:+}").into());
         content.set_value_color(|_, _, value| if value >= 0. { green() } else { red() });
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let tooltip = cx
             .update(|window, cx| {
                 content.apply(
@@ -993,7 +999,7 @@ mod tests {
     #[gpui::test]
     fn tooltip_fill_leaves_the_title_off_without_one(cx: &mut TestAppContext) {
         let content = TooltipContent::<f64>::default();
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let tooltip = cx
             .update(|window, cx| {
                 content.apply(
@@ -1019,7 +1025,7 @@ mod tests {
         content.set_title(|_| "Caller".into());
         content.set_content(|_, _, _| div());
         let built = Cell::new(false);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let tooltip = cx.update(|window, cx| {
             content.apply(
                 Tooltip::new(point(px(0.), px(0.)), size(px(100.), px(100.))),
@@ -1083,7 +1089,7 @@ mod tests {
                 ),
             );
         });
-        let (_, cx) = cx.add_window_view(|_, _| View);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| View);
         let bull: Background = green().into();
         let bear: Background = red().into();
         let tip: Background = blue().into();

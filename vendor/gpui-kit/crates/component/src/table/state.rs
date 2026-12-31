@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::{
     AutoScroll, GlobalState, SelectionEvents, SelectionModel, SelectionSource, TestSupportExt as _,
     TextSelection,
@@ -4898,6 +4901,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AnyView, App, Entity, StyleRefinement, TestAppContext};
 
     use super::*;
@@ -4962,7 +4968,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             HeaderTable(cx.new(|cx| TableState::new(HeaderBackgrounds, window, cx)))
         });
         cx.update(|window, cx| {
@@ -5041,7 +5047,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             SortTable(cx.new(|cx| {
                 let delegate = SortDelegate {
                     keys: vec!["region", "price", "name"],
@@ -5151,7 +5157,7 @@ mod tests {
     #[cfg(feature = "test-support")]
     fn keyboard_menu_row(selected: usize, frozen: usize, cx: &mut TestAppContext) -> Option<usize> {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             RowMenuTable(cx.new(|cx| {
                 TableState::new(RowMenuDelegate::default(), window, cx).frozen_rows(frozen)
             }))
@@ -5169,7 +5175,7 @@ mod tests {
         });
         draw(cx);
         cx.simulate_keystrokes("shift-f10");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         draw(cx);
         state.read_with(cx, |state, _| state.delegate.last_row)
     }
@@ -5191,14 +5197,14 @@ mod tests {
     fn a_closed_window_releases_the_table(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let table = {
-            let (view, cx) = cx.add_window_view(|window, cx| {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| {
                 RowMenuTable(cx.new(|cx| TableState::new(RowMenuDelegate::default(), window, cx)))
             });
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let table = view.read_with(cx, |view, _| view.0.downgrade());
             drop(view);
             cx.update(|window, _| window.remove_window());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             table
         };
         assert!(table.upgrade().is_none(), "the table outlived its window");
@@ -5246,7 +5252,7 @@ mod tests {
         use gpui_base::test_support::find;
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             BounceTable(cx.new(|cx| TableState::new(BounceDelegate, window, cx).frozen_rows(2)))
         });
         let table = view.read_with(cx, |view, _| view.0.clone());
@@ -5297,7 +5303,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             BounceTable(cx.new(|cx| TableState::new(BounceDelegate, window, cx)))
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -5354,7 +5360,7 @@ mod tests {
     #[gpui::test]
     fn programmatic_selection_keeps_the_viewport_but_keyboard_reveals(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             BounceTable(cx.new(|cx| TableState::new(BounceDelegate, window, cx)))
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -5461,7 +5467,7 @@ mod tests {
     #[gpui::test]
     fn striped_table_with_few_rows_lets_a_cached_view_be_reused(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let table = cx.new(|cx| TableState::new(ThreeRowsDelegate, window, cx));
             CachedPanel(cx.new(|_| StripedPanel { table, renders: 0 }))
         });
@@ -5495,7 +5501,7 @@ mod tests {
     #[gpui::test]
     fn a_striped_table_is_filled_to_its_bottom_after_growing(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             StripedTable(
                 cx.new(|cx| TableState::new(ThreeRowsDelegate, window, cx)),
                 px(200.),
@@ -5530,7 +5536,7 @@ mod tests {
     #[gpui::test]
     fn the_stripes_below_the_rows_count_the_frozen_rows(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             StripedTable(
                 cx.new(|cx| TableState::new(ThreeRowsDelegate, window, cx).frozen_rows(1)),
                 px(400.),
@@ -5992,11 +5998,11 @@ mod tests {
 
         cx.update(crate::init);
         let drawn_rows = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let delegate = GrowingDelegate(3, drawn_rows.clone());
             GrowingTable(cx.new(|cx| TableState::new(delegate, window, cx)))
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drawn_rows.get(), 3);
 
         let table = view.read_with(cx, |view, _| view.0.clone());
@@ -6004,7 +6010,7 @@ mod tests {
             table.delegate_mut().0 = 5;
             table.refresh(cx);
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(drawn_rows.get(), 5);
     }
 
@@ -6048,7 +6054,7 @@ mod tests {
         use gpui_base::test_support::find;
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             WideScrollTable(
                 cx.new(|cx| TableState::new(WideScrollDelegate, window, cx).frozen_rows(1)),
             )
@@ -6117,7 +6123,7 @@ mod tests {
     #[gpui::test]
     fn scroll_to_a_left_fixed_column_keeps_the_horizontal_offset(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             FixedLeftScrollTable(cx.new(|cx| TableState::new(FixedLeftScrollDelegate, window, cx)))
         });
         let table = view.read_with(cx, |view, _| view.0.clone());
@@ -6147,7 +6153,7 @@ mod tests {
     #[gpui::test]
     fn deferred_scroll_to_col_applies_on_first_layout(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             let table = cx.new(|cx| TableState::new(WideScrollDelegate, window, cx));
             // Call `scroll_to_col` before the first frame has laid out the viewport.
             table.update(cx, |table, cx| table.scroll_to_col(8, cx));
@@ -6418,7 +6424,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             GroupedFixedTable(cx.new(|cx| TableState::new(GroupedFixedDelegate, window, cx)))
         });
         let table = view.read_with(cx, |view, _| view.0.clone());
@@ -6516,6 +6522,9 @@ mod tests {
     }
 
     mod fill_column {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use super::*;
 
         struct FillDelegate {
@@ -6610,7 +6619,7 @@ mod tests {
                 &mut gpui::VisualTestContext,
             ) {
                 cx.update(crate::init);
-                let (view, cx) = cx.add_window_view(|window, cx| Harness {
+                let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
                     table: cx.new(|cx| configure(TableState::new(delegate, window, cx))),
                     width: px(width),
                     refresh_on_render: false,
@@ -6889,6 +6898,9 @@ mod tests {
     }
 
     mod multiple_selection {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -6973,7 +6985,7 @@ mod tests {
             &mut VisualTestContext,
         ) {
             cx.update(crate::init);
-            let (view, cx) = cx.add_window_view(|window, cx| {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| {
                 let table = cx.new(|cx| TableState::new(delegate, window, cx).multiple(multiple));
                 let events = Rc::new(Cell::new(0));
                 let selection_events = table.read(cx).selection_events().clone();
@@ -7384,6 +7396,9 @@ mod tests {
     }
 
     mod cell_ranges {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -7509,7 +7524,7 @@ mod tests {
             &mut VisualTestContext,
         ) {
             cx.update(crate::init);
-            let (view, cx) = cx.add_window_view(|window, cx| {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| {
                 let table = cx.new(|cx| {
                     let delegate = CellsDelegate {
                         rows,
@@ -7667,7 +7682,7 @@ mod tests {
             cx.simulate_mouse_move(below, MouseButton::Left, Modifiers::default());
             for _ in 0..20 {
                 cx.executor().advance_clock(Duration::from_millis(16));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
             let (rows, cols) = table.read_with(cx, |table, _| table.selected_cells().unwrap());
             assert_eq!((rows.start, cols), (1, 2..5));
@@ -7677,7 +7692,7 @@ mod tests {
             cx.simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
             for _ in 0..5 {
                 cx.executor().advance_clock(Duration::from_millis(16));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
             let after = table.read_with(cx, |table, _| table.selected_cells().unwrap());
             assert_eq!(after.0, rows);
@@ -7696,7 +7711,7 @@ mod tests {
                 handle.set_offset(point(px(0.), table.options.size.table_row_height() * -50.));
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             drag(cx, &table, &[(54, 2), (1, 3)]);
             check(cx, &table, 52..55, 2..4, (52, 3));
             release(cx, &table, (1, 3));
@@ -7718,7 +7733,7 @@ mod tests {
                 table.refresh(cx);
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             (table, cx)
         }
 
@@ -7737,13 +7752,13 @@ mod tests {
                 handle.set_offset(point(px(0.), -handle.max_offset().y * y));
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         fn wait_for_scroll(cx: &mut VisualTestContext, frames: usize) {
             for _ in 0..frames {
                 cx.executor().advance_clock(Duration::from_millis(16));
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
         }
 
@@ -7838,7 +7853,7 @@ mod tests {
                     cx.notify();
                     (edge, inwards)
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 let start = point(center(cx, &table, (0, 2)).x, edge);
                 let (along, inwards) = (point(px(60.), px(0.)), point(px(0.), inwards));
                 check_drag_along_edge(cx, &table, start, along, inwards);
@@ -7865,7 +7880,7 @@ mod tests {
                     let row_height = table.options.size.table_row_height();
                     (point(edge, rows.center().y), row_height, inwards)
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
                 let (along, inwards) = (point(px(0.), row_height), point(inwards, px(0.)));
                 check_drag_along_edge(cx, &table, start, along, inwards);
             }
@@ -7882,7 +7897,7 @@ mod tests {
                     delta: ScrollDelta::Pixels(point(px(0.), row_height * -rows)),
                     ..Default::default()
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             };
             drag(cx, &table, &[(1, 2), (3, 3)]);
             wheel(4., (3, 3), cx);
@@ -7915,7 +7930,7 @@ mod tests {
                 table.delegate_mut().has_selectable_text = true;
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let press = |cx: &mut VisualTestContext, cell| {
                 // From the start of the text to its end.
                 let start = center(cx, &table, cell) - point(px(20.), px(8.));
@@ -7952,7 +7967,7 @@ mod tests {
                 table.clear_selection(cx);
                 table.scroll_to_row(0, cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             press(cx, (1, 2));
             assert_ne!(selected_text(cx), "");
             let position = center(cx, &table, (1, 2));
@@ -7973,7 +7988,7 @@ mod tests {
                 table.delegate_mut().has_selectable_text = true;
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let start = center(cx, &table, (1, 2)) - point(px(20.), px(8.));
             cx.simulate_click(start, Modifiers::default());
             // In the selected cell it extends the text, in another one the range.
@@ -7997,7 +8012,7 @@ mod tests {
                     table.refresh(cx);
                     cx.notify();
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             };
             let move_to = |cell, cx: &mut VisualTestContext| {
                 let position = center(cx, &table, cell);
@@ -8050,7 +8065,7 @@ mod tests {
                 table.delegate_mut().has_draggable_content = true;
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             drag(cx, &table, &[(1, 2), (3, 3), (4, 4)]);
             assert!(cx.update(|_, cx| cx.has_active_drag()));
             check(cx, &table, 2..3, 2..3, (2, 2));
@@ -8146,7 +8161,7 @@ mod tests {
                 table.delegate_mut().input = Some(input.clone());
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| input.update(cx, |state, cx| state.focus(window, cx)));
             cx.simulate_input("abc");
             assert_eq!(input.read_with(cx, |input, _| input.value()), "abc");

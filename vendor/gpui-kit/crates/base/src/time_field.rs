@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use std::rc::Rc;
 
@@ -686,6 +689,9 @@ impl RenderOnce for TimeField {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     fn hms(h: i8, m: i8, s: i8) -> Time {
@@ -844,7 +850,7 @@ mod tests {
     fn the_separator_is_a_colon_unless_set(cx: &mut gpui::TestAppContext) {
         use gpui::AppContext as _;
 
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| cx.new(|cx| TimeFieldState::new(window, cx)));
         assert_eq!(TimeField::new("time", &state).separator.as_ref(), ":");
         assert_eq!(
@@ -874,7 +880,7 @@ mod tests {
     fn leaving_the_field_ends_a_half_typed_number(cx: &mut gpui::TestAppContext) {
         use gpui::AppContext as _;
 
-        let (field, cx) = cx.add_window_view(|window, cx| Field {
+        let (field, cx) = cx.add_window_view_leaked(|window, cx| Field {
             state: cx.new(|cx| TimeFieldState::new(window, cx)),
             other: cx.focus_handle(),
         });
@@ -882,7 +888,7 @@ mod tests {
             field.read_with(cx, |field, _| (field.state.clone(), field.other.clone()));
         let draw = |cx: &mut gpui::VisualTestContext| {
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
 
         cx.update(|window, cx| {

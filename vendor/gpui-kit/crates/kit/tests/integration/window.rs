@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::test::{TestSupportExt, TestWindowExt};
 use gpui_kit::{AppContext, Context, TestAppContext, Window, div, prelude::*, px, size};
@@ -36,7 +39,7 @@ impl Render for Example {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn finds_completed_layout_and_dispatches_click(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Example { open: false }));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -100,7 +103,7 @@ impl Render for Geometry {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn visibility_and_resize_use_resolved_geometry(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| Geometry)
@@ -123,7 +126,7 @@ fn visibility_and_resize_use_resolved_geometry(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn windows_and_owned_snapshots_are_independent(cx: &mut TestAppContext) {
     let (first, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Example { open: false }));
     let (second, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Example { open: true }));
@@ -161,7 +164,7 @@ impl Render for Duplicate {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "ambiguous ElementId")]
 fn duplicate_local_ids_fail_clearly(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Duplicate));
@@ -172,7 +175,7 @@ fn duplicate_local_ids_fail_clearly(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn find_all_returns_every_match_in_scope(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Duplicate));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -202,7 +205,7 @@ impl Render for Cached {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cached_paint_keeps_identity_and_accessibility_label(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| Cached {
@@ -250,7 +253,7 @@ impl Render for Covered {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn click_obeys_occlusion_instead_of_calling_callback(cx: &mut TestAppContext) {
     let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -267,7 +270,7 @@ fn click_obeys_occlusion_instead_of_calling_callback(cx: &mut TestAppContext) {
     assert_eq!(clicks.get(), 0);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "missing ElementId")]
 fn clicking_missing_target_reports_identity(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Example { open: false }));
@@ -275,7 +278,7 @@ fn clicking_missing_target_reports_identity(cx: &mut TestAppContext) {
         .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "is not visible")]
 fn clicking_hidden_target_is_rejected(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Geometry));
@@ -296,7 +299,7 @@ impl Render for FocusedView {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn focus_is_from_the_completed_frame(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| FocusedView {
@@ -333,7 +336,7 @@ impl Render for KeyCapture {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn typed_characters_follow_gpui_keystroke_semantics(cx: &mut TestAppContext) {
     let keys = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
@@ -383,7 +386,7 @@ impl Render for CenteredLayout {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn resolved_bounds_support_centering_containment_and_overlap_assertions(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(400.))), |_, cx| {
         cx.new(|_| CenteredLayout)
@@ -402,7 +405,7 @@ fn resolved_bounds_support_centering_containment_and_overlap_assertions(cx: &mut
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn observations_do_not_cross_app_contexts(cx: &mut TestAppContext) {
     let mut other = cx.new_app();
     let (first, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Example { open: false }));
@@ -444,7 +447,7 @@ impl Render for NativeElement {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn native_elements_require_explicit_observation(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NativeElement));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -468,7 +471,7 @@ impl Render for RepeatedObservation {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn repeated_observation_preserves_native_properties_and_identity(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| RepeatedObservation));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -508,7 +511,7 @@ impl Render for NativeProperties {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn native_properties_follow_rendered_changes(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| NativeProperties { checked: false })
@@ -546,7 +549,7 @@ impl Render for UnknownProperties {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn missing_native_properties_stay_unknown(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| UnknownProperties));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -586,7 +589,7 @@ impl Render for LateObservation {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 #[should_panic(expected = "focus binding was not observed")]
 fn focus_query_diagnoses_observation_after_track_focus(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -603,7 +606,7 @@ fn focus_query_diagnoses_observation_after_track_focus(cx: &mut TestAppContext) 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn try_focused_reports_a_missed_binding_without_panicking(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| LateObservation {
@@ -651,7 +654,7 @@ impl Render for FocusParts {
             )
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn native_parts_forward_their_public_focus_binding(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| FocusParts {
@@ -691,7 +694,7 @@ impl Render for RenamedFocus {
             .size(px(100.))
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn renaming_observed_elements_preserves_focus_binding(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| RenamedFocus {

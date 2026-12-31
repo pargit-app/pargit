@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, ClickEvent, IntoElement, ParentElement, Pixels, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
@@ -447,6 +450,9 @@ impl RenderOnce for AlertDialog {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{ClickEvent, TestAppContext, px, size};
@@ -552,7 +558,7 @@ mod tests {
                     .margin_top(px(100.))
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         // One frame mounts the layer, the next paints it at rest.
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -584,7 +590,7 @@ mod tests {
                     .centered()
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -610,7 +616,7 @@ mod tests {
                     .confirm()
             })
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         // One frame mounts the layer, the next paints it at rest.
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, cx| window.draw(cx).clear(cx));

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
@@ -546,6 +549,9 @@ pub(crate) fn handle_color(theme: &crate::Theme, active: bool) -> gpui::Hsla {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{
         cell::{Cell, RefCell},
         rc::Rc,
@@ -662,7 +668,7 @@ mod tests {
 
         let state = Rc::new(Cell::new(Idle));
         let renders = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view(|_, cx| CachedPair {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| CachedPair {
             handle: cx.new(|_| HandleView(state.clone())).into(),
             sibling: cx.new(|_| Sibling(renders.clone())).into(),
         });
@@ -762,7 +768,7 @@ mod tests {
 
     fn draw_hugging(cx: &mut TestAppContext, axis: Axis, edge: HandleEdge) -> Rc<Probe> {
         let probe = Rc::new(Probe::default());
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let probe = probe.clone();
             move |_, _| HuggingHarness { axis, edge, probe }
         });
@@ -1013,7 +1019,7 @@ mod tests {
     #[gpui::test]
     fn a_callers_listeners_reach_the_band(cx: &mut TestAppContext) {
         let heard = Rc::new(Heard::default());
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let heard = heard.clone();
             move |_, _| CallerHarness { heard }
         });
@@ -1177,7 +1183,7 @@ mod tests {
                 )
             });
         let show_overlay = Rc::new(Cell::new(false));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let show_overlay = show_overlay.clone();
             let workbench_focus = workbench_focus.clone();
             let left_panel_focus = left_panel_focus.clone();

@@ -6,6 +6,9 @@
 //! accessibility tree on the frame after a hit (#4335). While a screen reader
 //! is connected, render the view uncached: the extra work only applies to
 //! users running assistive technology.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{
     AnyElement, AnyView, IntoElement, ParentElement as _, StyleRefinement, Styled as _, Window, div,
@@ -27,6 +30,9 @@ pub fn cached_unless_a11y(view: AnyView, style: StyleRefinement, window: &Window
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{
         AppContext as _, Context, InteractiveElement as _, Render, StatefulInteractiveElement as _,
@@ -75,7 +81,7 @@ mod tests {
     #[gpui::test]
     fn a_cached_view_keeps_its_accessibility_nodes(cx: &mut TestAppContext) {
         let renders = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view(|_, cx| Panel {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Panel {
             cached: AnyView::from(cx.new(|_| Action {
                 label: "Cached action",
                 renders: renders.clone(),

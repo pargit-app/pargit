@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{
     cell::{Cell, RefCell},
     ops::{Range, RangeInclusive},
@@ -460,6 +463,9 @@ fn has_code_after(rest: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -614,7 +620,7 @@ mod tests {
         use gpui::AppContext as _;
 
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| cx.new(|cx| EditorState::new(window, cx)));
         let source = format!("[\n{}0\n]", "  \"命中\",\n".repeat(40));
         let old = Rope::from_str(&source);
@@ -656,7 +662,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(
             adapter.parsed.get(),
             "the batch should not wait for a debounce"
@@ -679,7 +685,7 @@ mod tests {
         use gpui::AppContext as _;
 
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let state = cx.update(|window, cx| cx.new(|cx| EditorState::new(window, cx)));
         let mut adapter = TreeSitterInputHighlighter::new("rust");
         assert_eq!(adapter.parse_timeout(), Some(FIRST_PARSE_TIMEOUT));
@@ -701,6 +707,9 @@ mod tests {
     // from the background.
     #[cfg(feature = "tree-sitter-c")]
     mod first_parse {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use gpui::{
             AppContext as _, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
             VisualTestContext, Window, div,
@@ -725,7 +734,7 @@ mod tests {
             text: String,
         ) -> (Entity<EditorState>, &'a mut VisualTestContext) {
             cx.update(crate::init);
-            let (harness, cx) = cx.add_window_view(move |window, cx| {
+            let (harness, cx) = cx.add_window_view_leaked(move |window, cx| {
                 let state = cx.new(|cx| {
                     EditorState::new(window, cx)
                         .language("c")
@@ -761,7 +770,7 @@ mod tests {
                     });
                     window.draw(cx).clear(cx);
                 });
-                cx.cx.run_until_parked();
+                cx.cx.run_until_parked_and_draw();
                 cx.update(|_, cx| {
                     let map = editor.read(cx).display_map();
                     assert!(map.is_folded_at(3));
@@ -793,10 +802,10 @@ mod tests {
         fn a_first_background_parse_does_not_wait_for_the_edit_debounce(cx: &mut TestAppContext) {
             let (editor, cx) = editor(cx, functions(6300));
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.cx.run_until_parked();
+            cx.cx.run_until_parked_and_draw();
 
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.cx.run_until_parked();
+            cx.cx.run_until_parked_and_draw();
             let folds = cx.update(|_, cx| editor.read(cx).fold_candidates().to_vec());
             assert!(
                 !folds.is_empty(),
@@ -826,7 +835,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| {
             let state = cx.new(|cx| EditorState::new(window, cx));
             Harness { state }
         });
@@ -849,7 +858,7 @@ mod tests {
                 adapter.update(None, &initial_rope, false, window, cx);
             });
         });
-        cx.cx.run_until_parked();
+        cx.cx.run_until_parked_and_draw();
 
         // Rapid edits inside the first macro before the debounce window fires.
         for (target, replacement) in [("\"before\"", "\"mid\""), ("\"mid\"", "987654")] {
@@ -874,8 +883,8 @@ mod tests {
         }
 
         // Advance past the debounce timer and let the background parse settle.
-        cx.background_executor.advance_clock(PARSE_DEBOUNCE);
-        cx.cx.run_until_parked();
+        cx.background_executor().advance_clock(PARSE_DEBOUNCE);
+        cx.cx.run_until_parked_and_draw();
 
         let final_rope = Rope::from_str(&source);
         let mut fresh = SyntaxHighlighter::new("rust");

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_component::{
     Disableable, TitleBar,
@@ -46,7 +49,7 @@ impl Render for Controls {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn kit_controls_use_native_events_and_report_state(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, handle_content) =
@@ -112,7 +115,7 @@ impl Render for PopoverKeyboard {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn popover_content_keeps_keyboard_activation_and_text_input(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for activation in ["enter", "space"] {
@@ -170,7 +173,7 @@ impl Render for NamedButton {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn button_reports_accessibility_name_without_claiming_visible_text(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedButton));
@@ -199,7 +202,7 @@ impl Render for NamedClipboard {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clipboard_reports_default_and_explicit_accessibility_names(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedClipboard));
@@ -233,7 +236,7 @@ impl Render for NamedDropdownButtons {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn dropdown_button_names_its_menu_trigger(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| NamedDropdownButtons));
@@ -267,7 +270,7 @@ impl Render for ScrollFocus {
             .track_focus(&self.focus)
     }
 }
-#[gpui_kit::test]
+#[gpui::test]
 fn scrollable_elements_forward_observed_focus_binding(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
@@ -319,7 +322,7 @@ impl Render for Progresses {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn progress_and_progress_circle_are_observable(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Progresses));
@@ -345,7 +348,7 @@ impl Render for WindowWithTitleBar {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn title_bar_and_window_controls_are_observable(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(400.))), |_, cx| {

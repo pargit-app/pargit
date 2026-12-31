@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 #[path = "input/completions.rs"]
 mod completions;
@@ -75,7 +78,7 @@ fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_kit::base::Root>, Entit
     })
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn text_goes_only_to_the_focused_input(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -98,7 +101,7 @@ fn text_goes_only_to_the_focused_input(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn readonly_and_disabled_inputs_reject_native_typing(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     for disabled in [false, true] {
@@ -123,7 +126,7 @@ fn readonly_and_disabled_inputs_reject_native_typing(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn masked_input_handles_typing_without_reporting_secret_value(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -154,7 +157,7 @@ impl Render for Cleanable {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clear_button_is_named(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
@@ -183,7 +186,7 @@ impl Render for Prompted {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, None, |window, cx| {
@@ -201,7 +204,7 @@ fn placeholder_is_read_from_the_editor_and_is_not_a_value(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn masked_input_is_a_password_field(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -215,7 +218,7 @@ fn masked_input_is_a_password_field(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn mask_toggle_is_named_for_the_action_it_takes(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -233,7 +236,7 @@ fn mask_toggle_is_named_for_the_action_it_takes(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn existing_gpui_keyboard_editing_updates_observed_value(cx: &mut TestAppContext) {
     let (handle, handle_content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -295,7 +298,7 @@ fn scoped_inputs(
     })
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_keyboard_uses_the_focused_input_in_the_selected_scope(cx: &mut TestAppContext) {
     let (handle, _) = scoped_inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -323,7 +326,7 @@ fn scoped_keyboard_uses_the_focused_input_in_the_selected_scope(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_keyboard_rejects_focus_outside_the_selected_scope(cx: &mut TestAppContext) {
     let (handle, _) = scoped_inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {

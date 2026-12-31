@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::time::Duration;
 use std::{cell::Cell, ops::Range, rc::Rc};
 
@@ -1280,7 +1283,7 @@ where
             .test_support()
             .role(Role::ListItem)
             .when_some(accessibility_label, |this, label| this.aria_label(label))
-            .aria_position_in_set(position_in_set)
+            .aria_position_in_set(position_in_set + 1)
             .aria_size_of_set(total_items)
             .aria_selected(selected)
             .w_full()
@@ -1654,6 +1657,9 @@ where
 
 #[cfg(test)]
 mod measurement_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::list::ListItem;
     use gpui::{Element, TestAppContext};
@@ -1702,7 +1708,7 @@ mod measurement_tests {
     #[gpui::test]
     fn scroll_bounce_list_accepts_a_reverse_wheel_during_return(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| {
             BounceList(cx.new(|cx| ListState::new(Delegate { counts: vec![40] }, window, cx)))
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -1738,7 +1744,7 @@ mod measurement_tests {
     #[gpui::test]
     fn scrolling_to_the_top_supersedes_a_pending_scroll(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -1790,7 +1796,7 @@ mod measurement_tests {
         cx.update(crate::init);
         for (hold, expected_short) in [(false, px(36.)), (true, px(200.))] {
             let height = std::rc::Rc::new(std::cell::Cell::new(px(0.)));
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let height = height.clone();
                 move |window, cx| HeightProbe {
                     list: cx.new(|cx| ListState::new(Delegate { counts: vec![40] }, window, cx)),
@@ -1829,7 +1835,7 @@ mod measurement_tests {
         use crate::searchable_list::{SearchableVec, adapter::SearchableListAdapter};
 
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -1874,7 +1880,7 @@ mod measurement_tests {
     #[gpui::test]
     fn measures_an_existing_row_when_the_requested_item_is_absent(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -1931,7 +1937,7 @@ mod measurement_tests {
     #[gpui::test]
     fn list_state_has_list_role(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -2002,7 +2008,7 @@ mod measurement_tests {
     #[gpui::test]
     fn measures_section_chrome_from_a_section_that_renders(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -2045,7 +2051,7 @@ mod measurement_tests {
     #[gpui::test]
     fn list_rows_are_numbered_across_sections(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.draw(
             gpui::point(px(0.), px(0.)),
             size(px(300.), px(300.)),
@@ -2078,6 +2084,9 @@ mod measurement_tests {
 
 #[cfg(test)]
 mod search_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{TestAppContext, VisualTestContext};
 
     use super::*;
@@ -2132,7 +2141,7 @@ mod search_tests {
     #[gpui::test]
     fn going_back_to_the_previous_query_searches_it_again(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         let list = cx.update(|window, cx| {
             cx.new(|cx| ListState::new(SlowSearch::default(), window, cx).searchable(true))
         });
@@ -2141,7 +2150,7 @@ mod search_tests {
                 let input = list.read(cx).query_input.clone();
                 input.update(cx, |input, cx| input.replace_all(query, window, cx));
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         let shown = |cx: &mut VisualTestContext| {
             cx.executor().advance_clock(Duration::from_secs(1));
@@ -2160,6 +2169,9 @@ mod search_tests {
 
 #[cfg(all(test, feature = "test-support"))]
 mod multiple_selection_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{Modifiers, MouseDownEvent, MouseUpEvent, TestAppContext, VisualTestContext};
@@ -2304,7 +2316,7 @@ mod multiple_selection_tests {
     ) {
         cx.update(crate::init);
         let events = Rc::new(RefCell::new(Events::default()));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let events = events.clone();
             move |window, cx| {
                 let list = cx.new(|cx| ListState::new(delegate, window, cx).multiple(multiple));
@@ -2633,7 +2645,7 @@ mod multiple_selection_tests {
                 list.update(cx, |list, cx| list.set_query(query, window, cx));
                 window.draw(cx).clear(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             list.read_with(cx, |list, _| list.selected_index())
         };
 

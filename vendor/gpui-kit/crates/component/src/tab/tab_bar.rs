@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -1410,6 +1413,9 @@ impl TabReveal {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{
         cell::{Cell, RefCell},
         rc::Rc,
@@ -1458,7 +1464,7 @@ mod tests {
         cx.update(crate::theme::init);
         let child_clicks = Rc::new(Cell::new(0));
         let group_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let child_clicks = child_clicks.clone();
             let group_clicks = group_clicks.clone();
             move |_, _| Harness {
@@ -1550,7 +1556,7 @@ mod tests {
     #[gpui::test]
     fn overflow_menu_shows_only_when_tabs_do_not_fit(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, _| OverflowHarness { tabs: 2 });
+        let (view, cx) = cx.add_window_view_leaked(|_, _| OverflowHarness { tabs: 2 });
         let settle = |cx: &mut gpui::VisualTestContext| {
             for _ in 0..3 {
                 cx.update(|window, cx| {
@@ -1559,7 +1565,7 @@ mod tests {
                     // that re-renders once the overflow changes.
                     window.simulate_next_frame(cx);
                 });
-                cx.run_until_parked();
+                cx.run_until_parked_and_draw();
             }
         };
         settle(cx);
@@ -1589,7 +1595,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Rc::new(RefCell::new(Vec::new()));
         let events = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             let events = events.clone();
             move |_, _| MenuHarness {
@@ -1609,10 +1615,10 @@ mod tests {
             modifiers: Modifiers::default(),
             click_count: 1,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         activate(cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (clicks.borrow().clone(), events.borrow().clone())
     }
 
@@ -1685,7 +1691,7 @@ mod tests {
     #[gpui::test]
     fn prefix_content_and_suffix_keep_their_order(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
-        let (_, cx) = cx.add_window_view(|_, _| ContentHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| ContentHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let prefix = cx.debug_bounds("tab-prefix").unwrap();
@@ -1721,7 +1727,7 @@ mod tests {
             gpui_base::LayoutDirection::Rtl.set_global(cx);
         });
         for suffix in [false, true] {
-            let (_, cx) = cx.add_window_view(|_, _| DirectionHarness { suffix });
+            let (_, cx) = cx.add_window_view_leaked(|_, _| DirectionHarness { suffix });
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             let first = cx.debug_bounds("rtl-tab-0").unwrap();
@@ -1844,7 +1850,7 @@ mod tests {
     }
 
     fn draw(cx: &mut gpui::VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -1852,7 +1858,7 @@ mod tests {
     fn scrolling_to_a_tab_uses_logical_tab_indices(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| ScrollHarness { scroll_handle }
         });
@@ -1883,7 +1889,7 @@ mod tests {
     fn scrolling_to_a_new_tab_preserves_the_explicit_target(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| DynamicScrollHarness {
                 scroll_handle,
@@ -1922,7 +1928,7 @@ mod tests {
             (Size::Large, px(4.)),
         ] {
             let scroll_handle = ScrollHandle::new();
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let scroll_handle = scroll_handle.clone();
                 move |_, _| DynamicScrollHarness {
                     scroll_handle,
@@ -1965,7 +1971,7 @@ mod tests {
     fn closing_an_unselected_trailing_tab_preserves_manual_scrolling(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| ManualScrollHarness {
                 scroll_handle,
@@ -1994,7 +2000,7 @@ mod tests {
     fn changing_selection_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| ManualScrollHarness {
                 scroll_handle,
@@ -2022,7 +2028,7 @@ mod tests {
     fn changing_tab_labels_does_not_move_manual_scrolling(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| ManualScrollHarness {
                 scroll_handle,
@@ -2050,7 +2056,7 @@ mod tests {
     fn moving_the_tab_bar_preserves_manual_scrolling(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| ManualScrollHarness {
                 scroll_handle,
@@ -2117,7 +2123,7 @@ mod tests {
             TabVariant::Pill,
             TabVariant::Underline,
         ] {
-            let (_, cx) = cx.add_window_view(move |_, _| FlexHarness { variant });
+            let (_, cx) = cx.add_window_view_leaked(move |_, _| FlexHarness { variant });
             draw(cx);
             draw(cx);
 
@@ -2164,7 +2170,7 @@ mod tests {
     #[gpui::test]
     fn a_folder_fill_is_as_wide_as_its_tab(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
-        let (_, cx) = cx.add_window_view(|_, _| CappedFolderHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| CappedFolderHarness);
         draw(cx);
         let tab = cx.debug_bounds("capped-tab").unwrap();
         assert_eq!(tab.size.width, px(120.));
@@ -2225,7 +2231,7 @@ mod tests {
             crate::theme::init(cx);
             cx.set_reduce_motion(reduce_motion);
         });
-        let (_, cx) = cx.add_window_view(move |_, _| ClickRevealHarness {
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| ClickRevealHarness {
             group_handler,
             scroll_handle,
         });
@@ -2374,7 +2380,7 @@ mod tests {
         ] {
             for tracked in [false, true] {
                 let scroll_handle = tracked.then(ScrollHandle::new);
-                let (_, cx) = cx.add_window_view({
+                let (_, cx) = cx.add_window_view_leaked({
                     let scroll_handle = scroll_handle.clone();
                     move |_, _| WheelHarness {
                         scroll_handle,
@@ -2519,7 +2525,7 @@ mod tests {
                     ),
                     _ => WheelParent::Scrollable,
                 };
-                let (_, cx) = cx.add_window_view({
+                let (_, cx) = cx.add_window_view_leaked({
                     let scroll_handle = scroll_handle.clone();
                     let parent = parent.clone();
                     move |_, _| NestedWheelHarness {
@@ -2594,7 +2600,7 @@ mod tests {
         cx.update(crate::theme::init);
         for (font_size, line_height) in [(px(12.), px(18.)), (px(24.), px(48.))] {
             let scroll_handle = ScrollHandle::new();
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let scroll_handle = scroll_handle.clone();
                 move |_, _| WheelLineHeightHarness {
                     scroll_handle,
@@ -2681,7 +2687,7 @@ mod tests {
     fn vertical_mouse_wheel_respects_the_viewport_and_occluding_surfaces(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let scroll_handle = ScrollHandle::new();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| WheelHitboxHarness {
                 scroll_handle,
@@ -2770,7 +2776,7 @@ mod tests {
     /// data came, and draws the bar's first frame.
     fn show_late_bar(cx: &mut TestAppContext, width: Pixels) -> &mut gpui::VisualTestContext {
         cx.update(crate::theme::init);
-        let (view, cx) = cx.add_window_view(move |_, _| LateBar {
+        let (view, cx) = cx.add_window_view_leaked(move |_, _| LateBar {
             shown: false,
             width,
         });
@@ -2873,7 +2879,7 @@ mod tests {
     fn a_right_clicked_tab_opens_the_menu_built_for_it(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let closed = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let closed = closed.clone();
             move |_, _| ContextMenuHarness { closed }
         });
@@ -2881,12 +2887,12 @@ mod tests {
         let press = cx.debug_bounds("Second-tab").unwrap().center();
         cx.simulate_mouse_down(press, MouseButton::Right, Default::default());
         cx.simulate_mouse_up(press, MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let item = point(press.x + px(30.), press.y + px(17.));
         cx.simulate_mouse_move(item, None, Default::default());
         cx.simulate_click(item, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(*closed.borrow(), [1]);
     }
 
@@ -2972,7 +2978,7 @@ mod tests {
     ) {
         cx.update(crate::theme::init);
         let calls = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let calls = calls.clone();
             move |_, _| DragHarness { calls }
         });
@@ -2994,7 +3000,7 @@ mod tests {
         cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
         cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
         cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     /// A drop resolves the half of the target the pointer let go on, and a
@@ -3036,7 +3042,7 @@ mod tests {
             "A label that is far longer than any drag preview should ever be allowed to grow",
         ]
         .map(|label| {
-            let (_, cx) = cx.add_window_view(|_, _| OneTab(label));
+            let (_, cx) = cx.add_window_view_leaked(|_, _| OneTab(label));
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let from = cx.debug_bounds("tab").unwrap().center();
             cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
@@ -3146,7 +3152,7 @@ mod tests {
 
         cx.update(crate::theme::init);
         let calls = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let calls = calls.clone();
             move |_, _| TwoBars { calls }
         });
@@ -3176,7 +3182,7 @@ mod tests {
             gpui_base::LayoutDirection::Rtl.set_global(cx);
         });
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| DynamicScrollHarness {
                 scroll_handle,
@@ -3236,7 +3242,7 @@ mod tests {
             cx.set_reduce_motion(true);
         });
         let scroll_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll_handle = scroll_handle.clone();
             move |_, _| WideRevealHarness { scroll_handle }
         });
@@ -3305,7 +3311,7 @@ mod tests {
             crate::theme::init(cx);
             LayoutDirection::Rtl.set_global(cx);
         });
-        let (view, cx) = cx.add_window_view(move |_, _| RtlIndicatorHarness {
+        let (view, cx) = cx.add_window_view_leaked(move |_, _| RtlIndicatorHarness {
             variant,
             widths: widths.to_vec(),
             selected,

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{panic::Location, rc::Rc};
 
 use gpui::{
@@ -211,6 +214,9 @@ impl RenderOnce for Breadcrumb {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Element as _;
 
@@ -244,7 +250,7 @@ mod tests {
     fn a_disabled_breadcrumb_item_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| Probe { nodes }
         });
@@ -260,7 +266,7 @@ mod tests {
     #[gpui::test]
     fn a_breadcrumb_is_a_navigation_landmark(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let element = Breadcrumb::new()
                 .child("Home")
@@ -285,7 +291,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -308,7 +314,7 @@ mod tests {
     #[gpui::test]
     fn a_breadcrumb_item_exposes_its_label(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             let mut node = gpui::accesskit::Node::new(Role::Unknown);
             BreadcrumbItem::new("Documents")

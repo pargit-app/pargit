@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::{
@@ -75,7 +78,7 @@ fn undo(window: &mut Window, cx: &mut App) {
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn multiline_composition_undo_restores_backward_unicode_selection(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for editor in [false, true] {
@@ -129,7 +132,7 @@ fn multiline_composition_undo_restores_backward_unicode_selection(cx: &mut TestA
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn readonly_multiline_rejects_composition_and_keeps_committed_history(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for editor in [false, true] {
@@ -185,7 +188,7 @@ fn readonly_multiline_rejects_composition_and_keeps_committed_history(cx: &mut T
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn preedit_uses_utf16_and_whole_text_commit_replaces_it(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, field) = common::open_window(cx, None, |window, cx| {
@@ -211,7 +214,7 @@ fn preedit_uses_utf16_and_whole_text_commit_replaces_it(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unmark_retains_text_and_empty_preedit_cancels(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, field) = common::open_window(cx, None, |window, cx| {

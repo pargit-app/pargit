@@ -1,5 +1,8 @@
 //! The gpui-component appearance for the dock area: the outer frame, the
 //! split frames, and one dock's chrome.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{rc::Rc, sync::Arc};
 
@@ -269,6 +272,9 @@ fn finish_dock_resize(dock: &DockContext, shared: &SkinShared, window: &mut Wind
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::rc::Rc;
 
     use gpui::{
@@ -330,7 +336,7 @@ mod tests {
         let probe = measured.clone();
         let centre = Rc::new(Cell::new(gpui::Size::default()));
         let centre_probe = centre.clone();
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(Rc::new(ChromelessDockSkin))
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -350,7 +356,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Right, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             area.update(cx, |area, cx| {
                 if !area.is_dock_open(DockPlacement::Right) {
@@ -358,7 +364,7 @@ mod tests {
                 }
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let dock = measured.get().width;
@@ -391,7 +397,7 @@ mod tests {
 
     fn area_with_side_docks(cx: &mut TestAppContext) -> (Entity<DockArea>, &mut VisualTestContext) {
         cx.update(|cx| crate::init(cx));
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -416,7 +422,7 @@ mod tests {
                 );
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         (area, cx)
     }
 
@@ -454,7 +460,7 @@ mod tests {
             MouseButton::Left,
             Modifiers::none(),
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let (left, right) = cx.update(|_, cx| {
             let area = area.read(cx);
@@ -518,7 +524,7 @@ mod tests {
         let events = count_layout_changes(&area, cx);
         let release = |cx: &mut VisualTestContext, x: f32| {
             cx.simulate_mouse_up(point(px(x), px(300.)), MouseButton::Left, Modifiers::none());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
 
         drag_left_handle(cx, &[240., 200.]);
@@ -541,7 +547,7 @@ mod tests {
         for x in [260., 300.] {
             cx.simulate_mouse_move(point(px(x), px(300.)), None, Modifiers::none());
         }
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             cx.update(|_, cx| area.read(cx).dock_size(DockPlacement::Left)),
@@ -558,7 +564,7 @@ mod tests {
     #[gpui::test]
     fn dragging_the_bottom_dock_closed_and_open_reports_each_toggle(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -586,7 +592,7 @@ mod tests {
             })
             .detach();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let drag = |cx: &mut VisualTestContext, ys: &[f32]| {
             cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -608,7 +614,7 @@ mod tests {
                 MouseButton::Left,
                 Modifiers::none(),
             );
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
 
         // A resize that keeps the dock open is not a toggle.
@@ -632,7 +638,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(|cx| crate::init(cx));
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             DockArea::new("test", None, window, cx).with_renderer(DockSkin::new(cx))
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -652,7 +658,7 @@ mod tests {
                 area.set_dock_size(DockPlacement::Bottom, px(200.), window, cx);
             });
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let drag = |cx: &mut VisualTestContext, ys: &[f32]| {
             cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -674,7 +680,7 @@ mod tests {
                 MouseButton::Left,
                 Modifiers::none(),
             );
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
         let bottom = |cx: &mut VisualTestContext| {
             cx.update(|_, cx| {
@@ -708,7 +714,7 @@ mod tests {
     fn a_closed_bottom_dock_takes_no_space_without_its_tab_bar(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let mut skin = None;
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             let this = DockSkin::new(cx);
             skin = Some(this.clone());
             DockArea::new("test", None, window, cx).with_renderer(this)
@@ -733,7 +739,7 @@ mod tests {
             });
         });
         let draw = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
         };
         draw(cx);
@@ -754,7 +760,7 @@ mod tests {
     fn dragging_a_zero_strip_bottom_dock_to_the_bottom_recovers(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let mut skin = None;
-        let (area, cx) = cx.add_window_view(|window, cx| {
+        let (area, cx) = cx.add_window_view_leaked(|window, cx| {
             let this = DockSkin::new(cx);
             skin = Some(this.clone());
             DockArea::new("test", None, window, cx).with_renderer(this)
@@ -781,7 +787,7 @@ mod tests {
         });
 
         let draw = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
         };
         let drag_step = |cx: &mut VisualTestContext, y: f32| {

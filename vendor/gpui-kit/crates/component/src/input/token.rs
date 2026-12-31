@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use super::InlineTokenContext;
 use crate::{ActiveTheme as _, Disableable, Icon, Selectable, StyledExt as _};
 use gpui::{
@@ -103,6 +106,9 @@ impl RenderOnce for InputToken {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::InputToken;
     use crate::{Disableable as _, IconName, Selectable as _};
 
@@ -120,6 +126,9 @@ mod tests {
 
     #[cfg(feature = "test-support")]
     mod rendering {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use super::*;
         use crate::input::{InlineToken, Input, InputState};
         use gpui::{
@@ -174,7 +183,7 @@ mod tests {
         #[gpui::test]
         fn label_renders_outside_an_input(cx: &mut TestAppContext) {
             cx.update(crate::init);
-            let (_, cx) = cx.add_window_view(|_, _| Standalone);
+            let (_, cx) = cx.add_window_view_leaked(|_, _| Standalone);
             cx.update(|window, cx| window.draw(cx).clear(cx));
             // One line of the surrounding text, unless the caller sets a height.
             assert_eq!(size(cx, "line").height, px(24.));

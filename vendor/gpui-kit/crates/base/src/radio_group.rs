@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -346,6 +349,9 @@ fn radio_group(base: Stateful<Div>, axis: Axis) -> Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::Radio;
     use gpui::{Context, Render, TestAppContext, VisualTestContext, px};
@@ -364,7 +370,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| Probe);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Probe);
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let json = cx
@@ -434,7 +440,7 @@ mod tests {
         }
 
         fn checked(&mut self) -> Option<usize> {
-            self.cx.run_until_parked();
+            self.cx.run_until_parked_and_draw();
             self.view.read_with(self.cx, |this, _| this.checked)
         }
 
@@ -458,7 +464,7 @@ mod tests {
 
     fn fixture(cx: &mut TestAppContext, axis: Axis, checked: Option<usize>) -> Fixture<'_> {
         let changes: Rc<RefCell<Vec<usize>>> = Rc::default();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |window, cx| {
                 let before = cx.focus_handle().tab_stop(true);
@@ -566,7 +572,7 @@ mod tests {
     #[gpui::test]
     fn first_frame_schedules_a_refresh_to_install_the_tab_stop(cx: &mut TestAppContext) {
         let changes: Rc<RefCell<Vec<usize>>> = Rc::default();
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |window, cx| {
                 let before = cx.focus_handle().tab_stop(true);
@@ -582,13 +588,13 @@ mod tests {
         });
         let after = view.read_with(cx, |this, _| this.after.clone());
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let scheduled = cx.update(|window, cx| window.simulate_next_frame(cx));
         assert!(
             scheduled > 0,
             "prepaint must schedule a follow-up frame when the tab stop changes"
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             cx.update(|window, cx| window.simulate_next_frame(cx)),
             0,

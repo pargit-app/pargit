@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::Corners;
 use gpui::InteractiveElement;
 use gpui::ParentElement;
@@ -269,6 +272,9 @@ impl RenderOnce for ButtonGroup {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::Selectable as _;
     use gpui::{
@@ -316,7 +322,7 @@ mod tests {
         cx.update(crate::init);
         let child_clicks = Rc::new(Cell::new(0));
         let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let child_clicks = child_clicks.clone();
             let group_changes = changes.clone();
             move |_, _| GroupHarness {
@@ -435,7 +441,7 @@ mod tests {
 
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, _| DisabledOrderHarness(clicks)
         });

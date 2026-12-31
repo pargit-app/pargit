@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use super::*;
 use crate::{
     Root,
@@ -78,7 +81,7 @@ fn setup(cx: &mut TestAppContext) -> (Entity<SettingsHost>, &mut VisualTestConte
         SettingPage::new("Editor").group(SettingGroup::new().item(item("theme editor"))),
     ];
     let mut host = None;
-    let (_, cx) = cx.add_window_view(|window, cx| {
+    let (_, cx) = cx.add_window_view_leaked(|window, cx| {
         let view = cx.new(|_| SettingsHost {
             pages,
             state: None,
@@ -93,7 +96,7 @@ fn setup(cx: &mut TestAppContext) -> (Entity<SettingsHost>, &mut VisualTestConte
 }
 
 fn draw(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
@@ -470,7 +473,7 @@ fn group_variant_overrides_the_settings_default(cx: &mut TestAppContext) {
     });
 
     let open_window = |pages, outline, cx: &mut TestAppContext| {
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|_| VariantHost { pages, outline });
             Root::new(view, window, cx)
         });
@@ -561,7 +564,7 @@ fn an_application_state_selects_searches_and_reads_the_page(cx: &mut TestAppCont
         SettingPage::new("Editor").group(SettingGroup::new().item(item("theme editor"))),
     ];
     let mut state = None;
-    let (_, cx) = cx.add_window_view(|window, cx| {
+    let (_, cx) = cx.add_window_view_leaked(|window, cx| {
         let settings = cx.new(|cx| SettingsState::new(window, cx));
         state = Some(settings.clone());
         let view = cx.new(|_| StateHost {
@@ -669,7 +672,7 @@ impl Render for SectionsHost {
 fn the_arrow_keys_move_across_the_sidebar_sections(cx: &mut TestAppContext) {
     cx.update(crate::init);
     let mut state = None;
-    let (_, cx) = cx.add_window_view(|window, cx| {
+    let (_, cx) = cx.add_window_view_leaked(|window, cx| {
         let host = cx.new(|cx| SectionsHost {
             state: cx.new(|cx| SettingsState::new(window, cx)),
         });
@@ -712,7 +715,7 @@ fn the_state_observer_follows_the_search_box(cx: &mut TestAppContext) {
         SettingPage::new("Editor").group(SettingGroup::new().item(item("theme editor"))),
     ];
     let mut state = None;
-    let (_, cx) = cx.add_window_view(|window, cx| {
+    let (_, cx) = cx.add_window_view_leaked(|window, cx| {
         let settings = cx.new(|cx| SettingsState::new(window, cx));
         state = Some(settings.clone());
         let view = cx.new(|_| StateHost {
@@ -1241,7 +1244,7 @@ fn searchable_false_leaves_out_the_search_field(cx: &mut TestAppContext) {
     }
 
     fn text_inputs(searchable: bool, cx: &mut TestAppContext) -> usize {
-        let (_, cx) = cx.add_window_view(move |_, _| Host(searchable));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Host(searchable));
         cx.simulate_accessibility_activation();
         draw(cx);
         let tree = cx
@@ -1281,7 +1284,7 @@ fn without_the_search_field_the_state_focuses_the_pages(cx: &mut TestAppContext)
 
     cx.update(crate::init);
     let mut state = None;
-    let (_, cx) = cx.add_window_view(|window, cx| {
+    let (_, cx) = cx.add_window_view_leaked(|window, cx| {
         let host = cx.new(|cx| Host(cx.new(|cx| SettingsState::new(window, cx))));
         state = Some(host.read(cx).0.clone());
         Root::new(host, window, cx)

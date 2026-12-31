@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 
 use gpui_kit::component::radio::{Radio, RadioGroup};
@@ -37,7 +40,7 @@ impl Render for DeliveryPreferences {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_radio_queries_follow_controlled_selection_without_changing_other_groups(
     cx: &mut TestAppContext,
 ) {
@@ -88,7 +91,7 @@ fn scoped_radio_queries_follow_controlled_selection_without_changing_other_group
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scoped_radio_activation_respects_item_and_group_disabled_states(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, view) = common::open_window(cx, Some(size(px(400.), px(400.))), |_, cx| {

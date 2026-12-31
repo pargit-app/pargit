@@ -1,4 +1,7 @@
 //! Real searchable controls: native input, filtering, selection and owner callbacks.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     Disableable, IndexPath, Root,
@@ -97,7 +100,7 @@ fn palette(cx: &mut TestAppContext) -> (gpui_kit::WindowHandle<Root>, Entity<Pal
     (window, view)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn command_skips_disabled_rows_wraps_and_confirms_original_index(cx: &mut TestAppContext) {
     let (handle, view) = palette(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -112,7 +115,7 @@ fn command_skips_disabled_rows_wraps_and_confirms_original_index(cx: &mut TestAp
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         assert_eq!(view.read(cx).confirmed, vec![IndexPath::new(2)]);
         assert_eq!(view.read(cx).saves, 1);
@@ -121,7 +124,7 @@ fn command_skips_disabled_rows_wraps_and_confirms_original_index(cx: &mut TestAp
         window.click(IndexPath::new(0), cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         assert_eq!(
             view.read(cx).confirmed,
@@ -132,7 +135,7 @@ fn command_skips_disabled_rows_wraps_and_confirms_original_index(cx: &mut TestAp
 
 /// A row's text isn't an accessibility node of its own, so each row is named
 /// after its item, and a screen reader doesn't read a list of blank options.
-#[gpui_kit::test]
+#[gpui::test]
 fn command_rows_are_named_after_their_items(cx: &mut TestAppContext) {
     let (handle, _) = palette(cx);
     cx.update_window(handle.into(), |_, window, _| {
@@ -145,7 +148,7 @@ fn command_rows_are_named_after_their_items(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn command_search_name_is_independent_of_its_placeholder(cx: &mut TestAppContext) {
     let (handle, view) = palette(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -198,12 +201,12 @@ fn command_search_name_is_independent_of_its_placeholder(cx: &mut TestAppContext
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn command_searches_unicode_keywords_and_escape_clears_before_cancel(cx: &mut TestAppContext) {
     let (handle, view) = palette(cx);
     cx.update_window(handle.into(), |_, window, cx| window.input("保存", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find(IndexPath::new(0)).is_none());
@@ -212,14 +215,14 @@ fn command_searches_unicode_keywords_and_escape_clears_before_cancel(cx: &mut Te
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         assert_eq!(view.read(cx).confirmed, vec![IndexPath::new(2)]);
         assert_eq!(view.read(cx).saves, 1);
     });
     cx.update_window(handle.into(), |_, window, cx| window.press("escape", cx))
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(view.read(cx).state.read(cx).query(cx), "");
@@ -234,13 +237,13 @@ fn command_searches_unicode_keywords_and_escape_clears_before_cancel(cx: &mut Te
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn command_empty_and_disabled_only_results_cannot_confirm(cx: &mut TestAppContext) {
     let (handle, view) = palette(cx);
     for query in ["missing", "Delete"] {
         cx.update_window(handle.into(), |_, window, cx| window.input(query, cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             assert_eq!(view.read(cx).state.read(cx).selected_index(), None);
@@ -253,11 +256,11 @@ fn command_empty_and_disabled_only_results_cannot_confirm(cx: &mut TestAppContex
             window.press("enter", cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|cx| assert!(view.read(cx).confirmed.is_empty()));
         cx.update_window(handle.into(), |_, window, cx| window.press("escape", cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 }
 
@@ -334,7 +337,7 @@ fn languages(
     (handle, view)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn combobox_filters_and_commits_single_selection(cx: &mut TestAppContext) {
     let (handle, view) = languages(cx, false, false);
     let id = cx.update(|cx| ("multi-combo-box", view.read(cx).state.entity_id()));
@@ -346,7 +349,7 @@ async fn combobox_filters_and_commits_single_selection(cx: &mut TestAppContext) 
         window.input("中文", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(view.read(cx).state.read(cx).query(cx), "中文");
@@ -369,7 +372,7 @@ async fn combobox_filters_and_commits_single_selection(cx: &mut TestAppContext) 
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn combobox_multiple_selection_toggles_and_confirms_on_escape(cx: &mut TestAppContext) {
     let (handle, view) = languages(cx, true, false);
     let id = cx.update(|cx| ("multi-combo-box", view.read(cx).state.entity_id()));
@@ -379,7 +382,7 @@ async fn combobox_multiple_selection_toggles_and_confirms_on_escape(cx: &mut Tes
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find(id).expanded(), Some(true));
@@ -388,7 +391,7 @@ async fn combobox_multiple_selection_toggles_and_confirms_on_escape(cx: &mut Tes
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert_eq!(
             view.read(cx).state.read(cx).selected_values(),
@@ -397,7 +400,7 @@ async fn combobox_multiple_selection_toggles_and_confirms_on_escape(cx: &mut Tes
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| window.press("escape", cx))
         .unwrap();
     cx.wait_for(handle.into(), Duration::from_secs(1), |window, _| {
@@ -419,7 +422,7 @@ async fn combobox_multiple_selection_toggles_and_confirms_on_escape(cx: &mut Tes
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn disabled_combobox_rejects_opening_and_emits_no_selection(cx: &mut TestAppContext) {
     let (handle, view) = languages(cx, false, true);
     let id = cx.update(|cx| ("multi-combo-box", view.read(cx).state.entity_id()));
@@ -430,7 +433,7 @@ fn disabled_combobox_rejects_opening_and_emits_no_selection(cx: &mut TestAppCont
         assert_eq!(window.find(id).expanded(), Some(false));
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         let view = view.read(cx);
         assert!(view.state.read(cx).selected_values().is_empty());
@@ -439,7 +442,7 @@ fn disabled_combobox_rejects_opening_and_emits_no_selection(cx: &mut TestAppCont
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn combobox_empty_search_cannot_select_and_can_recover(cx: &mut TestAppContext) {
     let (handle, view) = languages(cx, false, false);
     let id = cx.update(|cx| ("multi-combo-box", view.read(cx).state.entity_id()));
@@ -458,7 +461,7 @@ async fn combobox_empty_search_cannot_select_and_can_recover(cx: &mut TestAppCon
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         assert!(view.read(cx).state.read(cx).selected_values().is_empty());
         assert!(view.read(cx).changes.is_empty());
@@ -478,7 +481,7 @@ async fn combobox_empty_search_cannot_select_and_can_recover(cx: &mut TestAppCon
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         let view = view.read(cx);
         assert_eq!(view.state.read(cx).selected_value(), Some("Go"));
@@ -487,7 +490,7 @@ async fn combobox_empty_search_cannot_select_and_can_recover(cx: &mut TestAppCon
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn combobox_clear_button_updates_selection_without_reopening(cx: &mut TestAppContext) {
     let (handle, view) = languages(cx, false, false);
     let id = cx.update(|cx| ("multi-combo-box", view.read(cx).state.entity_id()));
@@ -497,7 +500,7 @@ fn combobox_clear_button_updates_selection_without_reopening(cx: &mut TestAppCon
         window.press("enter", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(view.read(cx).state.read(cx).selected_value(), Some("Rust"));
@@ -505,7 +508,7 @@ fn combobox_clear_button_updates_selection_without_reopening(cx: &mut TestAppCon
         assert_eq!(window.find(id).expanded(), Some(false));
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|cx| {
         let view = view.read(cx);
         assert!(view.state.read(cx).selected_values().is_empty());

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -82,7 +85,7 @@ fn test_diff_builder(cx: &mut TestAppContext) {
     assert!(compatibility.notice.is_some());
     assert!(compatibility.annotation_content.is_some());
 
-    let window = cx.add_empty_window();
+    let window = cx.add_empty_window_leaked();
     window.update(|window, cx| {
         let render = diff.header.content.as_ref().unwrap();
         let _ = render(&document, window, cx);
@@ -117,12 +120,12 @@ impl Render for Host {
 
 /// The text painted into a window showing the diff.
 fn painted_texts(cx: &mut TestAppContext, state: Entity<DiffState>) -> Vec<String> {
-    let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view({
+    let (_, cx): (_, &mut VisualTestContext) = cx.add_window_view_leaked({
         let state = state.clone();
         move |_, _| Host { state }
     });
     for _ in 0..3 {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -195,9 +198,9 @@ fn painted_texts_with_notice(
     notice: NoticeRenderer,
 ) -> Vec<String> {
     let (_, cx): (_, &mut VisualTestContext) =
-        cx.add_window_view(move |_, _| NoticeHost { state, notice });
+        cx.add_window_view_leaked(move |_, _| NoticeHost { state, notice });
     for _ in 0..3 {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -299,9 +302,9 @@ fn card_width(
         false => annotation,
     };
     assert_eq!(annotation.is_full_width(), full_width);
-    let (_, cx) = cx.add_window_view(move |_, _| Annotated { state, annotation });
+    let (_, cx) = cx.add_window_view_leaked(move |_, _| Annotated { state, annotation });
     for _ in 0..3 {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });
@@ -347,9 +350,9 @@ fn a_full_width_annotation_is_shown_once_in_split_mode(cx: &mut TestAppContext) 
     });
     let position = DiffLinePosition::new("file.rs", DiffSide::Modified, 1);
     let annotation = DiffAnnotation::line("note", position).full_width();
-    let (_, cx) = cx.add_window_view(move |_, _| Annotated { state, annotation });
+    let (_, cx) = cx.add_window_view_leaked(move |_, _| Annotated { state, annotation });
     for _ in 0..3 {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             _ = window.draw(cx);
         });

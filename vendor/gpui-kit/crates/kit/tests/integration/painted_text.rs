@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::time::Duration;
 
 use crate::common;
@@ -36,13 +39,13 @@ impl Render for Painted {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn painted_text_and_alternative_text_are_observed(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| Painted)
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         let texts = texts(window);
@@ -91,7 +94,7 @@ impl Render for RichTooltips {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn rich_tooltips_paint_parsed_text(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let task = cx.update(|cx| {
@@ -99,7 +102,7 @@ fn rich_tooltips_paint_parsed_text(cx: &mut TestAppContext) {
             cx.new(|_| RichTooltips)
         })
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let (handle, _) = common::ready(task).unwrap();
 
     for (trigger, expected) in [
@@ -109,7 +112,7 @@ fn rich_tooltips_paint_parsed_text(cx: &mut TestAppContext) {
         cx.update_window(handle.into(), |_, window, cx| window.hover(trigger, cx))
             .unwrap();
         cx.executor().advance_clock(Duration::from_secs(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             let painted = texts(window);
@@ -124,13 +127,13 @@ fn rich_tooltips_paint_parsed_text(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn each_frame_replaces_the_text_of_the_last(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| Painted)
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         // GPUI Fast draws an unchanged Root again from its last frame without
         // rendering it, so it would not start the frame. Like a cached view,
@@ -166,13 +169,13 @@ impl Render for NestedList {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_paragraph_after_a_sub_list_takes_no_marker_of_its_own(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {
         cx.new(|_| NestedList)
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.draw(cx).clear(cx);
         let texts = texts(window);
@@ -209,7 +212,7 @@ impl Render for Labels {
 /// Plain text is not in the accessibility tree, so a label is a `Label` node
 /// whose value is its text. A masked label keeps its text out of the tree, and
 /// labels built by one line in a loop are told apart by their ids.
-#[gpui_kit::test]
+#[gpui::test]
 fn labels_expose_their_text_to_assistive_technology(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
     let (handle, _) = common::open_window(cx, Some(size(px(600.), px(500.))), |_, cx| {

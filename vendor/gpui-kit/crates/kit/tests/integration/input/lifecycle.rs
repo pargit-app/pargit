@@ -1,4 +1,7 @@
 //! Shared contracts at the styled Input, Textarea and Editor boundaries.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_kit::{
     App, AppContext, ClipboardItem, Context, ElementId, ElementInputHandler, Entity, InputHandler,
     Render, Subscription, TestAppContext, Window, WindowHandle,
@@ -153,7 +156,7 @@ fn select_all(window: &mut Window, cx: &mut App) {
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn component_ids_expose_live_text_semantics_without_labels(cx: &mut TestAppContext) {
     for custom_ids in [false, true] {
         let (handle, fields, _) = mount(cx);
@@ -225,7 +228,7 @@ fn component_ids_expose_live_text_semantics_without_labels(cx: &mut TestAppConte
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn switching_between_input_textarea_and_editor_routes_text_to_current_focus(
     cx: &mut TestAppContext,
 ) {
@@ -246,7 +249,7 @@ fn switching_between_input_textarea_and_editor_routes_text_to_current_focus(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn parent_rerender_preserves_each_controls_focus_and_unicode_selection(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     for id in ids {
@@ -270,7 +273,7 @@ fn parent_rerender_preserves_each_controls_focus_and_unicode_selection(cx: &mut 
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn readonly_transition_keeps_selection_copyable_and_reenable_restores_editing(
     cx: &mut TestAppContext,
 ) {
@@ -314,20 +317,20 @@ fn readonly_transition_keeps_selection_copyable_and_reenable_restores_editing(
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn focus_and_blur_events_fire_once_per_transition_across_all_controls(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     // GPUI delivers focus/blur subscriptions only for an active platform window.
     cx.update_window(handle.into(), |_, window, _| window.activate_window())
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let mut expected = [[0; 2]; 3];
     for ix in [0, 1, 2, 0] {
         cx.update_window(handle.into(), |_, window, cx| {
             window.click(ids[ix].clone(), cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         expected[ix][0] += 1;
         assert_eq!(
             fields.read_with(cx, |fields, _| fields.focus_events),
@@ -344,7 +347,7 @@ fn focus_and_blur_events_fire_once_per_transition_across_all_controls(cx: &mut T
             assert_eq!(window.find(ids[ix].clone()).focused(), Some(true));
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             fields.read_with(cx, |fields, _| fields.focus_events),
             expected
@@ -352,7 +355,7 @@ fn focus_and_blur_events_fire_once_per_transition_across_all_controls(cx: &mut T
 
         cx.update_window(handle.into(), |_, window, cx| window.blur(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         expected[ix][1] += 1;
         assert_eq!(
             fields.read_with(cx, |fields, _| fields.focus_events),
@@ -371,7 +374,7 @@ fn focus_and_blur_events_fire_once_per_transition_across_all_controls(cx: &mut T
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn disabling_focused_controls_blocks_edits_and_click_focus_until_reenabled(
     cx: &mut TestAppContext,
 ) {
@@ -402,7 +405,7 @@ fn disabling_focused_controls_blocks_edits_and_click_focus_until_reenabled(
             window.blur(cx);
         })
         .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.click(id.clone(), cx);
             assert_eq!(window.find(id.clone()).focused(), Some(false));
@@ -427,7 +430,7 @@ fn disabling_focused_controls_blocks_edits_and_click_focus_until_reenabled(
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unmounting_focused_controls_removes_targets_and_remount_keeps_retained_values(
     cx: &mut TestAppContext,
 ) {
@@ -466,7 +469,7 @@ fn unmounting_focused_controls_removes_targets_and_remount_keeps_retained_values
     });
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn closing_window_releases_input_textarea_and_editor_states(cx: &mut TestAppContext) {
     let (handle, fields, ids) = mount(cx);
     let (input, textarea, editor) = fields.read_with(cx, |fields, _| {
@@ -483,14 +486,14 @@ fn closing_window_releases_input_textarea_and_editor_states(cx: &mut TestAppCont
         }
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     // Release the fixture's strong owner before closing the window. GPUI
     // disposes dropped entities while flushing an app update; draining the
     // executor alone does not dispose a parent dropped after that update.
     drop(fields);
     cx.update_window(handle.into(), |_, window, _| window.remove_window())
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert!(
         input.upgrade().is_none(),
         "closed Input state must be released"

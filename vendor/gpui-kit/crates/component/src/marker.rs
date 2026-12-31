@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::LogicalStyledExt as _;
 
 use crate::{
@@ -457,6 +460,9 @@ impl RenderOnce for MarkerContent {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[gpui::test]
@@ -464,7 +470,7 @@ mod tests {
         use gpui::{Element as _, accesskit};
 
         cx.update(crate::theme::init);
-        cx.add_empty_window().update(|window, cx| {
+        cx.add_empty_window_leaked().update(|window, cx| {
             let mut marker = Marker::new()
                 .id("step")
                 .role(Role::Status)

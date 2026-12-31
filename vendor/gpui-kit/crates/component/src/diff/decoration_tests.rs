@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -122,7 +125,7 @@ impl Render for Host {
 }
 
 fn draw(cx: &mut VisualTestContext) {
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| {
         _ = window.draw(cx);
     });
@@ -142,7 +145,7 @@ fn gutter_markers_activate_without_selecting_lines(cx: &mut TestAppContext) {
         )
     });
     let clicked = Rc::new(RefCell::new(Vec::new()));
-    let (_, cx) = cx.add_window_view({
+    let (_, cx) = cx.add_window_view_leaked({
         let state = state.clone();
         let clicked = clicked.clone();
         move |_, _| Host { state, clicked }

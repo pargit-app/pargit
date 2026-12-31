@@ -1,5 +1,8 @@
 //! Text selected across the rows of a virtual list, which draws only those in
 //! view.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{
     cell::{Cell, RefCell},
@@ -271,7 +274,7 @@ impl<V: Render> Fixture<V> {
 
     fn draw(&mut self) {
         self.cx.update(|window, cx| window.draw(cx).clear(cx));
-        self.cx.run_until_parked();
+        self.cx.run_until_parked_and_draw();
     }
 
     fn press(&mut self, position: Point<Pixels>) {
@@ -333,7 +336,7 @@ impl<V: Render> Fixture<V> {
         } else {
             "ctrl-c"
         });
-        self.cx.run_until_parked();
+        self.cx.run_until_parked_and_draw();
         let copied = self.cx.update(|_, cx| {
             cx.read_from_clipboard()
                 .and_then(|item| item.text())
@@ -385,7 +388,7 @@ fn lines(rows: impl IntoIterator<Item = usize>) -> String {
 
 const KINDS: [RowText; 3] = [RowText::Markdown, RowText::MarkdownState, RowText::Plain];
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_outlives_the_rows_at_its_ends(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -415,7 +418,7 @@ fn a_selection_outlives_the_rows_at_its_ends(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_keeps_the_characters_it_ends_at(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -436,7 +439,7 @@ fn a_selection_keeps_the_characters_it_ends_at(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_leaves_by_the_bottom_too(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -452,7 +455,7 @@ fn a_selection_leaves_by_the_bottom_too(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_drag_that_scrolls_selects_more_than_is_in_view(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -470,7 +473,7 @@ fn a_drag_that_scrolls_selects_more_than_is_in_view(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_drag_scrolled_back_drops_the_rows_past_the_pointer(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -486,7 +489,7 @@ fn a_drag_scrolled_back_drops_the_rows_past_the_pointer(cx: &mut TestAppContext)
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_of_different_heights_keep_their_selection(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::build(kind, true, true, cx);
@@ -503,7 +506,7 @@ fn rows_of_different_heights_keep_their_selection(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_removed_row_still_ends_the_selection(cx: &mut TestAppContext) {
     for kind in KINDS {
         let without = |removed: usize| (0..200).filter(|row| *row != removed).collect::<Vec<_>>();
@@ -545,7 +548,7 @@ fn a_removed_row_still_ends_the_selection(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_jump_past_every_row_in_view_clears_the_selection(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -556,7 +559,7 @@ fn a_jump_past_every_row_in_view_clears_the_selection(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_press_after_scrolling_starts_over(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -569,7 +572,7 @@ fn a_press_after_scrolling_starts_over(cx: &mut TestAppContext) {
 
 /// The rows between a row out of view and the one clicked may never have been
 /// selected, so there is no text of theirs to copy.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_shift_click_far_from_the_selection_starts_over(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -587,7 +590,7 @@ fn a_shift_click_far_from_the_selection_starts_over(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_drag_held_at_the_edge_scrolls_and_selects_every_row(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -597,7 +600,7 @@ fn a_drag_held_at_the_edge_scrolls_and_selects_every_row(cx: &mut TestAppContext
         list.move_to(point(px(400.), px(396.)));
         for _ in 0..400 {
             list.cx.executor().advance_clock(Duration::from_millis(16));
-            list.cx.run_until_parked();
+            list.cx.run_until_parked_and_draw();
             list.draw();
         }
         list.release(point(px(400.), px(396.)));
@@ -610,7 +613,7 @@ fn a_drag_held_at_the_edge_scrolls_and_selects_every_row(cx: &mut TestAppContext
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_touch_handle_drags_on_from_an_end_out_of_view(cx: &mut TestAppContext) {
     // `SelectableText` draws no handles.
     for kind in [RowText::Markdown, RowText::MarkdownState] {
@@ -654,7 +657,7 @@ fn a_touch_handle_drags_on_from_an_end_out_of_view(cx: &mut TestAppContext) {
 }
 
 /// The finger is on the handle, not on the text that the handle reaches.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_touch_handle_dragged_to_a_header_keeps_the_rows(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::MarkdownState] {
         let mut list = Fixture::build(kind, false, true, cx);
@@ -688,7 +691,7 @@ fn a_touch_handle_dragged_to_a_header_keeps_the_rows(cx: &mut TestAppContext) {
 
 /// Nothing tells for sure which list text is in that its row clips, so it is
 /// not followed out of view.
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_that_clip_their_text_end_the_selection_out_of_view(cx: &mut TestAppContext) {
     for kind in KINDS {
         for uneven in [false, true] {
@@ -708,7 +711,7 @@ fn rows_that_clip_their_text_end_the_selection_out_of_view(cx: &mut TestAppConte
 }
 
 /// The text over the list stays, but says nothing about where the rows went.
-#[gpui_kit::test]
+#[gpui::test]
 fn text_that_does_not_scroll_is_not_mistaken_for_a_row(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -727,7 +730,7 @@ fn text_that_does_not_scroll_is_not_mistaken_for_a_row(cx: &mut TestAppContext) 
 
 /// A scroll container that draws all of its rows drops one only when it is
 /// removed, in view or not.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_row_removed_out_of_view_of_a_plain_container_ends_the_selection(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -748,7 +751,7 @@ fn a_row_removed_out_of_view_of_a_plain_container_ends_the_selection(cx: &mut Te
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scrolling_something_else_leaves_the_rows_out_of_view_alone(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::build(kind, true, false, cx);
@@ -769,7 +772,7 @@ fn scrolling_something_else_leaves_the_rows_out_of_view_alone(cx: &mut TestAppCo
 
 /// Once a list scrolled rows out, others that go without a scroll may belong
 /// between those and the ones in view.
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_pushed_out_never_leave_a_hole(cx: &mut TestAppContext) {
     for kind in KINDS {
         for clipped in [false, true] {
@@ -812,7 +815,7 @@ fn rows_pushed_out_never_leave_a_hole(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_drag_goes_on_when_a_row_it_never_reached_is_pushed_out(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -828,7 +831,7 @@ fn a_drag_goes_on_when_a_row_it_never_reached_is_pushed_out(cx: &mut TestAppCont
 }
 
 /// A container as tall as its rows shrinks along when it loses the last one.
-#[gpui_kit::test]
+#[gpui::test]
 fn the_last_row_removed_ends_the_selection(cx: &mut TestAppContext) {
     for kind in KINDS {
         let mut list = Fixture::new(kind, cx);
@@ -845,7 +848,7 @@ fn the_last_row_removed_ends_the_selection(cx: &mut TestAppContext) {
 
 /// A row may hold text the selection passes beside, which is not highlighted
 /// and must not be copied once the row is out of view either.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_row_out_of_view_copies_only_what_it_had_highlighted(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let mut list = Fixture::page(
@@ -896,7 +899,7 @@ fn a_row_out_of_view_copies_only_what_it_had_highlighted(cx: &mut TestAppContext
 }
 
 /// Two lists that scroll together, as the sides of a diff.
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_of_a_list_beside_stay_out_of_the_selection(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let handle = UniformListScrollHandle::new();
@@ -1001,7 +1004,7 @@ fn bodies(rows: std::ops::RangeInclusive<usize>) -> String {
         .join("\n")
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn text_removed_outside_a_virtual_list_leaves_the_rest_selected(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         // At rest, scrolled so that its place is out of view once it is gone,
@@ -1039,7 +1042,7 @@ fn text_removed_outside_a_virtual_list_leaves_the_rest_selected(cx: &mut TestApp
 }
 
 /// The row is still drawn, so the line did not scroll out with it.
-#[gpui_kit::test]
+#[gpui::test]
 fn text_removed_from_a_row_in_view_leaves_the_rest_selected(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let thinking = Rc::new(Cell::new(6));
@@ -1071,7 +1074,7 @@ fn text_removed_from_a_row_in_view_leaves_the_rest_selected(cx: &mut TestAppCont
 }
 
 /// Rows leave by the side, each with lines above and below one another.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_outlives_the_columns_of_a_horizontal_list(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let handle = VirtualListScrollHandle::new();
@@ -1124,7 +1127,7 @@ fn a_selection_outlives_the_columns_of_a_horizontal_list(cx: &mut TestAppContext
 /// Text beside the list that stays where it is, or scrolls on its own, has
 /// other rows level with it after every scroll. What is copied is what is
 /// highlighted, until an end of the selection leaves.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_from_text_beside_the_list_does_not_follow_its_rows(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         for scrolls in [false, true] {
@@ -1182,7 +1185,7 @@ fn a_selection_from_text_beside_the_list_does_not_follow_its_rows(cx: &mut TestA
 
 /// Rows may be grouped by an element id of their own. Those of the same group
 /// that are still in view do not tell why one was dropped.
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_of_a_group_pushed_out_never_leave_a_hole(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let state = ListState::new(200, ListAlignment::Top, px(100.));
@@ -1215,7 +1218,7 @@ fn rows_of_a_group_pushed_out_never_leave_a_hole(cx: &mut TestAppContext) {
 }
 
 /// GPUI's `list` has no element id, so only their viewports tell two apart.
-#[gpui_kit::test]
+#[gpui::test]
 fn rows_of_a_list_below_stay_in_order(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let states =
@@ -1274,7 +1277,7 @@ fn rows_of_a_list_below_stay_in_order(cx: &mut TestAppContext) {
 
 /// Text in a pane of its own reaches down past the list, but does not show
 /// there.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_from_a_pane_above_keeps_its_rows(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         let mut list = Fixture::page(
@@ -1332,7 +1335,7 @@ fn assert_same_until_cleared(in_list: &[String], in_container: &[String], case: 
 
 /// The cells of a row may clip their text, each to itself, as in a list of
 /// files. A copy never mixes them up.
-#[gpui_kit::test]
+#[gpui::test]
 fn cells_that_clip_their_text_are_never_copied_out_of_order(cx: &mut TestAppContext) {
     fn file(kind: RowText, ix: usize, clips_size: bool) -> AnyElement {
         div()
@@ -1468,7 +1471,7 @@ fn files(rows: impl Iterator<Item = usize>) -> String {
 
 /// A drag passes rows that clip their text, then goes on to a title. The rows
 /// out of view are left out as a whole, not just the text they clip.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_drag_past_rows_that_clip_their_text_leaves_no_hole(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         for uniform in [false, true] {
@@ -1491,7 +1494,7 @@ fn a_drag_past_rows_that_clip_their_text_leaves_no_hole(cx: &mut TestAppContext)
 
 /// A row that clips its text comes back into view next to rows that do not and
 /// are still out of view.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_row_that_clips_its_text_returns_after_the_rows_out_of_view(cx: &mut TestAppContext) {
     for kind in [RowText::Markdown, RowText::Plain] {
         for uniform in [false, true] {
@@ -1513,7 +1516,7 @@ fn a_row_that_clips_its_text_returns_after_the_rows_out_of_view(cx: &mut TestApp
 /// A drag that ends in a blank space of a list may end in the text before it, a
 /// title over the list. The list then selects what it would if it drew all of
 /// its rows, whatever that is after a scroll.
-#[gpui_kit::test]
+#[gpui::test]
 fn a_selection_ending_in_a_blank_space_is_that_of_a_plain_container(cx: &mut TestAppContext) {
     /// Rows with a space above their text.
     fn padded(kind: RowText, ix: usize) -> AnyElement {

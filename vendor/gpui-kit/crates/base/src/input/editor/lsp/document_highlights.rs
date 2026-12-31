@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{ops::Range, rc::Rc, time::Duration};
 
 use anyhow::Result;
@@ -265,6 +268,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{Editor, EditorState, Undo};
     use gpui::{
@@ -373,7 +379,7 @@ mod tests {
     /// Lets the time pass and draws a frame.
     fn wait(millis: u64, cx: &mut VisualTestContext) {
         cx.executor().advance_clock(Duration::from_millis(millis));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.refresh();
             window.draw(cx).clear(cx);
@@ -394,7 +400,7 @@ mod tests {
                 latency,
                 ..Default::default()
             });
-            let (view, cx) = cx.add_window_view(|window, cx| {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| {
                 Harness(cx.new(|cx| {
                     let mut state = EditorState::new(window, cx).default_value(TEXT);
                     state.lsp_mut().document_highlight_provider = Some(provider.clone());
@@ -651,14 +657,14 @@ mod tests {
                 view.0.update(cx, |state, cx| state.focus(window, cx));
             })
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(fixture.requests().is_empty());
 
         // Forgetting the request redraws that window, and it asks.
         cx.executor().advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(fixture.requests(), [0]);
     }
 }

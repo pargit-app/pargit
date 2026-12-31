@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write as _,
@@ -1444,6 +1447,9 @@ impl CompletionProvider for LspProvider {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{AbsoluteLength, DefiniteLength, Length, rems};
     use indoc::indoc;
     use lsp_types::Position;
@@ -1488,7 +1494,7 @@ mod tests {
                 div().into_any_element()
             }));
         });
-        let (_, cx) = cx.add_window_view(|_, cx| Controls(cx.focus_handle().tab_stop(true)));
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Controls(cx.focus_handle().tab_stop(true)));
         cx.simulate_resize(size(px(1000.), px(300.)));
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| {
@@ -1785,7 +1791,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, cx| Screen {
+        let (_, cx) = cx.add_window_view_leaked(|_, cx| Screen {
             first: cx.focus_handle().tab_stop(true),
             second: cx.focus_handle().tab_stop(true),
         });

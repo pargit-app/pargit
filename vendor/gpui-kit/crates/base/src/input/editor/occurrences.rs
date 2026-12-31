@@ -1,4 +1,7 @@
 //! Selecting the other places where the selected text occurs.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{Context, Window};
 use std::{iter, ops::Range};
@@ -178,6 +181,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{Backspace, EditorState, Paste, Redo, Undo};
     use gpui::{ClipboardItem, Entity, EntityInputHandler as _, TestAppContext, VisualTestContext};
@@ -216,7 +222,7 @@ mod tests {
 
     fn editor(cx: &mut TestAppContext) -> (Entity<EditorState>, &mut VisualTestContext) {
         cx.update(crate::init);
-        cx.add_window_view(|window, cx| EditorState::new(window, cx).folding(true))
+        cx.add_window_view_leaked(|window, cx| EditorState::new(window, cx).folding(true))
     }
 
     /// Selects as in the first of `steps`, and compares with the others after
@@ -451,7 +457,7 @@ mod tests {
                 }
                 assert_eq!(editor.selections.iter().count(), 2);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             editor.read_with(cx, |editor, _| {
                 assert_eq!(editor.scroll_handle.offset().y < gpui::px(0.), scrolls);
             });

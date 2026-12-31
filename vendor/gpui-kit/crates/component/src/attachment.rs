@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::LogicalStyledExt as _;
 use std::{rc::Rc, time::Duration};
 
@@ -1416,6 +1419,9 @@ impl RenderOnce for AttachmentGroup {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -1782,6 +1788,9 @@ mod tests {
     }
 
     mod click_dispatch {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{Context, Modifiers, Render, TestAppContext, point, px};
@@ -1822,7 +1831,7 @@ mod tests {
             cx.update(crate::init);
             let card_clicks = Rc::new(Cell::new(0));
             let action_clicks = Rc::new(Cell::new(0));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let card_clicks = card_clicks.clone();
                 let action_clicks = action_clicks.clone();
                 move |_, _| AttachmentClickHarness {
@@ -1845,6 +1854,9 @@ mod tests {
     }
 
     mod retry_dispatch {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -1878,7 +1890,7 @@ mod tests {
         ) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
             cx.update(crate::init);
             let retries = Rc::new(Cell::new(0));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let retries = retries.clone();
                 move |_, _| FailedMediaHarness { retry, retries }
             });

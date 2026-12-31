@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce,
     SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextAlign, Window, div,
@@ -145,6 +148,9 @@ impl RenderOnce for Table {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -206,7 +212,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {

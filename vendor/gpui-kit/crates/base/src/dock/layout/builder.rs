@@ -1,4 +1,7 @@
 //! Describing a layout without building it.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::sync::Arc;
 
@@ -224,6 +227,9 @@ impl PaneTree {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{TestAppContext, px};
 
     use super::super::PaneRef;

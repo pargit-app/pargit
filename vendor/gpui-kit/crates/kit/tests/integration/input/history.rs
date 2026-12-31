@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_kit::{
     AppContext, ClipboardItem, Context, Entity, TestAppContext, Window, WindowHandle,
     component::input::{Input, InputEvent, InputState},
@@ -49,7 +52,7 @@ fn inputs(cx: &mut TestAppContext) -> (WindowHandle<gpui_kit::base::Root>, Entit
     })
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn consecutive_typing_undoes_and_redoes_as_one_group(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -71,7 +74,7 @@ fn consecutive_typing_undoes_and_redoes_as_one_group(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn moving_away_and_back_splits_typing_groups(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -95,7 +98,7 @@ fn moving_away_and_back_splits_typing_groups(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn paste_is_atomic_and_separate_from_surrounding_typing(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -118,7 +121,7 @@ fn paste_is_atomic_and_separate_from_surrounding_typing(cx: &mut TestAppContext)
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn undo_selection_replacement_restores_range_and_active_end(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -145,7 +148,7 @@ fn undo_selection_replacement_restores_range_and_active_end(cx: &mut TestAppCont
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn blur_splits_typing_without_moving_the_caret(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     let blur_count = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -161,7 +164,7 @@ fn blur_splits_typing_without_moving_the_caret(cx: &mut TestAppContext) {
     // GPUI only delivers focus/blur callbacks for an active platform window.
     cx.update_window(handle.into(), |_, window, _| window.activate_window())
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("text", cx);
         window.input("ab", cx);
@@ -172,7 +175,7 @@ fn blur_splits_typing_without_moving_the_caret(cx: &mut TestAppContext) {
         assert_eq!(window.find("text").focused(), Some(false));
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     assert_eq!(blur_count.get(), 1);
     cx.update_window(handle.into(), |_, window, cx| {
         window.press("shift-tab", cx);
@@ -193,7 +196,7 @@ fn blur_splits_typing_without_moving_the_caret(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn backspace_at_start_preserves_redo(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -213,7 +216,7 @@ fn backspace_at_start_preserves_redo(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn empty_paste_at_caret_preserves_redo(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -237,7 +240,7 @@ fn empty_paste_at_caret_preserves_redo(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn new_edit_after_undo_discards_the_redo_branch(cx: &mut TestAppContext) {
     let (handle, _) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -263,7 +266,7 @@ fn new_edit_after_undo_discards_the_redo_branch(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn set_value_clears_undo_and_redo_so_old_edits_cannot_replay(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -295,7 +298,7 @@ fn set_value_clears_undo_and_redo_so_old_edits_cannot_replay(cx: &mut TestAppCon
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn emoji_navigation_and_both_delete_directions_round_trip(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -326,7 +329,7 @@ fn emoji_navigation_and_both_delete_directions_round_trip(cx: &mut TestAppContex
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unicode_selection_deletion_restores_text_and_active_end_on_undo(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -350,7 +353,7 @@ fn unicode_selection_deletion_restores_text_and_active_end_on_undo(cx: &mut Test
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cut_then_paste_replacement_restore_each_selection_and_clipboard(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -392,7 +395,7 @@ fn cut_then_paste_replacement_restore_each_selection_and_clipboard(cx: &mut Test
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn normalized_paste_undo_restores_unicode_selection_in_both_directions(cx: &mut TestAppContext) {
     let (handle, content) = inputs(cx);
     for reversed in [false, true] {

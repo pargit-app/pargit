@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{Context, IntoElement, ParentElement as _, Styled as _, Window};
 #[cfg(test)]
 use gpui_base::ElementExt as _;
@@ -160,6 +163,9 @@ impl BaseShowcase {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{TestAppContext, point, px};
 
     use crate::showcase::BaseShowcase;
@@ -167,7 +173,7 @@ mod tests {
     #[gpui::test]
     fn text_selection_footer_stays_fixed_when_document_scrolls(cx: &mut TestAppContext) {
         let (view, window) =
-            cx.add_window_view(|window, cx| BaseShowcase::new("text-selection", window, cx));
+            cx.add_window_view_leaked(|window, cx| BaseShowcase::new("text-selection", window, cx));
         window.update(|window, cx| window.draw(cx).clear(cx));
 
         let (footer_bounds, scroll) = view.read_with(window, |view, _| {

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::theme::ActiveTheme;
 use crate::{
     Disableable, Icon, IconName, Sizable, Size, StyledExt, h_flex, styled::DISABLED_OPACITY,
@@ -241,6 +244,9 @@ impl RenderOnce for Rating {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{
@@ -275,7 +281,7 @@ mod tests {
     ) -> (&mut VisualTestContext, Rc<RefCell<Vec<usize>>>) {
         cx.update(crate::init);
         let picks = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let picks = picks.clone();
             move |_, _| Harness { picks, disabled }
         });
@@ -458,7 +464,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Ratings);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Ratings);
         cx.simulate_resize(size(px(800.), px(200.)));
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| window.draw(cx).clear(cx));

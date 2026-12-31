@@ -1,5 +1,8 @@
 //! Rename: a field at the symbol takes the new name, which replaces every use
 //! in one undo step.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{
     cell::{Cell, RefCell},
@@ -150,10 +153,10 @@ impl Fixture {
     ) -> R {
         let window = self.handle.into();
         let result = cx.update_window(window, |_, window, cx| update(window, cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(window, |_, window, cx| window.render_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         result.unwrap()
     }
 
@@ -187,7 +190,7 @@ impl Fixture {
     /// Lets the answers of a slow provider arrive.
     fn wait(&self, cx: &mut TestAppContext) {
         cx.executor().advance_clock(DELAY);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         self.update(cx, |_, _| {});
     }
 
@@ -240,7 +243,7 @@ impl Fixture {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_new_name_replaces_every_use_in_one_undo_step(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     fixture.press("f2", cx);
@@ -273,7 +276,7 @@ fn a_new_name_replaces_every_use_in_one_undo_step(cx: &mut TestAppContext) {
     fixture.assert_closed(&renamed, renamed.len(), cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_field_opens_after_find_was_closed(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     fixture.press("secondary-f", cx);
@@ -286,7 +289,7 @@ fn the_field_opens_after_find_was_closed(cx: &mut TestAppContext) {
     assert!(fixture.field(cx).is_some());
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn undo_brings_back_every_cursor_and_redo_a_single_one(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     // One use is one edit, which history records on its own path.
@@ -313,7 +316,7 @@ fn undo_brings_back_every_cursor_and_redo_a_single_one(cx: &mut TestAppContext) 
     fixture.assert_closed(renamed, 7, cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_message_says_why_nothing_was_renamed(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     fixture.reset(TEXT, 0, cx);
@@ -345,7 +348,7 @@ fn a_message_says_why_nothing_was_renamed(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn giving_up_leaves_everything_as_it_was(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     fixture.names.slow.set(true);
@@ -376,7 +379,7 @@ fn giving_up_leaves_everything_as_it_was(cx: &mut TestAppContext) {
     assert_eq!(focused, Some(true));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_late_answer_is_dropped(cx: &mut TestAppContext) {
     type Change = fn(&Fixture, &mut TestAppContext);
     // An inactive window reports no blur of the field.
@@ -440,7 +443,7 @@ fn a_late_answer_is_dropped(cx: &mut TestAppContext) {
     fixture.assert_over(TEXT, cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_answer_is_only_for_the_name_that_was_confirmed(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     fixture.names.slow.set(true);
@@ -479,7 +482,7 @@ fn the_answer_is_only_for_the_name_that_was_confirmed(cx: &mut TestAppContext) {
     assert_eq!(fixture.names.requests.borrow().len(), 1);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn enter_renames_when_another_window_reads_the_editor(cx: &mut TestAppContext) {
     struct Reader(Entity<EditorState>);
 
@@ -509,7 +512,7 @@ fn enter_renames_when_another_window_reads_the_editor(cx: &mut TestAppContext) {
             shift: false,
         })
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     // Confirming the name drew the field again.
     draw_reader(cx);
     fixture.wait(cx);
@@ -518,7 +521,7 @@ fn enter_renames_when_another_window_reads_the_editor(cx: &mut TestAppContext) {
     fixture.assert_closed(&renamed, renamed.len(), cx);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_field_opens_beside_a_folded_or_wrapped_symbol(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     let state = fixture.state.clone();
@@ -562,7 +565,7 @@ fn the_field_opens_beside_a_folded_or_wrapped_symbol(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_field_opens_at_a_caret_that_was_scrolled_away(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     // The caret is far down, and far right in its line.
@@ -584,7 +587,7 @@ fn the_field_opens_at_a_caret_that_was_scrolled_away(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn the_field_closes_when_its_symbol_is_out_of_view(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx);
     let line = format!("größe{}\n", " x".repeat(200));

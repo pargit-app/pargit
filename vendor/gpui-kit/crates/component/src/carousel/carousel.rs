@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{panic::Location, sync::Arc};
 
 use gpui::{
@@ -604,7 +607,7 @@ impl RenderOnce for CarouselItem {
             .role(Role::Group)
             .aria_label(label)
             .when_some(self.accessibility_id, |this, id| this.accessibility_id(id))
-            .aria_position_in_set(self.index)
+            .aria_position_in_set(self.index + 1)
             .aria_size_of_set(count)
             .min_w_0()
             .min_h_0()
@@ -1043,6 +1046,9 @@ fn snap_offset(handle: &gpui::ScrollHandle, axis: Axis, index: usize) -> Option<
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use super::*;
@@ -1078,7 +1084,7 @@ mod tests {
     fn a_slide_reports_its_position_from_zero(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(3)));
-        cx.add_empty_window().update(|window, cx| {
+        cx.add_empty_window_leaked().update(|window, cx| {
             for index in 0..3 {
                 let slide = CarouselItem::new(("slide", index), index, &state)
                     .render(window, cx)
@@ -1128,7 +1134,7 @@ mod tests {
     fn assert_contextual_navigation_keys(cx: &mut gpui::TestAppContext, axis: Axis) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(3).with_axis(axis)));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| KeyboardHarness { state }
         });
@@ -1208,7 +1214,7 @@ mod tests {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(3)));
         let outer_actions = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let outer_actions = outer_actions.clone();
             move |_, _| PropagationHarness {
@@ -1242,7 +1248,7 @@ mod tests {
         cx.update(crate::init);
         for axis in [Axis::Horizontal, Axis::Vertical] {
             let state = cx.update(|cx| cx.new(|_| CarouselState::new(3).with_axis(axis)));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let state = state.clone();
                 move |_, _| KeyboardHarness { state }
             });
@@ -1273,7 +1279,7 @@ mod tests {
     ) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(3)));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| KeyboardHarness { state }
         });
@@ -1320,7 +1326,7 @@ mod tests {
     ) {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(3)));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| ControlsHarness { state }
         });

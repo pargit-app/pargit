@@ -31,6 +31,9 @@
 //! crate's tests are running: a probe that answers from another thread would
 //! break the scheduler's determinism, and a test wanting reduced motion sets
 //! the flag itself.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use gpui::{App, Global};
 
@@ -151,6 +154,9 @@ fn apply_preference(preference: Option<bool>, cx: &mut App) {
 
 #[cfg(target_os = "macos")]
 mod platform {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::App;
     use objc2_app_kit::NSWorkspace;
 
@@ -163,6 +169,9 @@ mod platform {
 
 #[cfg(target_os = "windows")]
 mod platform {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::App;
     use windows::{
         Win32::UI::WindowsAndMessaging::{
@@ -192,6 +201,9 @@ mod platform {
 
 #[cfg(target_os = "linux")]
 mod platform {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use ashpd::desktop::settings::{ReducedMotion, Settings};
     use futures::StreamExt as _;
     use gpui::App;
@@ -222,6 +234,9 @@ mod platform {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 mod platform {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::App;
 
     pub(super) fn read() -> Option<bool> {
@@ -233,6 +248,9 @@ mod platform {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::TestAppContext;
 
     use super::{
@@ -406,7 +424,7 @@ mod tests {
             apply_system_reduce_motion(cx);
             assert!(!cx.reduce_motion());
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|cx| assert!(!cx.reduce_motion()));
     }
 

@@ -9,7 +9,8 @@
 #
 # The vendored tree is upstream Kit filtered and rewritten for Pargit:
 # only the crates Pargit builds, a workspace member list trimmed to match,
-# and no `gpui-fast` dependencies.
+# no `gpui-fast` dependencies,
+# and tests rewritten by scripts/port-gpui-kit-tests.sh to build on GPUI `main`.
 # GPUI `main` declares `links = "gpui"`, and so does `gpui-fast`.
 # Cargo puts an optional dependency named in a weak feature (`gpui-fast?/x11`) into the lockfile even when it is off,
 # so the two collide unless every mention is gone.
@@ -23,6 +24,7 @@
 #
 # The result is staged, with conflict markers in any file that conflicts; committing it is up to the caller.
 # `--tree-only` writes the filtered tree to <dir> and changes nothing in this repository.
+# The tree lacks crates/base/src/gpui_main_compat.rs, which is Pargit's own and lives only in vendor/gpui-kit.
 #
 # A change to the filter below does not reach vendor/gpui-kit through a sync,
 # because the sync filters base and theirs alike; apply it to vendor/gpui-kit by hand as well.
@@ -46,6 +48,9 @@ upstream=https://github.com/longbridge/gpui-kit
 prefix=vendor/gpui-kit
 rev_file=vendor/gpui-kit.upstream-rev
 crates=(kit base component component-macros assets)
+# Files outside the kept crates that their tests read with `include_str!`.
+test_fixtures=(README.md examples/fixtures/test.md themes/aurora.json)
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 tree_only=
 if [[ ${1:-} == --tree-only ]]; then
@@ -69,6 +74,10 @@ filtered_tree() {
     cp "$clone/LICENSE-APACHE" "$out/"
     for crate in "${crates[@]}"; do
         cp -r "$clone/crates/$crate" "$out/crates/"
+    done
+    for fixture in "${test_fixtures[@]}"; do
+        mkdir -p "$out/$(dirname "$fixture")"
+        cp "$clone/$fixture" "$out/$fixture"
     done
 
     # Upstream lists all ~40 members in one `members = [ ... ]` block; replace it with the kept crates.
@@ -111,6 +120,15 @@ filtered_tree() {
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("gpui-fast"))'] }
 deprecated = "allow"
 TOML
+
+    # Kit's tests ask for the `runtime_shaders` feature of GPUI's Apple platform crate, which `main` does not have.
+    sed -i -E 's/^(gpui_apple = \{ workspace = true, features = \["font-kit"), "runtime_shaders"\]/\1]/' \
+        "$out/crates/component/Cargo.toml"
+    if grep -q runtime_shaders "$out/crates/component/Cargo.toml"; then
+        echo "error: crates/component/Cargo.toml still asks for runtime_shaders; update the sed pattern above" >&2
+        exit 1
+    fi
+    "$scripts/port-gpui-kit-tests.sh" "$out"
 
     git -C "$clone" rev-parse HEAD
 }

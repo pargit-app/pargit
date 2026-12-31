@@ -2,6 +2,9 @@
 //! GPUI exposes a focus handle but not its layout bounds. The innermost
 //! control supplies those bounds, then scroll owners adjust them inside out.
 //! Keep this separate from prepaint autoscroll requests for selections/carets.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::{any::TypeId, cell::Cell, rc::Rc};
 
@@ -202,6 +205,9 @@ fn reveal_axis_shift(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::{Button, FocusTrapElement as _, Root, ScrollBounce};
     use gpui::{
@@ -315,7 +321,7 @@ mod tests {
             (handles, trap)
         });
         let row_bounds = Rc::new(RefCell::new(vec![None; ROW_COUNT]));
-        let (_, visual_cx) = cx.add_window_view({
+        let (_, visual_cx) = cx.add_window_view_leaked({
             let scroll = scroll.clone();
             let handles = handles.clone();
             let row_bounds = row_bounds.clone();
@@ -333,7 +339,7 @@ mod tests {
             window.activate_window();
             window.draw(cx).clear(cx);
         });
-        visual_cx.run_until_parked();
+        visual_cx.run_until_parked_and_draw();
         (
             visual_cx,
             Harness {
@@ -359,7 +365,7 @@ mod tests {
             prefer_character_input: false,
         });
         cx.simulate_event(KeyUpEvent { keystroke });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
     }
 
@@ -459,7 +465,7 @@ mod tests {
             (viewport.top() + row0.bottom()) / 2.,
         );
         cx.simulate_click(click_point, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         cx.update(|window, cx| {
@@ -546,7 +552,7 @@ mod tests {
             )
         });
         let target = last.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|cx| Form(handle, cx.focus_handle(), first, last));
             Root::new(view, window, cx)
         });
@@ -618,7 +624,7 @@ mod tests {
                 .collect::<Vec<_>>()
         });
         let inner_bounds = Rc::new(RefCell::new(vec![None; 6]));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let outer_scroll = outer_scroll.clone();
             let inner_scroll = inner_scroll.clone();
             let inner_handles = inner_handles.clone();
@@ -681,7 +687,7 @@ mod tests {
     fn control_preserves_size_full_layout(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let measured = Rc::new(RefCell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let measured = measured.clone();
             move |window, cx| {
                 let view = cx.new(|_| FullHeightChildView { measured });
@@ -711,7 +717,7 @@ mod tests {
         cx.simulate_event(KeyUpEvent {
             keystroke: Keystroke::parse("tab").unwrap(),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         cx.update(|window, cx| {
@@ -733,7 +739,7 @@ mod tests {
             is_held: false,
             prefer_character_input: false,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         let row = row_bounds(&harness, 0);
@@ -741,7 +747,7 @@ mod tests {
             point(row.left() + px(10.), row.bottom() - px(10.)),
             Default::default(),
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         cx.update(|window, cx| {
@@ -750,7 +756,7 @@ mod tests {
         cx.simulate_event(KeyUpEvent {
             keystroke: Keystroke::parse("tab").unwrap(),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         assert_eq!(harness.scroll.offset(), before);
@@ -776,7 +782,7 @@ mod tests {
         cx.simulate_event(KeyUpEvent {
             keystroke: Keystroke::parse("tab").unwrap(),
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         redraw(cx);
 
         cx.update(|window, cx| {
@@ -834,7 +840,7 @@ mod tests {
                 .collect::<Vec<_>>()
         });
         let bounds = Rc::new(RefCell::new(vec![None; 6]));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll = scroll.clone();
             let handles = handles.clone();
             let bounds = bounds.clone();
@@ -922,7 +928,7 @@ mod tests {
                 .collect::<Vec<_>>()
         });
         let bounds = Rc::new(RefCell::new(vec![None; 5]));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let scroll = scroll.clone();
             let handles = handles.clone();
             let bounds = bounds.clone();
@@ -1074,7 +1080,7 @@ mod tests {
         let scroll = handle.clone();
         let focus = cx.update(|cx| cx.focus_handle().tab_stop(true));
         let target = focus.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let target = cx.new(|_| CachedTarget(target));
             let view = cx.new(|_| KeyboardList {
                 handle,
@@ -1132,7 +1138,7 @@ mod tests {
         cx.update(crate::init);
         let handle = crate::VirtualListScrollHandle::new();
         let list = handle.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| Rows(list));
             Root::new(view, window, cx)
         });
@@ -1174,7 +1180,7 @@ mod tests {
         cx.update(crate::init);
         let handle = ScrollHandle::new();
         let scroll = handle.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| Big(scroll));
             Root::new(view, window, cx)
         });
@@ -1224,7 +1230,7 @@ mod tests {
         });
         let weak = handles[1].downgrade();
         let first = handles[0].clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| MixedStops(handles, ScrollHandle::new()));
             Root::new(view, window, cx)
         });
@@ -1238,12 +1244,12 @@ mod tests {
             is_held: false,
             prefer_character_input: false,
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             assert_eq!(window.focused(cx), weak.upgrade());
             window.remove_window();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert!(weak.upgrade().is_none(), "closed window retained focus");
     }
 
@@ -1260,7 +1266,7 @@ mod tests {
         let second = handles[1].clone();
         let scroll = ScrollHandle::new();
         let handle = scroll.clone();
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| MixedStops(handles, handle));
             Root::new(view, window, cx)
         });

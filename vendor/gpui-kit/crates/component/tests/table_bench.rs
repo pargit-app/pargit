@@ -11,6 +11,9 @@
 //!
 //! This binary installs a counting global allocator, so it is kept apart from
 //! the integration test binary.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
@@ -205,7 +208,7 @@ fn new_window<V: Render>(
 ) -> gpui::WindowHandle<V> {
     let window = cx.add_window(build);
     cx.simulate_window_resize(window.into(), size(px(1280.), px(800.)));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     window
 }
 

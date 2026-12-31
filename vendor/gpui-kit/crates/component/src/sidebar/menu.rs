@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     ActiveTheme as _, Collapsible, Disableable as _, Icon, IconName, Placement, Sizable as _,
     StyledExt,
@@ -1126,6 +1129,9 @@ impl Styled for SidebarMenuItem {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -1201,7 +1207,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| MenuHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MenuHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
@@ -1228,7 +1234,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| MenuHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MenuHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {
@@ -1278,7 +1284,7 @@ mod tests {
 
         cx.update(crate::init);
         let clicked = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicked = clicked.clone();
             move |_, _| MenuHarness { clicked }
         });
@@ -1293,7 +1299,7 @@ mod tests {
         });
         cx.simulate_mouse_down(press, gpui::MouseButton::Right, Default::default());
         cx.simulate_mouse_up(press, gpui::MouseButton::Right, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });
@@ -1302,7 +1308,7 @@ mod tests {
         let item = press + point(px(30.), px(17.));
         cx.simulate_mouse_move(item, None, Default::default());
         cx.simulate_click(item, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             clicked.get(),
@@ -1337,7 +1343,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|_, _| MenuHarness { collapsed: false });
+        let (harness, cx) = cx.add_window_view_leaked(|_, _| MenuHarness { collapsed: false });
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.update(|window, _| {
@@ -1413,7 +1419,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| MenuHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| MenuHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let caret = cx
@@ -1432,7 +1438,7 @@ mod tests {
         let position = caret.bounds().center();
         cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
         cx.simulate_mouse_up(position, MouseButton::Left, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let submenus = cx.update(|window, _| find_all(window, &[], &"sidebar-submenu".into()));

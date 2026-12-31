@@ -1,4 +1,7 @@
 //! Window roots and presentation-layer plugins.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::input::Copy;
 use crate::{StyledExt, TextSelectionLayer};
 use gpui::{
@@ -361,6 +364,9 @@ impl Render for Root {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::FocusTrapElement as _;
     use gpui::{FocusHandle, Subscription, TestAppContext, VisualTestContext, px};
@@ -427,7 +433,7 @@ mod tests {
             )
         });
         let background_focuses = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let container = container.clone();
             let controls = controls.clone();
             let background = background.clone();
@@ -454,7 +460,7 @@ mod tests {
             }
         });
         cx.update(|window, _| window.activate_window());
-        cx.executor().run_until_parked();
+        cx.executor().run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         (cx, container, controls, background, background_focuses)
     }
@@ -597,7 +603,7 @@ mod tests {
         });
         let mut ids = Vec::new();
         for _ in 0..2 {
-            let (root, _) = cx.add_window_view(|window, cx| {
+            let (root, _) = cx.add_window_view_leaked(|window, cx| {
                 let content = cx.new(|_| Content);
                 Root::new(content, window, cx)
             });
@@ -611,6 +617,9 @@ mod tests {
     }
 
     mod nested_traps {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use super::*;
 
         struct NestedTraps {
@@ -658,7 +667,7 @@ mod tests {
                         .collect::<Vec<_>>(),
                 )
             });
-            let (root, cx) = cx.add_window_view({
+            let (root, cx) = cx.add_window_view_leaked({
                 let containers = containers.clone();
                 let controls = controls.clone();
                 move |window, cx| {
@@ -721,7 +730,7 @@ mod tests {
     fn size_full_view_fills_window_height(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let bar = Rc::new(Cell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let bar = bar.clone();
             move |window, cx| {
                 let view = cx.new(|_| BottomBarDemo { bar });

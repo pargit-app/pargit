@@ -6,6 +6,9 @@
 //! Places in the text are found the way a find shows them: a range highlight in its
 //! own color, read back from the quads of the frame. So a position is where the text
 //! was really painted, on any platform's fonts.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 #[cfg(feature = "gpui-fast")]
 extern crate gpui_fast as gpui;
 
@@ -111,7 +114,7 @@ struct Doc<'a> {
 
 fn settle(cx: &mut VisualTestContext) {
     for _ in 0..3 {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 }
@@ -123,7 +126,7 @@ fn open<'a>(
     cx: &'a mut TestAppContext,
 ) -> Doc<'a> {
     cx.update(gpui_base::init);
-    let (root, cx) = cx.add_window_view(|_, cx| Root {
+    let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
         view: cx.new(|cx| TextViewState::markdown(source, cx).selectable(true)),
         width: WIDTH,
         height,
@@ -144,7 +147,7 @@ fn open_styled<'a>(
     cx: &'a mut TestAppContext,
 ) -> Doc<'a> {
     cx.update(gpui_base::init);
-    let (root, cx) = cx.add_window_view(|_, cx| Root {
+    let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
         view: cx.new(|cx| TextViewState::markdown(source, cx).selectable(true)),
         width: WIDTH,
         height: 600.,

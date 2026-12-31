@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -277,6 +280,9 @@ impl Element for TriggerFocus {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::{
         KeyBinding, MouseButton, ParentElement as _, Render, TestAppContext, WeakEntity, actions,
@@ -354,7 +360,7 @@ mod tests {
         let menu = Rc::new(RefCell::new(None::<WeakEntity<PopupMenu>>));
 
         {
-            let (_, cx) = cx.add_window_view(|_, _| MenuProbeRoot { menu: menu.clone() });
+            let (_, cx) = cx.add_window_view_leaked(|_, _| MenuProbeRoot { menu: menu.clone() });
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             // Click the trigger; the menu opens and is left open.
@@ -363,7 +369,7 @@ mod tests {
                 MouseButton::Left,
                 Default::default(),
             );
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(
                 menu.borrow()
                     .as_ref()
@@ -374,7 +380,7 @@ mod tests {
 
             // Close the window without dismissing the menu.
             cx.update(|window, _| window.remove_window());
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         }
 
         assert!(
@@ -399,7 +405,7 @@ mod tests {
             cx.bind_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT))]);
         });
         let frames = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let frames = frames.clone();
             move |_, _| TestRoot { frames }
         });

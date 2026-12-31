@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -193,7 +196,7 @@ impl RenderOnce for Tab {
             })
             .aria_selected(self.selected)
             .when_some(self.position_in_set, |this, position| {
-                this.aria_position_in_set(position)
+                this.aria_position_in_set(position + 1)
             })
             .when_some(standalone_size, |this, size| this.aria_size_of_set(size))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
@@ -564,6 +567,9 @@ fn tab_list(base: gpui::Stateful<Div>, axis: Axis) -> gpui::Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::ElementExt as _;
     use std::{
@@ -596,7 +602,7 @@ mod tests {
         disabled: bool,
     ) -> (&mut VisualTestContext, Rc<Cell<usize>>) {
         let clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, _| TabHarness { disabled, clicks }
         });
@@ -648,7 +654,7 @@ mod tests {
         }
 
         let captured = Arc::new(Mutex::new((None, None)));
-        let (_, context) = cx.add_window_view({
+        let (_, context) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| AlignmentProbe(captured)
         });
@@ -663,7 +669,7 @@ mod tests {
 
     #[gpui::test]
     fn standalone_tab_keeps_its_set_size(cx: &mut gpui::TestAppContext) {
-        cx.add_empty_window().update(|window, cx| {
+        cx.add_empty_window_leaked().update(|window, cx| {
             let mut node = accesskit::Node::new(Role::Tab);
             Tab::new("last")
                 .set_position(3, 3)
@@ -712,7 +718,7 @@ mod tests {
 
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let (selected, disabled) = result.lock().unwrap().take().unwrap();
 
@@ -757,7 +763,7 @@ mod tests {
             }
         }
 
-        let (_, cx) = cx.add_window_view(|_, _| Probe);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Probe);
         cx.simulate_accessibility_activation();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let json = cx
@@ -778,6 +784,9 @@ mod tests {
     }
 
     mod keyboard {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use crate::gpui_main_compat::*;
         use super::*;
         use gpui::{FocusHandle, TestAppContext};
 
@@ -854,7 +863,7 @@ mod tests {
             tab_stop: bool,
         ) -> Fixture<'_> {
             let activated: Rc<RefCell<Vec<usize>>> = Rc::default();
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let activated = activated.clone();
                 move |window, cx| {
                     let before = cx.focus_handle().tab_stop(true);
@@ -954,7 +963,7 @@ mod tests {
 
             // The click handler selected tab 1 and rerendered the list; focus
             // stays put and keeps roving from there.
-            f.cx.run_until_parked();
+            f.cx.run_until_parked_and_draw();
             f.cx.simulate_keystrokes("right");
             assert_eq!(f.focused_tab(), Some(3));
         }
@@ -983,7 +992,7 @@ mod tests {
         #[gpui::test]
         fn first_frame_schedules_a_refresh_to_install_the_tab_stop(cx: &mut TestAppContext) {
             let activated: Rc<RefCell<Vec<usize>>> = Rc::default();
-            let (view, cx) = cx.add_window_view({
+            let (view, cx) = cx.add_window_view_leaked({
                 let activated = activated.clone();
                 move |window, cx| {
                     let before = cx.focus_handle().tab_stop(true);
@@ -1000,13 +1009,13 @@ mod tests {
             });
             let after = view.read_with(cx, |this, _| this.after.clone());
 
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let scheduled = cx.update(|window, cx| window.simulate_next_frame(cx));
             assert!(
                 scheduled > 0,
                 "prepaint must schedule a follow-up frame when the tab stop changes"
             );
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 cx.update(|window, cx| window.simulate_next_frame(cx)),
                 0,

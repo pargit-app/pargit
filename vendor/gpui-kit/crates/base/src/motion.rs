@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
 use std::{cell::RefCell, rc::Rc, time::Duration};
@@ -796,6 +799,9 @@ where
 
 #[cfg(test)]
 mod css_timing_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::{
         Easing, IterationCount, LinearStop, MotionPhase, PlaybackDirection, SignedDuration,
         StepPosition, Timing,
@@ -956,6 +962,9 @@ mod css_timing_tests {
 
 #[cfg(test)]
 mod motion_track_tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::{
         Discrete, Easing, Interpolate as _, Keyframe, KeyframeError, Keyframes, MotionTransform,
         Stagger, StaggerOrigin,
@@ -1069,6 +1078,9 @@ mod motion_track_tests {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::{
         cell::{Cell, RefCell},
         rc::Rc,
@@ -1123,7 +1135,7 @@ mod tests {
                     samples,
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             Self {
                 window,
                 target,
@@ -1136,7 +1148,7 @@ mod tests {
             self.window
                 .update(cx, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             *self.samples.borrow().last().unwrap()
         }
     }
@@ -1374,7 +1386,7 @@ mod tests {
                 .delay(SignedDuration::negative(Duration::from_millis(10))),
         ] {
             let samples = Rc::new(RefCell::new(Vec::new()));
-            let (view, cx) = cx.add_window_view(|_, _| PairView {
+            let (view, cx) = cx.add_window_view_leaked(|_, _| PairView {
                 target: 0.,
                 policy,
                 state: TransitionState::default(),
@@ -1428,7 +1440,7 @@ mod tests {
     impl Persistent {
         fn open(cx: &mut TestAppContext, policy: Transition) -> (Self, &mut VisualTestContext) {
             let sampled = Rc::new(Cell::new(None));
-            let (view, cx) = cx.add_window_view(|_, _| PersistentTransitionView {
+            let (view, cx) = cx.add_window_view_leaked(|_, _| PersistentTransitionView {
                 state: TransitionState::default(),
                 policy,
                 mounted: true,
@@ -1559,7 +1571,7 @@ mod tests {
                 samples,
             }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(samples.borrow().last().unwrap().value, 0.0);
         assert_eq!(
             samples.borrow().last().unwrap().status,
@@ -1573,12 +1585,12 @@ mod tests {
                 .unwrap(),
             1
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(samples.borrow().last().unwrap().value, 5.0);
 
         cx.executor().advance_clock(Duration::from_millis(50));
         window.update(cx, |_, window, _| window.refresh()).unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             samples.borrow().last().unwrap().status,
             MotionStatus::Finished
@@ -1586,7 +1598,7 @@ mod tests {
         window
             .update(cx, |_, window, cx| window.simulate_next_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             window
                 .update(cx, |_, window, cx| window.simulate_next_frame(cx))
@@ -1643,7 +1655,7 @@ mod tests {
                     samples,
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             Self {
                 window,
                 present,
@@ -1656,7 +1668,7 @@ mod tests {
             self.window
                 .update(cx, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             *self.samples.borrow().last().unwrap()
         }
     }
@@ -1800,7 +1812,7 @@ mod tests {
                 let samples = samples.clone();
                 move |_, _| SequenceView { steps, samples }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             Self {
                 window,
                 steps,
@@ -1820,7 +1832,7 @@ mod tests {
             self.window
                 .update(cx, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             self.last()
         }
 
@@ -1907,11 +1919,11 @@ mod tests {
             ],
         );
         assert_eq!(fixture.pending_frame(cx), 1);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.executor().advance_clock(Duration::from_millis(100));
         assert_eq!(fixture.pending_frame(cx), 1);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(fixture.last().status(), MotionStatus::Running);
         assert!(
             fixture
@@ -1924,7 +1936,7 @@ mod tests {
 
         assert_sample(fixture.advance(cx, 100), 20.0, 1, MotionStatus::Finished);
         fixture.pending_frame(cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(fixture.pending_frame(cx), 0);
         assert_sample(fixture.advance(cx, 1_000), 20.0, 1, MotionStatus::Finished);
     }
@@ -2028,12 +2040,12 @@ mod tests {
             let samples = samples.clone();
             move |_, _| SingleStepView { armed, samples }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         armed.set(true);
         for millis in [0, 10, 30, 70, 120] {
             cx.executor().advance_clock(Duration::from_millis(millis));
             window.update(cx, |_, window, _| window.refresh()).unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let (sequence, plain) = *samples.borrow().last().unwrap();
             assert_eq!(*sequence.value(), plain.value, "value after {millis} ms");
             assert_eq!(sequence.status(), plain.status, "status after {millis} ms");
@@ -2128,7 +2140,7 @@ mod tests {
                     samples,
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             Self {
                 window,
                 target,
@@ -2141,7 +2153,7 @@ mod tests {
             self.window
                 .update(cx, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             *self.samples.borrow().last().unwrap()
         }
 
@@ -2176,7 +2188,7 @@ mod tests {
 
         cx.executor().advance_clock(Duration::from_millis(50));
         assert_eq!(fixture.pending_frame(cx), 1);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(*fixture.samples.borrow().last().unwrap(), 5.0);
     }
@@ -2202,21 +2214,21 @@ mod tests {
             let samples = samples.clone();
             move |_, _| DelayedView { target, samples }
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         target.set(10.0);
         window.update(cx, |_, window, _| window.refresh()).unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(*samples.borrow().last().unwrap(), 0.0);
 
         cx.executor().advance_clock(Duration::from_millis(50));
         window.update(cx, |_, window, _| window.refresh()).unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(*samples.borrow().last().unwrap(), 0.0);
 
         cx.executor().advance_clock(Duration::from_millis(50));
         window.update(cx, |_, window, _| window.refresh()).unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(*samples.borrow().last().unwrap(), 5.0);
     }
 
@@ -2230,7 +2242,7 @@ mod tests {
         cx.executor().advance_clock(duration);
         assert_eq!(fixture.render(cx, 1.0), 1.0);
         fixture.pending_frame(cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(fixture.pending_frame(cx), 0);
     }
 
@@ -2288,7 +2300,7 @@ mod tests {
                     samples,
                 }
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             Self {
                 window,
                 target,
@@ -2302,7 +2314,7 @@ mod tests {
             self.window
                 .update(cx, |_, window, _| window.refresh())
                 .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             *self.samples.borrow().last().unwrap()
         }
 
@@ -2384,7 +2396,7 @@ mod tests {
 
         assert_eq!(fixture.advance(cx, 2_000, 1.0), 1.0);
         fixture.pending_frame(cx);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(fixture.pending_frame(cx), 0);
     }
 

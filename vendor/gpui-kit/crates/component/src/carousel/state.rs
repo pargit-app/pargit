@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::OnceCell, time::Duration};
 
 use gpui::{
@@ -1283,6 +1286,9 @@ impl Focusable for CarouselState {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc};
 
     use gpui::{AppContext as _, TestAppContext, point, px};
@@ -1554,9 +1560,9 @@ mod tests {
             });
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(SCROLL_EVENT_SEPARATION);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         cx.update(|cx| {
             state.update(cx, |state, cx| {
@@ -1613,9 +1619,9 @@ mod tests {
             });
         });
 
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.executor().advance_clock(SCROLL_EVENT_SEPARATION);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert_eq!(
             state.read_with(cx, |state, _| state.selected_index()),

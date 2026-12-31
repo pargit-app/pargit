@@ -1,6 +1,9 @@
 //! A window with nothing focused still answers Tab and Shift-Tab: they reach
 //! its controls before anything has been clicked, and again after the focused
 //! control goes away. Nothing is focused until then.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_kit::component::button::Button;
@@ -40,7 +43,7 @@ fn open(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<Controls>) {
     opened
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_in_a_window_with_nothing_focused_reaches_the_first_control(cx: &mut TestAppContext) {
     let (handle, _) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -51,7 +54,7 @@ fn tab_in_a_window_with_nothing_focused_reaches_the_first_control(cx: &mut TestA
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn shift_tab_in_a_window_with_nothing_focused_reaches_the_last_control(cx: &mut TestAppContext) {
     let (handle, _) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -62,7 +65,7 @@ fn shift_tab_in_a_window_with_nothing_focused_reaches_the_last_control(cx: &mut 
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_reaches_the_controls_again_after_the_focused_one_goes_away(cx: &mut TestAppContext) {
     let (handle, controls) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -110,7 +113,7 @@ impl Render for OwnedFocus {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn tab_and_shift_tab_leave_a_control_that_is_gone_while_its_handle_lives_on(
     cx: &mut TestAppContext,
 ) {
@@ -149,7 +152,7 @@ fn tab_and_shift_tab_leave_a_control_that_is_gone_while_its_handle_lives_on(
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn an_app_binding_for_tab_outside_any_context_still_takes_tab(cx: &mut TestAppContext) {
     let (handle, _) = open(cx);
     let ran = Rc::new(Cell::new(false));

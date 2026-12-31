@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -942,6 +945,9 @@ impl RenderOnce for DatePicker {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::{MouseButton, VisualTestContext, point, size};
 
     use super::*;
@@ -966,7 +972,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| DatePickerState::new(window, cx)),
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -1008,7 +1014,7 @@ mod tests {
     #[gpui::test]
     fn the_calendar_closes_on_a_press_the_window_cannot_see(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| DatePickerState::new(window, cx)),
         });
         cx.update(|window, _| {
@@ -1041,7 +1047,7 @@ mod tests {
     #[gpui::test]
     fn state_number_of_months_reaches_the_calendar(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| DatePickerState::new(window, cx).number_of_months(2)),
         });
         cx.simulate_resize(size(px(800.), px(600.)));
@@ -1070,7 +1076,7 @@ mod tests {
         // never on the same date, and one of them is not the system's.
         for hours in [14, -12] {
             let zone = TimeZone::fixed(jiff::tz::offset(hours));
-            let (view, cx) = cx.add_window_view(|window, cx| Harness {
+            let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
                 state: cx.new(|cx| DatePickerState::new(window, cx).time_zone(zone.clone())),
             });
             cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -1087,7 +1093,7 @@ mod tests {
     #[gpui::test]
     fn state_set_time_zone_moves_today(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| Harness {
             state: cx.new(|cx| DatePickerState::new(window, cx)),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -1127,7 +1133,7 @@ mod tests {
     #[gpui::test]
     fn accessibility_label_names_the_picker(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| NamedHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| NamedHarness {
             state: cx.new(|cx| DatePickerState::new(window, cx)),
         });
         let state = cx.update(|_, cx| view.read(cx).state.clone());
@@ -1164,7 +1170,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_picker_ignores_editing_keys(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| DisabledHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| DisabledHarness {
             state: cx.new(|cx| DatePickerState::new(window, cx)),
             disabled: true,
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{collections::HashSet, time::Duration};
 
 use crate::input::{InputEvent, InputState};
@@ -1237,6 +1240,9 @@ impl EventEmitter<QuestionnaireEvent> for QuestionnaireState {}
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{
         AppContext as _, Context, Entity, IntoElement, Render, TestAppContext, VisualTestContext,
         div,
@@ -1328,7 +1334,7 @@ mod tests {
         &mut VisualTestContext,
     ) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(Harness::new);
+        let (harness, cx) = cx.add_window_view_leaked(Harness::new);
         let (state, first_input, second_input) = harness.read_with(cx, |harness, _| {
             (
                 harness.state.clone(),
@@ -1498,7 +1504,7 @@ mod tests {
         cx.update(|window, cx| {
             first_input.update(cx, |input, cx| input.replace_all("", window, cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             cx.read(|cx| harness.read(cx).events.len()),
             initial_events,
@@ -1804,7 +1810,7 @@ mod tests {
         &mut VisualTestContext,
     ) {
         cx.update(crate::init);
-        let (harness, cx) = cx.add_window_view(|window, cx| {
+        let (harness, cx) = cx.add_window_view_leaked(|window, cx| {
             let input = cx.new(|cx| InputState::new(window, cx));
             let items = vec![
                 QuestionnaireItemDefinition::new("first", "First")
@@ -1865,7 +1871,7 @@ mod tests {
 
     fn wait_out_hold(cx: &mut VisualTestContext) {
         cx.executor().advance_clock(CHOICE_CONFIRM_DELAY);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn count(cx: &mut VisualTestContext, harness: &Entity<ChooseHarness>, name: &str) -> usize {
@@ -1884,7 +1890,7 @@ mod tests {
         let (harness, state, cx) = choose_harness(cx);
 
         choose(cx, &state, "first", "a");
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(
             current(cx, &state),
             "first",
@@ -2000,7 +2006,7 @@ mod tests {
             "first",
             "the confirm waits for the answer change to be delivered"
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(current(cx, &state), "second");
     }
 }

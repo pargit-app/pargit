@@ -1,6 +1,9 @@
 //! Snippets in accepted completions: the parser and the tab stops Tab walks through.
 //!
 //! https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#snippet_syntax
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -677,6 +680,9 @@ impl InputBaseState<EditorMode> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::input::{CompletionProvider, EditorState, Rope};
     use gpui::{
@@ -1350,9 +1356,9 @@ mod tests {
             editor.lsp_mut().completion_provider = Some(Rc::new(Provider(calls.clone())));
         });
         let wait = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.executor().advance_clock(Duration::from_secs(1));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
         };
 
         // The request of the typed letter ends with the accepted snippet, though

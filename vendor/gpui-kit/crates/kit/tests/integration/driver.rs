@@ -1,5 +1,8 @@
 //! The driver's command executor against headless test windows. Each command
 //! runs through `driver::Session`, the same executor the running driver uses.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     Disableable as _,
@@ -174,7 +177,7 @@ fn fails(session: &mut Session, line: &str, cx: &mut TestAppContext) -> String {
     reply["error"].as_str().unwrap().to_string()
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn checkbox_clicks_toggle_and_a_disabled_checkbox_refuses(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -193,7 +196,7 @@ fn checkbox_clicks_toggle_and_a_disabled_checkbox_refuses(cx: &mut TestAppContex
     cx.read_entity(&form, |form, _| assert_eq!(form.changes, 1));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn driver_click_matches_window_click(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (by_test, expected) = open(cx);
@@ -216,7 +219,7 @@ fn driver_click_matches_window_click(cx: &mut TestAppContext) {
     assert_eq!(snapshot(by_test, cx), snapshot(by_driver, cx));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn slider_follows_a_drag(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -247,7 +250,7 @@ fn slider_follows_a_drag(cx: &mut TestAppContext) {
     assert_eq!(value, SliderValue::Single(10.));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn input_takes_typed_text_and_keystrokes(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -269,7 +272,7 @@ fn input_takes_typed_text_and_keystrokes(cx: &mut TestAppContext) {
     assert!(error.contains("invalid keystroke"), "{error}");
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn scrolling_moves_list_rows(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, _) = open(cx);
@@ -286,7 +289,7 @@ fn scrolling_moves_list_rows(cx: &mut TestAppContext) {
     assert!(top(&mut session, cx) > before - 96.);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn hovering_shows_a_tooltip(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -295,7 +298,7 @@ fn hovering_shows_a_tooltip(cx: &mut TestAppContext) {
     let (window, _) = open(cx);
     ok(&mut session(window), "move id:hint", cx);
     cx.executor().advance_clock(Duration::from_millis(600));
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let shown = cx
         .update_window(window, |_, window, cx| {
             window.render_frame(cx);
@@ -305,18 +308,18 @@ fn hovering_shows_a_tooltip(cx: &mut TestAppContext) {
     assert!(shown, "the tooltip appears after the hover delay");
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_menu_item_is_clickable_right_after_opening(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
     let mut session = session(window);
     ok(&mut session, "click id:commands", cx);
     ok(&mut session, "click label:Save within=popup-menu", cx);
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.read_entity(&form, |form, _| assert!(form.saved));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clicks_count_within_the_interval(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -330,7 +333,7 @@ fn clicks_count_within_the_interval(cx: &mut TestAppContext) {
     cx.read_entity(&form, |form, _| assert_eq!(form.clicks, vec![1, 2, 3, 1]));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unresolvable_targets_are_errors(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, _) = open(cx);
@@ -355,7 +358,7 @@ fn unresolvable_targets_are_errors(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| session.execute("# a comment", cx)), None);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_failed_command_does_not_stop_the_next(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -366,7 +369,7 @@ fn a_failed_command_does_not_stop_the_next(cx: &mut TestAppContext) {
     cx.read_entity(&form, |form, _| assert!(form.agree));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn target_selects_among_windows(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (first, first_form) = open(cx);
@@ -388,12 +391,12 @@ fn target_selects_among_windows(cx: &mut TestAppContext) {
 
     cx.update_window(second, |_, window, _| window.remove_window())
         .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let error = fails(&mut session, "click id:agree", cx);
     assert!(error.contains("closed"), "{error}");
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_window_can_deny_input(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, form) = open(cx);
@@ -427,7 +430,7 @@ impl Render for Picker {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_select_option_is_found_and_chosen_by_label(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, picker) = common::open_window(cx, Some(size(px(480.), px(360.))), |window, cx| {
@@ -449,7 +452,7 @@ fn a_select_option_is_found_and_chosen_by_label(cx: &mut TestAppContext) {
     assert_eq!(found["count"], 1);
     assert_eq!(found["elements"][0]["role"], "listitem");
     ok(&mut session, "click label:Go", cx);
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     let language = cx.read_entity(&picker, |picker, _| picker.language.clone());
     cx.read_entity(&language, |language, _| {
         assert_eq!(language.selected_value(), Some(&"Go"))

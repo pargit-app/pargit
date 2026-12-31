@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -261,6 +264,9 @@ impl RenderOnce for Toolbar {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::button::{Button, ButtonVariant};
     use gpui::{Context, Render, TestAppContext, div};
@@ -359,7 +365,7 @@ mod tests {
         cx.update(crate::init);
         let expected = std::array::from_fn(|_| Arc::new(Mutex::new(None)));
         let items = expected.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| ToolbarHarness { items });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| ToolbarHarness { items });
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         for observed in expected {
@@ -371,7 +377,7 @@ mod tests {
     fn toolbar_group_propagates_its_size_to_items(cx: &mut TestAppContext) {
         let item = Arc::new(Mutex::new(None));
         let observed = item.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| ToolbarGroupHarness { item });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| ToolbarGroupHarness { item });
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         assert_eq!(*observed.lock().unwrap(), Some(Size::Small));

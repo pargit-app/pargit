@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -484,6 +487,9 @@ impl RenderOnce for Popover {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{AppContext as _, Context, Render, point, px};
     use std::{cell::RefCell, rc::Rc};
@@ -566,7 +572,7 @@ mod tests {
     fn unstyled_popover_owns_pointer_open_and_outside_dismiss(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let changes = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let changes = changes.clone();
             move |_, _| PopoverHarness {
                 changes,
@@ -630,7 +636,7 @@ mod tests {
     #[gpui::test]
     fn a_press_in_a_nested_popup_keeps_the_popover_open(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| NestedPopoverHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NestedPopoverHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         cx.simulate_click(point(px(20.), px(10.)), Default::default());
@@ -673,7 +679,7 @@ mod tests {
     #[gpui::test]
     fn default_open_renders_content_without_activation(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| PopoverHarness {
+        let (_, cx) = cx.add_window_view_leaked(|_, _| PopoverHarness {
             changes: Rc::new(RefCell::new(Vec::new())),
             default_open: true,
         });
@@ -740,7 +746,7 @@ mod tests {
     fn an_open_popover_tells_its_trigger_it_is_open_not_selected(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
         let calls = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let calls = calls.clone();
             move |_, _| RecordingTriggerHarness { calls }
         });
@@ -764,7 +770,7 @@ mod tests {
     #[gpui::test]
     fn keyboard_activation_opens_the_popover(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| KeyboardPopoverHarness {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| KeyboardPopoverHarness {
             trigger_focus: cx.focus_handle(),
         });
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -823,7 +829,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) -> (bool, bool) {
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|window, cx| FocusRestoreHarness {
+        let (view, cx) = cx.add_window_view_leaked(|window, cx| FocusRestoreHarness {
             root: cx.focus_handle(),
             opener: cx.focus_handle(),
             inner: cx.focus_handle(),
@@ -841,7 +847,7 @@ mod tests {
                 cx.notify();
             });
             cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| window.draw(cx).clear(cx));
         };
         update(cx, |_| {});

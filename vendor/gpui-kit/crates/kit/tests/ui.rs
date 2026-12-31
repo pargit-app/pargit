@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 mod common;
 use gpui_kit::test::{TestSupportExt, TestWindowExt};
 use gpui_kit::{
@@ -55,7 +58,7 @@ impl Render for Profile {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn saves_a_profile_through_the_ui(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, profile) =

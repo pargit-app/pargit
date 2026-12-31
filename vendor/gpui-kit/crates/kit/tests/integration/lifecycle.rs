@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::test::{TestSupportExt, TestWindowExt};
 use gpui_kit::{
@@ -33,7 +36,7 @@ impl Render for Host {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn cached_child_hides_and_reappears_after_refresh(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| Host {
@@ -59,7 +62,7 @@ fn cached_child_hides_and_reappears_after_refresh(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn unmount_and_remount_do_not_retain_old_metadata(cx: &mut TestAppContext) {
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
         cx.new(|cx| Host {
@@ -129,7 +132,7 @@ impl Render for Rows {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn composite_ids_follow_reordered_rows(cx: &mut TestAppContext) {
     let (handle, handle_content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| Rows { reversed: false }));
@@ -152,7 +155,7 @@ fn composite_ids_follow_reordered_rows(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn closing_one_window_preserves_other_window_and_owned_snapshot(cx: &mut TestAppContext) {
     let (first, _) = common::open_window(cx, None, |_, cx| {
         cx.new(|_| Child {
@@ -220,7 +223,7 @@ impl Render for Described {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn snapshot_reads_description_and_placeholder(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| Described));
     cx.update_window(handle.into(), |_, window, cx| {
@@ -258,7 +261,7 @@ impl Render for Clipped {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn clipped_center_does_not_bypass_native_hit_testing(cx: &mut TestAppContext) {
     let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
     let (handle, _) = common::open_window(cx, None, |_, cx| {
@@ -299,7 +302,7 @@ impl Render for ManyRows {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn large_frame_removes_stale_records_when_list_shrinks(cx: &mut TestAppContext) {
     let (handle, handle_content) =
         common::open_window(cx, None, |_, cx| cx.new(|_| ManyRows { count: 1000 }));

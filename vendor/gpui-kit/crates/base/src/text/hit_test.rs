@@ -12,6 +12,9 @@
 //! reads.
 //!
 //! [`TextViewState`]: super::TextViewState
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::ops::Range;
 
@@ -384,6 +387,9 @@ pub(super) fn caret_bounds(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::ops::Range;
 
     use gpui::{
@@ -449,7 +455,7 @@ mod tests {
         &'a mut VisualTestContext,
     ) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|_, cx| Root {
+        let (root, cx) = cx.add_window_view_leaked(|_, cx| Root {
             state: cx.new(|cx| TextViewState::markdown(markdown, cx).hit_testable(true)),
             width,
             selectable: true,
@@ -461,7 +467,7 @@ mod tests {
     }
 
     fn draw(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 

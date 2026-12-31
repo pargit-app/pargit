@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{
     ActiveTheme, ElementExt, Placement,
     dialog::{ANIMATION_DURATION, DefaultButtonFocus, Dialog, DialogId, DialogMotion},
@@ -1136,6 +1139,9 @@ impl RenderOnce for WindowStateLayers {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::WindowState;
     use crate::WindowExt as _;
     use gpui::{
@@ -1169,7 +1175,7 @@ mod tests {
     fn size_full_view_fills_window_height(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let bar = Rc::new(Cell::new(None));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let bar = bar.clone();
             move |window, cx| {
                 let view = cx.new(|_| BottomBarDemo { bar });
@@ -1177,7 +1183,7 @@ mod tests {
             }
         });
         cx.simulate_resize(size(px(800.), px(600.)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let viewport = cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             window.viewport_size()
@@ -1202,7 +1208,7 @@ mod tests {
 
     fn settle(cx: &mut VisualTestContext) {
         cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     #[derive(Clone, Default)]
@@ -1243,7 +1249,7 @@ mod tests {
     fn after_closed_dialogs(cx: &mut TestAppContext, count: usize) -> &mut VisualTestContext {
         cx.update(crate::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| FocusHost {
                 base: cx.focus_handle(),
             });
@@ -1333,7 +1339,7 @@ mod tests {
     }
 
     fn dialog_window(cx: &mut TestAppContext) -> &mut VisualTestContext {
-        cx.add_window_view(|window, cx| {
+        cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| FocusHost {
                 base: cx.focus_handle(),
             });
@@ -1423,7 +1429,7 @@ mod tests {
         });
         let (base, a, b) =
             cx.update(|cx| (cx.focus_handle(), cx.focus_handle(), cx.focus_handle()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let base = base.clone();
             move |window, cx| {
                 let view = cx.new(|_| FocusHost { base });
@@ -1494,7 +1500,7 @@ mod tests {
 
         cx.update(crate::init);
         let (first, second) = cx.update(|cx| (cx.focus_handle(), cx.focus_handle()));
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| FocusHost { base: first });
             crate::Root::new(view, window, cx)
         });
@@ -1523,7 +1529,7 @@ mod tests {
         cx.update(|cx| cx.set_reduce_motion(false));
         let (base, a, b) =
             cx.update(|cx| (cx.focus_handle(), cx.focus_handle(), cx.focus_handle()));
-        let (_, cx) = cx.add_window_view(move |window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(move |window, cx| {
             let view = cx.new(|_| FocusHost { base });
             crate::Root::new(view, window, cx)
         });
@@ -1586,7 +1592,7 @@ mod tests {
                 div().into_any_element()
             }));
         });
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|_| PickTarget);
             crate::Root::new(view, window, cx)
         });
@@ -1600,7 +1606,7 @@ mod tests {
             None,
             gpui::Modifiers::none(),
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_mouse_move(
             gpui::point(px(100.), px(310.)),
@@ -1615,6 +1621,9 @@ mod tests {
     /// Views under Root that read the window state while they render.
     #[cfg(feature = "gpui-fast")]
     mod retained {
+        #[cfg(any(test, feature = "test-support"))]
+        #[allow(unused_imports)]
+        use gpui_base::gpui_main_compat::*;
         use std::{cell::Cell, rc::Rc};
 
         use gpui::{
@@ -1656,7 +1665,7 @@ mod tests {
             cx.update(crate::init);
             let renders = Rc::new(Cell::new(0));
             let ticker = cx.new(|_| Ticker(0));
-            let (_, cx) = cx.add_window_view({
+            let (_, cx) = cx.add_window_view_leaked({
                 let renders = renders.clone();
                 let ticker = ticker.clone();
                 move |window, cx| {

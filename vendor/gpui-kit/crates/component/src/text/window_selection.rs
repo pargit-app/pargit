@@ -1,5 +1,11 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use crate::global_state::GlobalState;
     use crate::{
         Placement, Root,
@@ -208,7 +214,7 @@ mod tests {
         use gpui::ListOffset;
 
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(move |window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(move |window, cx| {
             let content = cx.new(|cx| CrossRendererVirtualView::new(format, cx));
             Root::new(content, window, cx)
         });
@@ -219,7 +225,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -414,14 +420,14 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (Entity<ChatTestView>, &mut VisualTestContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let chat = cx.new(|cx| ChatTestView::new(second_selectable, cx));
             Root::new(chat, window, cx)
         });
         let chat = root.read_with(cx, |root, _| {
             root.view().clone().downcast::<ChatTestView>().unwrap()
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -433,12 +439,12 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let content = cx.new(MixedAdapterView::new);
             Root::new(content, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -499,7 +505,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> String {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let content = cx.new(|cx| LabelSelectionView {
                 text_view: cx.new(|cx| TextViewState::markdown("TextView body", cx)),
                 label,
@@ -507,7 +513,7 @@ mod tests {
             Root::new(content, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -562,7 +568,7 @@ mod tests {
     #[gpui::test]
     fn clearing_base_state_leaves_no_root_owned_text_view_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let content = cx.new(BaseOwnedTextViewSelection::new);
             Root::new(content, window, cx)
         });
@@ -573,7 +579,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -618,7 +624,7 @@ mod tests {
     #[gpui::test]
     fn base_clear_resets_text_view_before_returning(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let content = cx.new(BaseOwnedTextViewSelection::new);
             Root::new(content, window, cx)
         });
@@ -630,7 +636,7 @@ mod tests {
         });
         let text_view = content.read_with(cx, |content, _| content.text_view.clone());
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
             text_view.update(cx, |state, cx| state.select_all(cx));
@@ -642,7 +648,7 @@ mod tests {
     #[gpui::test]
     fn base_clear_then_select_all_in_one_effect_keeps_the_new_selection(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let content = cx.new(BaseOwnedTextViewSelection::new);
             Root::new(content, window, cx)
         });
@@ -654,14 +660,14 @@ mod tests {
         });
         let text_view = content.read_with(cx, |content, _| content.text_view.clone());
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
             text_view.update(cx, |state, cx| state.select_all(cx));
             TextSelection::clear(window, cx);
             text_view.update(cx, |state, cx| state.select_all(cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let (has_selection, selected) = cx.update(|window, cx| {
             (
@@ -764,7 +770,7 @@ mod tests {
         cx.simulate_mouse_move(edge, Some(MouseButton::Left), Modifiers::default());
         cx.executor()
             .advance_clock(Duration::from_millis(16 * u64::from(ticks)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let after = list_scroll_px(text_view, cx);
         cx.simulate_mouse_up(edge, MouseButton::Left, Modifiers::default());
         after - before
@@ -792,7 +798,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| AutoScrollTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -808,7 +814,7 @@ mod tests {
                 .clone()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -830,7 +836,7 @@ mod tests {
         // Each tick paints the newly scrolled blocks, with no further mouse moves.
         for _ in 0..12 {
             cx.executor().advance_clock(Duration::from_millis(16));
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update(|window, cx| {
                 let _ = window.draw(cx);
             });
@@ -843,7 +849,7 @@ mod tests {
         );
         let stopped_at = list_scroll_px(&text_view, cx);
         cx.executor().advance_clock(Duration::from_millis(64));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -862,7 +868,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| AutoScrollTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -875,7 +881,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -946,7 +952,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| PaddedReaderAutoScrollTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -959,7 +965,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1020,7 +1026,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| ClippedReaderAutoScrollTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -1033,7 +1039,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1075,7 +1081,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| PaddedScrollableTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -1088,7 +1094,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1166,14 +1172,14 @@ mod tests {
             .map(|ix| format!("Paragraph{ix}"))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| ScrollableTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1241,14 +1247,14 @@ mod tests {
             .map(|ix| format!("**Paragraph{ix}**"))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| SourceTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1309,7 +1315,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n\n");
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| ScrollableTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
@@ -1322,7 +1328,7 @@ mod tests {
                 .unwrap()
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1389,14 +1395,14 @@ mod tests {
     #[gpui::test]
     fn source_multi_click_selection_keeps_its_markup(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| SourceTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown("**Hello** world", cx)),
             });
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1430,14 +1436,14 @@ mod tests {
             .map(|ix| format!("Paragraph{ix}"))
             .collect::<Vec<_>>()
             .join("\n\n");
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| ScrollableTextViewTest {
                 text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
             });
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1457,7 +1463,7 @@ mod tests {
     #[gpui::test]
     fn source_format_maps_offsets_per_rendered_run(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| InlineImageSourceTestView {
                 text_view: cx.new(|cx| {
                     TextViewState::markdown(
@@ -1469,7 +1475,7 @@ mod tests {
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1644,7 +1650,7 @@ mod tests {
         let samples: Rc<RefCell<Vec<bool>>> = Rc::default();
         let panel_renders = renders.clone();
         let panel_samples = samples.clone();
-        let (_, cx) = cx.add_window_view(|window, cx| {
+        let (_, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(|cx| CachedPanelRoot {
                 inner: cx.new(|cx| CachedInnerPanel {
                     text_view: cx.new(|cx| TextViewState::markdown(&source, cx)),
@@ -1655,7 +1661,7 @@ mod tests {
             Root::new(view, window, cx)
         });
         let cx: &mut VisualTestContext = cx;
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1665,7 +1671,7 @@ mod tests {
 
         let start = bounds.origin + point(px(30.), px(8.));
         drag(cx, start, start + point(px(60.), px(40.)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         let selected = window_selected_text(cx);
         assert!(!selected.is_empty(), "the drag must select text");
@@ -1676,7 +1682,7 @@ mod tests {
             cx.update(|window, cx| {
                 let _ = window.draw(cx);
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert_eq!(
                 window_selected_text(cx),
                 selected,
@@ -1829,7 +1835,7 @@ mod tests {
         cx.update(|_, cx| {
             first.update(cx, |state, cx| state.set_text("Other words", cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1855,7 +1861,7 @@ mod tests {
         cx.update(|_, cx| {
             first.update(cx, |state, cx| state.set_text("Other words", cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });
@@ -1889,7 +1895,7 @@ mod tests {
         cx.update(|_, cx| {
             first.update(cx, |state, cx| state.push_str(" again", cx));
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.simulate_mouse_up(
             point(px(300.), px(15.)),
             MouseButton::Left,
@@ -2192,7 +2198,7 @@ mod tests {
             Some(MouseButton::Left),
             Modifiers::default(),
         );
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
 
         assert!(
             b_notified.get(),
@@ -2231,7 +2237,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (Entity<ModalScopeTestView>, &mut VisualTestContext) {
         cx.update(crate::init);
-        let (root, cx) = cx.add_window_view(|window, cx| {
+        let (root, cx) = cx.add_window_view_leaked(|window, cx| {
             let view = cx.new(ModalScopeTestView::new);
             Root::new(view, window, cx)
         });
@@ -2241,7 +2247,7 @@ mod tests {
                 .downcast::<ModalScopeTestView>()
                 .unwrap()
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| {
             let _ = window.draw(cx);
         });

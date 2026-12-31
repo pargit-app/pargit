@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, relative, rems,
@@ -429,6 +432,9 @@ impl RenderOnce for BubbleReactions {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
 
     #[test]
@@ -556,7 +562,7 @@ mod tests {
         let custom_inline_object = format!("prefix $badge$ {}", "word ".repeat(30));
         let extensions = MarkdownExtensions::default().plugin(InlineBadgePlugin);
 
-        let (view, cx) = cx.add_window_view(|_, cx| BubbleHarness {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| BubbleHarness {
             width: px(600.),
             state: cx.new(|cx| TextViewState::markdown(&single_inline_code, cx).hit_testable(true)),
             extensions: extensions.clone(),
@@ -576,7 +582,7 @@ mod tests {
                 });
                 cx.notify();
             });
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
 
             let last_offset = source.trim_end().len();
             for width_int in (300..=1000).step_by(3) {
@@ -626,7 +632,7 @@ mod tests {
             });
             cx.notify();
         });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let inner_bounds = cx
             .debug_bounds("bubble-inner")

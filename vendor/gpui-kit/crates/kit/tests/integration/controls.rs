@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     Disableable, IndexPath,
@@ -69,7 +72,7 @@ impl Render for Form {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
@@ -122,7 +125,7 @@ fn checkbox_switch_and_tabs_report_controlled_state(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(600.))), |window, cx| {
@@ -161,7 +164,7 @@ async fn select_reports_value_and_keyboard_open_state(cx: &mut TestAppContext) {
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for searchable in [false, true] {
@@ -188,7 +191,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
         .unwrap();
         cx.update_window(handle.into(), |_, window, _| window.activate_window())
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         let events = Rc::new(RefCell::new(Vec::new()));
         let _subscriptions = cx.update(|cx| {
             let dismissed = events.clone();
@@ -214,7 +217,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
                 assert_eq!(window.find("language").expanded(), Some(true));
             })
             .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             assert!(events.borrow().is_empty(), "opening must not dismiss");
 
             cx.update_window(handle.into(), |_, window, cx| {
@@ -228,7 +231,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
                 window.render_frame(cx);
             })
             .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             cx.update_window(handle.into(), |_, window, cx| {
                 window.render_frame(cx);
                 assert_eq!(
@@ -243,7 +246,7 @@ fn select_emits_one_dismiss_event_for_each_open_to_closed_transition(cx: &mut Te
                 window.render_frame(cx);
             })
             .unwrap();
-            cx.run_until_parked();
+            cx.run_until_parked_and_draw();
             let expected = if close == "confirm" {
                 vec!["confirm", "dismiss"]
             } else {
@@ -288,7 +291,7 @@ impl Render for HoverHelp {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn real_hover_card_opens_and_closes_after_pointer_delays(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(640.), px(480.))), |_window, cx| {
@@ -326,7 +329,7 @@ impl Render for DisconnectedCheckbox {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn checkbox_click_cannot_fabricate_a_successful_state_change(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, None, |_, cx| cx.new(|_| DisconnectedCheckbox));
@@ -389,7 +392,7 @@ fn search_language(cx: &mut TestAppContext, handle: AnyWindowHandle, query: &str
         }
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
 }
 
 fn press_language_keys(cx: &mut TestAppContext, handle: AnyWindowHandle, keys: &[&str]) {
@@ -402,7 +405,7 @@ fn press_language_keys(cx: &mut TestAppContext, handle: AnyWindowHandle, keys: &
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn searchable_select_next_open_after_cancel_shows_all_items(cx: &mut TestAppContext) {
     let handle = open_searchable_language(cx);
 
@@ -417,7 +420,7 @@ async fn searchable_select_next_open_after_cancel_shows_all_items(cx: &mut TestA
     assert_eq!(select_value(cx, handle).as_deref(), Some("French"));
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn searchable_select_next_open_after_confirm_shows_all_items(cx: &mut TestAppContext) {
     let handle = open_searchable_language(cx);
 
@@ -451,7 +454,7 @@ impl Render for Plans {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn radio_group_keeps_a_disabled_item_disabled(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, view) = common::open_window(cx, Some(size(px(320.), px(240.))), |_, cx| {
@@ -521,7 +524,7 @@ impl Render for BoolSettings {
 
 /// A setting's checkbox or switch has no visible text of its own, so it is named
 /// after the setting's title instead of being announced without a name.
-#[gpui_kit::test]
+#[gpui::test]
 fn bool_settings_are_named_after_their_titles(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_, cx| {
@@ -544,7 +547,7 @@ fn bool_settings_are_named_after_their_titles(cx: &mut TestAppContext) {
 
 /// The search box has a clear button once there is a query, like the search
 /// boxes of the list and the combobox.
-#[gpui_kit::test]
+#[gpui::test]
 fn settings_search_is_cleared_by_its_clear_button(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_, cx| {
@@ -608,7 +611,7 @@ impl Render for ValueSettings {
 
 /// Dropdown, number and text settings are named after their titles as well. A
 /// dropdown's button shows only the selected option, so its name has both.
-#[gpui_kit::test]
+#[gpui::test]
 fn value_settings_are_named_after_their_titles(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(600.))), |_, cx| {

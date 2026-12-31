@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use gpui::StatefulInteractiveElement as _;
 use std::{cell::RefCell, ops::Range, rc::Rc};
@@ -973,6 +976,9 @@ impl RenderOnce for Tree {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::SelectionChange;
     use gpui::{
@@ -1143,7 +1149,7 @@ mod tests {
 
     #[gpui::test]
     fn arrow_keys_expand_toward_the_end_edge(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|_, cx| TreeState::new(cx));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| TreeState::new(cx));
         for (direction, expand, collapse) in [
             (LayoutDirection::Ltr, "right", "left"),
             (LayoutDirection::Rtl, "left", "right"),
@@ -1182,7 +1188,7 @@ mod tests {
 
     #[gpui::test]
     fn the_first_arrow_key_selects_from_the_matching_end(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|_, cx| {
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| {
             TreeState::new(cx).items(vec![
                 TreeItem::new("a", "a"),
                 TreeItem::new("b", "b"),
@@ -1219,7 +1225,7 @@ mod tests {
     /// the selection never rests on an entry no input can activate.
     #[gpui::test]
     fn arrow_keys_skip_disabled_entries(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|_, cx| TreeState::new(cx));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| TreeState::new(cx));
         cx.update(|_, cx| {
             state.update(cx, |state, cx| {
                 state.set_items(
@@ -1256,7 +1262,7 @@ mod tests {
     /// docs say, and in RTL Right does.
     #[gpui::test]
     fn the_collapse_arrow_moves_to_the_parent(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|_, cx| TreeState::new(cx));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| TreeState::new(cx));
         let press = |key: &str, cx: &mut VisualTestContext| {
             cx.update(|window, cx| {
                 state.update(cx, |state, cx| match key {
@@ -1340,7 +1346,7 @@ mod tests {
     /// the arrow keys and Confirm must not expand or collapse it.
     #[gpui::test]
     fn a_disabled_entry_ignores_keyboard_expansion(cx: &mut gpui::TestAppContext) {
-        let (state, cx) = cx.add_window_view(|_, cx| TreeState::new(cx));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| TreeState::new(cx));
         let collector = cx.new(|cx| EventCollector::new(&state, cx));
         cx.update(|window, cx| {
             state.update(cx, |state, cx| {
@@ -1409,7 +1415,7 @@ mod tests {
         draggable: bool,
     ) -> (Entity<TreeState>, &mut VisualTestContext, Point<Pixels>) {
         let state = cx.new(|cx| TreeState::new(cx).items(items));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| TreeHarness { state, draggable }
         });
@@ -1478,7 +1484,7 @@ mod tests {
     #[gpui::test]
     fn clicking_outside_the_tree_clears_the_right_clicked_highlight(cx: &mut TestAppContext) {
         let state = cx.new(|cx| TreeState::new(cx).items(vec![folder()]));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| CompactTreeHarness { state }
         });
@@ -1710,7 +1716,7 @@ mod tests {
         Vec<Point<Pixels>>,
     ) {
         let state = cx.new(|cx| TreeState::new(cx).multiple(true).items(items));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             move |_, _| TreeHarness {
                 state,
@@ -1820,7 +1826,7 @@ mod tests {
     fn shift_arrows_extend_from_the_anchor_and_select_all_selects_every_entry(
         cx: &mut TestAppContext,
     ) {
-        let (state, cx) = cx.add_window_view(|_, cx| TreeState::new(cx).multiple(true));
+        let (state, cx) = cx.add_window_view_leaked(|_, cx| TreeState::new(cx).multiple(true));
         let mut items = leaves(5);
         items[3] = TreeItem::new("leaf-3", "leaf 3").disabled(true);
         let act =

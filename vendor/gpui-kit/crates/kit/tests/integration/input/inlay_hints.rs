@@ -1,6 +1,9 @@
 //! Inlay hints: labels drawn between characters that are not part of the
 //! text. The caret steps over them, clicks land beside them, and selection,
 //! copy and editing see only the text.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::{ops::Range, rc::Rc, time::Duration};
 
@@ -101,17 +104,17 @@ impl Fixture {
         .unwrap();
         // Let the provider's debounced request run, and lay out its answer.
         fixture.settle(cx);
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(Duration::from_millis(100));
         fixture.settle(cx);
         fixture
     }
 
     fn settle(&self, cx: &mut TestAppContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(self.handle.into(), |_, window, cx| window.render_frame(cx))
             .unwrap();
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn press(&self, key: &str, cx: &mut TestAppContext) {
@@ -207,7 +210,7 @@ fn shifts(cx: &mut TestAppContext) -> (Vec<Pixels>, Vec<Pixels>) {
     (hinted, shifts)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn hints_move_the_text_after_them_and_the_caret_steps_over_them(cx: &mut TestAppContext) {
     let (_, shifts) = shifts(cx);
     let type_width = shifts[TYPE_HINT + 1];
@@ -241,7 +244,7 @@ fn hints_move_the_text_after_them_and_the_caret_steps_over_them(cx: &mut TestApp
     assert_eq!(fixture.value(cx), TEXT);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn selecting_across_hints_selects_and_copies_only_the_text(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, TEXT, hints(), false);
     fixture.select(TYPE_HINT - 1..TYPE_HINT - 1, cx);
@@ -276,7 +279,7 @@ fn selecting_across_hints_selects_and_copies_only_the_text(cx: &mut TestAppConte
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn a_click_on_a_hint_places_the_caret_at_its_offset(cx: &mut TestAppContext) {
     let (hinted, shifts) = shifts(cx);
     let type_width = shifts[TYPE_HINT + 1];
@@ -299,7 +302,7 @@ fn a_click_on_a_hint_places_the_caret_at_its_offset(cx: &mut TestAppContext) {
     assert_eq!(fixture.value(cx), TEXT);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn typing_at_a_hint_goes_where_the_caret_is_drawn(cx: &mut TestAppContext) {
     let (_, shifts) = shifts(cx);
     let type_width = shifts[TYPE_HINT + 1];
@@ -341,7 +344,7 @@ const END_OF_ROW: &str = if cfg!(target_os = "macos") {
     "end"
 };
 
-#[gpui_kit::test]
+#[gpui::test]
 fn soft_wrap_makes_room_for_hints(cx: &mut TestAppContext) {
     // Find how many characters fill one row, without measuring any glyph.
     let probe = Fixture::new(cx, &"x".repeat(600), Vec::new(), true);
@@ -395,7 +398,7 @@ fn soft_wrap_makes_room_for_hints(cx: &mut TestAppContext) {
     assert_eq!(hinted.display_rows(cx), 2);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn wrapped_rows_line_up_with_the_text_not_a_hint_before_it(cx: &mut TestAppContext) {
     let text = format!("  {}", "xx ".repeat(200));
     // Where the caret is drawn after the first character of the second row.
@@ -421,7 +424,7 @@ fn wrapped_rows_line_up_with_the_text_not_a_hint_before_it(cx: &mut TestAppConte
     );
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn an_edit_drops_the_answer_of_a_removed_provider(cx: &mut TestAppContext) {
     let fixture = Fixture::new(cx, "abcd", vec![hint(3, ": x", InlayHintKind::TYPE)], false);
     fixture.select(4..4, cx);
@@ -433,7 +436,7 @@ fn an_edit_drops_the_answer_of_a_removed_provider(cx: &mut TestAppContext) {
     fixture.press("secondary-a", cx);
     fixture.input("ééé", cx);
     // Its answer would now be in the middle of a character.
-    cx.background_executor
+    cx.background_executor()
         .advance_clock(Duration::from_millis(100));
     fixture.settle(cx);
 

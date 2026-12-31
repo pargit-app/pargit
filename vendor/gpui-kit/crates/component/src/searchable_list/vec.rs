@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{App, SharedString, Task, Window};
 
 use crate::IndexPath;
@@ -301,6 +304,9 @@ impl<I: SearchableListItem + 'static> SearchableListDelegate for SearchableVec<S
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use gpui::TestAppContext;
 
     use super::*;
@@ -319,7 +325,7 @@ mod tests {
 
     #[gpui::test]
     fn test_searchable_vec_maps_matched_rows_to_items(cx: &mut TestAppContext) {
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let mut items = SearchableVec::new(vec!["Rust", "Go", "Ruby"]);
             _ = items.perform_search("ru", window, cx);
@@ -338,7 +344,7 @@ mod tests {
 
     #[gpui::test]
     fn test_searchable_group_keeps_matched_rows(cx: &mut TestAppContext) {
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let mut groups = SearchableVec::new(vec![
                 SearchableGroup::new("Fruits").items(["Apple", "Banana"]),
@@ -371,7 +377,7 @@ mod tests {
 
     #[gpui::test]
     fn test_searchable_group_title_match_shows_its_rows(cx: &mut TestAppContext) {
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             let mut groups = SearchableVec::new(vec![
                 SearchableGroup::new("Fruits").items(["Apple", "Banana"]),

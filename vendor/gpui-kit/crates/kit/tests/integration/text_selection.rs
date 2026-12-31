@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::base::text::{TextView, TextViewState};
 use gpui_kit::{
@@ -93,7 +96,7 @@ fn setup_compatible_selection(
     let (window, view) =
         common::open_window(cx, None, |_, cx| cx.new(CompatibleSelectionView::new));
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
     (view, cx)
 }
@@ -125,7 +128,7 @@ fn copy_selection(cx: &mut VisualTestContext) -> String {
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(COPY_SENTINEL.into()));
         window.dispatch_action(Box::new(component::input::Copy), cx);
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|_, cx| {
         cx.read_from_clipboard()
             .and_then(|item| item.text())
@@ -163,7 +166,7 @@ fn select_compatible_partial(
     (start, end, selected, range)
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestAppContext) {
     const NEW_COLOR: u32 = 0xf020b0;
     const REPLACEMENT: &str = "omega zulu sigma tango upsilon kilo rho bravo echo victor yankee pi";
@@ -203,7 +206,7 @@ fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestApp
     state.update(cx, |state, cx| {
         state.set_text(&format!("# `{REPLACEMENT}`"), cx);
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| {
         let _ = window.draw(cx);
     });
@@ -224,7 +227,7 @@ fn color_style_change_keeps_finished_partial_selection_and_copy(cx: &mut TestApp
     assert_eq!(copy_selection(cx), replacement_selection.trim());
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn width_only_narrowing_keeps_finished_partial_selection_and_copy(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -281,7 +284,7 @@ fn width_only_narrowing_keeps_finished_partial_selection_and_copy(cx: &mut TestA
     assert_eq!(copy_selection(cx), new_selection.trim());
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn font_and_width_reflow_then_outer_origin_shift_keeps_logical_partial_selection(
     cx: &mut TestAppContext,
 ) {
@@ -370,7 +373,7 @@ fn font_and_width_reflow_then_outer_origin_shift_keeps_logical_partial_selection
     assert_eq!(copy_selection(cx), reprojected.trim());
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -424,7 +427,7 @@ fn inherited_font_and_zoom_changes_keep_completed_selection(cx: &mut TestAppCont
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn completed_cross_block_selection_survives_reflow_and_clear(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -435,7 +438,7 @@ fn completed_cross_block_selection_survives_reflow_and_clear(cx: &mut TestAppCon
             cx,
         )
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     for _ in 0..3 {
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
@@ -466,7 +469,7 @@ fn completed_cross_block_selection_survives_reflow_and_clear(cx: &mut TestAppCon
     assert_eq!(copy_selection(cx), COPY_SENTINEL);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn completed_cross_renderer_selection_survives_rich_text_reflow(cx: &mut TestAppContext) {
     let (view, mut test_cx) = setup_compatible_selection(cx);
     let cx = &mut test_cx;
@@ -499,7 +502,7 @@ fn completed_cross_renderer_selection_survives_rich_text_reflow(cx: &mut TestApp
     assert!(painted_background_bounds(COMPATIBLE_SELECTION_COLOR, cx).len() > 1);
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn highlighter_change_preserves_selection_but_parser_change_clears_it(cx: &mut TestAppContext) {
     const HIGHLIGHT: u32 = 0x12abcd;
     let (view, mut test_cx) = setup_compatible_selection(cx);
@@ -531,7 +534,7 @@ fn highlighter_change_preserves_selection_but_parser_change_clears_it(cx: &mut T
         view.extensions = component::text::MarkdownExtensions::default().parser_revision(1);
         cx.notify();
     });
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert_eq!(window_selected_text(cx), "");
     assert_eq!(copy_selection(cx), COPY_SENTINEL);
@@ -568,7 +571,7 @@ impl Render for TextBesideInput {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 fn copy_in_an_input_with_nothing_selected_copies_the_window_selection(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (window, view) = common::open_window(cx, None, |window, cx| {
@@ -577,7 +580,7 @@ fn copy_in_an_input_with_nothing_selected_copies_the_window_selection(cx: &mut T
         })
     });
     let mut cx = VisualTestContext::from_window(window.into(), cx);
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let input = view.read_with(&cx, |view, _| view.input.clone());
     cx.update(|window, cx| input.update(cx, |input, cx| input.focus(window, cx)));

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::input::InputState;
 use std::rc::Rc;
 
@@ -492,6 +495,9 @@ pub fn step_value(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
 
     use crate::theme::Theme;
@@ -590,7 +596,7 @@ mod tests {
     #[gpui::test]
     fn projects_the_value_range_and_step_to_accessibility(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|window, cx| {
             cx.set_global(Theme::default());
             let render_node = |state: &Entity<InputState>, window: &mut Window, cx: &mut App| {

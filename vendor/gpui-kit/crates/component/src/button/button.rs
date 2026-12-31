@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui_base::LogicalStyledExt as _;
 use std::{rc::Rc, time::Duration};
 
@@ -1487,6 +1490,9 @@ impl ButtonVariant {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use crate::IconName;
     use gpui::{linear_color_stop, linear_gradient, px};
@@ -1548,7 +1554,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| NamingHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NamingHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.update(|window, _| {
             let find = |id: &str| {
@@ -1599,7 +1605,7 @@ mod tests {
         cx.update(crate::init);
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let button_clicks = button_clicks.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| Harness(button_clicks, parent_clicks)
@@ -1644,7 +1650,7 @@ mod tests {
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
         let keyboard_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             let keyboard_clicks = keyboard_clicks.clone();
             move |_, _| Harness(clicks, keyboard_clicks)
@@ -1706,7 +1712,7 @@ mod tests {
 
         cx.update(crate::init);
         let parent_presses = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let parent_presses = parent_presses.clone();
             move |_, cx| Harness {
                 focus_handle: cx.focus_handle(),
@@ -1771,7 +1777,7 @@ mod tests {
 
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, cx| Harness {
                 focus_handle: cx.focus_handle(),
@@ -1829,7 +1835,7 @@ mod tests {
         cx.update(crate::init);
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let button_clicks = button_clicks.clone();
             let parent_clicks = parent_clicks.clone();
             move |_, _| Harness(button_clicks, parent_clicks)
@@ -1872,7 +1878,7 @@ mod tests {
 
         cx.update(crate::init);
         let parent_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let parent_clicks = parent_clicks.clone();
             move |_, _| Harness(parent_clicks)
         });
@@ -1911,7 +1917,7 @@ mod tests {
 
         cx.update(crate::init);
         let clicks = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let clicks = clicks.clone();
             move |_, _| Harness {
                 clicks,
@@ -1967,7 +1973,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, _| Harness {
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Harness {
             selected,
             open,
             disabled: false,
@@ -2195,7 +2201,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| LinkButtonHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| LinkButtonHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let bounds = cx
@@ -2237,7 +2243,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| CompleteButtonHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| CompleteButtonHarness);
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         let bounds = cx
@@ -2250,7 +2256,7 @@ mod tests {
     #[gpui::test]
     fn test_outline_selected_uses_outline_active_style(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let variant = ButtonVariant::Danger;
             let active_style = variant.active(true, cx);
@@ -2266,7 +2272,7 @@ mod tests {
     #[gpui::test]
     fn test_primary_button_uses_gradient_background_tokens(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let config = serde_json::from_value::<crate::ThemeConfig>(serde_json::json!({
                 "name": "Gradient",
@@ -2298,7 +2304,7 @@ mod tests {
     #[gpui::test]
     fn test_outline_primary_keeps_original_depth(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let config = serde_json::from_value::<crate::ThemeConfig>(serde_json::json!({
                 "name": "Outline Depth",
@@ -2330,7 +2336,7 @@ mod tests {
     #[gpui::test]
     fn test_outline_buttons_use_semantic_gradient_tokens(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let config = serde_json::from_value::<crate::ThemeConfig>(serde_json::json!({
                 "name": "Outline Gradient",
@@ -2387,7 +2393,7 @@ mod tests {
     #[gpui::test]
     fn test_disabled_outline_buttons_keep_semantic_backgrounds(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let config = serde_json::from_value::<crate::ThemeConfig>(serde_json::json!({
                 "name": "Disabled Outline Gradient",
@@ -2434,7 +2440,7 @@ mod tests {
     #[gpui::test]
     fn a_disabled_button_fades_its_enabled_look(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             for selected in [false, true] {
                 let enabled = if selected {
@@ -2459,7 +2465,7 @@ mod tests {
     #[gpui::test]
     fn test_custom_variant_hover_foreground_override_and_fallback(cx: &mut gpui::TestAppContext) {
         cx.update(crate::init);
-        let window = cx.add_empty_window();
+        let window = cx.add_empty_window_leaked();
         window.update(|_, cx| {
             let fg = gpui::blue();
             let hover_fg = gpui::red();

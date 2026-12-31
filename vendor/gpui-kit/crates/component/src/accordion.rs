@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use std::{cell::RefCell, collections::HashSet, rc::Rc, sync::Arc};
 
 use gpui::{
@@ -450,6 +453,9 @@ impl RenderOnce for AccordionItem {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, rc::Rc, time::Duration};
 
     use gpui::{Context, Render, TestAppContext, div, px};
@@ -481,7 +487,7 @@ mod tests {
     #[gpui::test]
     fn expanded_panel_keeps_content_between_its_header_and_the_next_item(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
-        let (_, cx) = cx.add_window_view(|_, _| Harness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness);
         cx.update(|window, cx| crate::test_redraw(window, cx));
 
         let first = cx.debug_bounds("first-title").unwrap();
@@ -515,7 +521,7 @@ mod tests {
     #[gpui::test]
     fn settled_closed_panel_unmounts_its_content(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
-        let (view, cx) = cx.add_window_view(|_, _| Toggle(false));
+        let (view, cx) = cx.add_window_view_leaked(|_, _| Toggle(false));
         assert_eq!(content_height(cx), None);
 
         view.update(cx, |view, cx| {
@@ -580,7 +586,7 @@ mod tests {
     fn reopening_an_unmounted_panel_starts_collapsed(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         let next_y = Rc::new(RefCell::new(Vec::new()));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let next_y = next_y.clone();
             move |_, _| Reopen { open: true, next_y }
         });
@@ -641,7 +647,7 @@ mod tests {
     ) -> (Rc<RefCell<Vec<usize>>>, &mut gpui::VisualTestContext) {
         cx.update(crate::theme::init);
         let toggled = Rc::new(RefCell::new(Vec::new()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let toggled = toggled.clone();
             move |_, _| KeyboardHarness { disabled, toggled }
         });
@@ -742,7 +748,7 @@ mod tests {
     fn a_closed_panel_with_reduced_motion_is_not_in_tab_order(cx: &mut TestAppContext) {
         cx.update(crate::theme::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let (view, cx) = cx.add_window_view(|_, cx| ReducedMotionHarness {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| ReducedMotionHarness {
             open: false,
             inner: cx.focus_handle(),
         });
@@ -870,7 +876,7 @@ mod tests {
     #[gpui::test]
     fn accessibility_label_names_the_header_button(cx: &mut TestAppContext) {
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| NamedHarness);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| NamedHarness);
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             let mut buttons: Vec<_> = gpui_base::test_support::snapshots(window)

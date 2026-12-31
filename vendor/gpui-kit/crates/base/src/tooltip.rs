@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
@@ -417,6 +420,9 @@ impl IntoElement for TooltipPositioner {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{point, size};
 
@@ -451,10 +457,10 @@ mod tests {
         }
 
         let measured = Rc::new(Cell::new(None));
-        let (harness, cx) = cx.add_window_view(|_, cx| Harness(cx.new(|_| TooltipOverlay::new())));
+        let (harness, cx) = cx.add_window_view_leaked(|_, cx| Harness(cx.new(|_| TooltipOverlay::new())));
         let overlay = cx.update(|_, cx| harness.read(cx).0.clone());
         cx.simulate_resize(size(px(500.), px(400.)));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let height = cx.update(|window, _| f32::from(window.viewport_size().height));
         for (trigger, placement, offset, expected) in [
@@ -532,7 +538,7 @@ mod tests {
     #[gpui::test]
     fn provider_owns_grace_switch_and_dismiss(cx: &mut gpui::TestAppContext) {
         let state = cx.update(|cx| cx.new(|_| TooltipOverlay::new()));
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         cx.update(|window, cx| {
             state.update(cx, |tooltip, cx| {
                 tooltip.had_recent_tooltip = true;
@@ -561,7 +567,7 @@ mod tests {
                 .install(cx)
         });
         // The delayed show updates the overlay in the window it was drawn in.
-        let (state, cx) = cx.add_window_view(|_, _| TooltipOverlay::new());
+        let (state, cx) = cx.add_window_view_leaked(|_, _| TooltipOverlay::new());
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let request = || {
             TooltipRequest::new(bounds(0., 0., 20., 20.), |_, cx| {
@@ -575,10 +581,10 @@ mod tests {
             });
         });
         cx.executor().advance_clock(Duration::from_millis(99));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|_, cx| assert!(state.read(cx).content.is_none()));
         cx.executor().advance_clock(Duration::from_millis(1));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|_, cx| assert!(state.read(cx).content.is_some()));
 
         cx.update(|_, cx| state.update(cx, |tooltip, cx| tooltip.hide(cx)));
@@ -604,7 +610,7 @@ mod tests {
                 ..TooltipOverlay::new()
             })
         });
-        let cx = cx.add_empty_window();
+        let cx = cx.add_empty_window_leaked();
         for had_recent_tooltip in [false, true] {
             cx.update(|window, cx| {
                 state.update(cx, |tooltip, cx| {

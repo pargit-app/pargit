@@ -1,6 +1,9 @@
 //! The popup behind [`Input::list`](super::Input::list): a [`List`] under the
 //! field that searches with the field's text, the counterpart of an HTML
 //! `<input list>`.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::rc::Rc;
 
@@ -453,6 +456,9 @@ fn popup(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::RefCell, ops::Deref as _, time::Duration};
 
     use gpui::{
@@ -593,7 +599,7 @@ mod tests {
 
     impl Fixture {
         fn draw(&mut self) {
-            self.cx.run_until_parked();
+            self.cx.run_until_parked_and_draw();
             self.cx.update(|window, cx| window.draw(cx).clear(cx));
         }
 

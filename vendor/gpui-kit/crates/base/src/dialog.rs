@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use crate::TestSupportExt as _;
 use std::{
     cell::{Cell, RefCell},
@@ -815,6 +818,9 @@ impl RenderOnce for Dialog {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use gpui::{Context, Render, point};
     use std::{cell::RefCell, rc::Rc};
@@ -896,7 +902,7 @@ mod tests {
         let dialog = DialogHandle::new(false);
         let background_clicks = Rc::new(Cell::new(0));
         let inner_clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let dialog = dialog.clone();
             let background_clicks = background_clicks.clone();
             let inner_clicks = inner_clicks.clone();
@@ -952,7 +958,7 @@ mod tests {
             }
         }
         cx.update(crate::init);
-        let (_, cx) = cx.add_window_view(|_, _| Named);
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Named);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let dialog = cx.update(|window, _| {
             crate::test_support::snapshots(window)
@@ -990,7 +996,7 @@ mod tests {
 
         let captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| Probe(captured));
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| Probe(captured));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let node = result.lock().unwrap().take().unwrap();
         assert_eq!(node.role(), Role::Button);
@@ -1030,7 +1036,7 @@ mod tests {
         cx.update(crate::init);
         let handle = DialogHandle::new(true);
         let attempts = Rc::new(Cell::new(0));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             let attempts = attempts.clone();
             move |_, cx| Harness {
@@ -1047,7 +1053,7 @@ mod tests {
         });
         let popup_center = point(viewport.width / 2., viewport.height / 2.);
         cx.simulate_click(popup_center, Default::default());
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(attempts.get(), 1);
         assert!(handle.is_open(), "on_cancel can veto pointer dismissal");
 
@@ -1062,7 +1068,7 @@ mod tests {
             prefer_character_input: false,
         });
         cx.simulate_event(KeyUpEvent { keystroke });
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         assert_eq!(attempts.get(), 2);
         assert!(!handle.is_open(), "Space uses the same cancel decision");
     }
@@ -1084,7 +1090,7 @@ mod tests {
             let changes = changes.clone();
             Rc::new(move |open, reason, _, _| changes.borrow_mut().push((open, reason)))
         });
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| TriggerHarness { handle }
         });
@@ -1136,7 +1142,7 @@ mod tests {
         cx.update(crate::init);
         for alert_trigger in [false, true] {
             for key in ["enter", "space"] {
-                let (view, cx) = cx.add_window_view(|_, cx| Harness {
+                let (view, cx) = cx.add_window_view_leaked(|_, cx| Harness {
                     focus: cx.focus_handle(),
                     dialog: DialogHandle::new(false),
                     alert: DialogHandle::new(false),
@@ -1248,7 +1254,7 @@ mod tests {
         }
 
         cx.update(crate::init);
-        let (view, cx) = cx.add_window_view(|_, cx| Alert {
+        let (view, cx) = cx.add_window_view_leaked(|_, cx| Alert {
             trigger: cx.focus_handle(),
             popup: cx.focus_handle(),
             handle: DialogHandle::new(false),
@@ -1329,7 +1335,7 @@ mod tests {
 
         cx.update(crate::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let bounds = bounds.clone();
             move |_, cx| Harness {
                 focus: cx.focus_handle(),
@@ -1365,7 +1371,7 @@ mod tests {
 
         cx.update(crate::init);
         let handle = DialogHandle::new(true);
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let handle = handle.clone();
             move |_, _| Harness(handle)
         });
@@ -1404,7 +1410,7 @@ mod tests {
 
         cx.update(crate::init);
         let bounds = Rc::new(Cell::new(Bounds::default()));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let bounds = bounds.clone();
             move |_, _| Harness(bounds)
         });

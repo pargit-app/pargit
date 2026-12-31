@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::common;
 use gpui_kit::component::{
     Root, WindowExt,
@@ -83,7 +86,7 @@ impl Render for Workspace {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -114,7 +117,7 @@ async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut
         window.within("dialog").click("ok", cx);
     })
     .unwrap();
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         assert!(window.try_find("notification").is_none());
@@ -150,7 +153,7 @@ async fn dialog_validates_scoped_input_saves_and_dismisses_notification(cx: &mut
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn notifications_stay_interactive_above_dialogs(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -224,7 +227,7 @@ async fn notifications_stay_interactive_above_dialogs(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn find_all_counts_stacked_notifications(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
@@ -250,7 +253,7 @@ async fn find_all_counts_stacked_notifications(cx: &mut TestAppContext) {
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
@@ -310,7 +313,7 @@ async fn escape_dismisses_dialog_and_sheet_and_restores_focus(cx: &mut TestAppCo
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn sheet_and_notifications_stay_in_the_fully_visible_area(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(400.), px(800.))), |window, cx| {
@@ -351,7 +354,7 @@ async fn sheet_and_notifications_stay_in_the_fully_visible_area(cx: &mut TestApp
     .unwrap();
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn notification_auto_dismisses_after_its_timer(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let (handle, _) = common::open_window(cx, Some(size(px(800.), px(700.))), |window, cx| {
@@ -373,9 +376,9 @@ async fn notification_auto_dismisses_after_its_timer(cx: &mut TestAppContext) {
     // The default timeout is five seconds; the notification must remain
     // mounted before that deadline, not merely disappear eventually.
     for _ in 0..40 {
-        cx.background_executor
+        cx.background_executor()
             .advance_clock(Duration::from_millis(100));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             assert!(window.try_find("notification").is_some());
@@ -465,7 +468,7 @@ async fn open_dialog_and_steal_focus(
     handle.into()
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dialog_action_confirms_its_dialog_when_focus_was_stolen(cx: &mut TestAppContext) {
     let handle = open_dialog_and_steal_focus(cx, "open").await;
     cx.update_window(handle, |_, window, cx| {
@@ -478,7 +481,7 @@ async fn dialog_action_confirms_its_dialog_when_focus_was_stolen(cx: &mut TestAp
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn dialog_close_trigger_cancels_its_dialog_when_focus_was_stolen(cx: &mut TestAppContext) {
     let handle = open_dialog_and_steal_focus(cx, "open").await;
     cx.update_window(handle, |_, window, cx| {
@@ -494,7 +497,7 @@ async fn dialog_close_trigger_cancels_its_dialog_when_focus_was_stolen(cx: &mut 
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn alert_dialog_default_buttons_reach_their_dialog_when_focus_was_stolen(
     cx: &mut TestAppContext,
 ) {
@@ -509,7 +512,7 @@ async fn alert_dialog_default_buttons_reach_their_dialog_when_focus_was_stolen(
     .await;
 }
 
-#[gpui_kit::test]
+#[gpui::test]
 async fn notification_close_button_reports_focus(cx: &mut TestAppContext) {
     use gpui_kit::test::TestQueryExt;
     cx.update(|cx| {

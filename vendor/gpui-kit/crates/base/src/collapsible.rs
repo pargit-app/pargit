@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Div, ElementId, IntoElement, ParentElement, RenderOnce, Styled, Window, div,
 };
@@ -89,6 +92,9 @@ impl RenderOnce for Collapsible {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use gpui::{Context, InteractiveElement as _, Render, TestAppContext, px};
 
     use super::*;
@@ -106,12 +112,12 @@ mod tests {
 
     #[gpui::test]
     fn content_is_only_rendered_while_open(cx: &mut TestAppContext) {
-        let (_, cx) = cx.add_window_view(|_, _| Harness(false));
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness(false));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("trigger").is_some());
         assert!(cx.debug_bounds("content").is_none());
 
-        let (_, cx) = cx.add_window_view(|_, _| Harness(true));
+        let (_, cx) = cx.add_window_view_leaked(|_, _| Harness(true));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(cx.debug_bounds("trigger").is_some());
         assert!(cx.debug_bounds("content").is_some());

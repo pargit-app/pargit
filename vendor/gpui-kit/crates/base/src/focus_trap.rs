@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId,
     InteractiveElement, Interactivity, LayoutId, ParentElement, Pixels, StatefulInteractiveElement,
@@ -251,6 +254,9 @@ pub fn active_focus_trap(window: &Window, cx: &App) -> Option<FocusHandle> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::TestSupportExt as _;
     use gpui::{Role, TestAppContext, accesskit, div};

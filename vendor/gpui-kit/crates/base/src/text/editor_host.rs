@@ -22,6 +22,9 @@
 //! public boundary additively while keeping rendering internals private.
 //!
 //! [`TextView`]: super::TextView
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 
 use std::{cell::RefCell, collections::HashMap, ops::Range, rc::Rc, sync::Arc};
 
@@ -751,6 +754,9 @@ impl LeafGeometry {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use std::cell::Cell;
 
     use gpui::{
@@ -884,7 +890,7 @@ mod tests {
     ) -> (HashMap<u64, LeafGeometry>, R) {
         cx.update(crate::init);
         let out = Geometries::default();
-        let (_, vcx) = cx.add_window_view({
+        let (_, vcx) = cx.add_window_view_leaked({
             let out = out.clone();
             move |_, _| Host {
                 blocks,
@@ -902,9 +908,9 @@ mod tests {
     }
 
     fn settle(cx: &mut VisualTestContext) {
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
     }
 
     fn plain(text: &str) -> Paragraph {
@@ -927,7 +933,7 @@ mod tests {
     fn render_local_foregrounds_keep_reused_leaf_geometry(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let out = Geometries::default();
-        let (host, vcx) = cx.add_window_view({
+        let (host, vcx) = cx.add_window_view_leaked({
             let out = out.clone();
             move |_, cx| {
                 let mut mixed = plain("a中😀").with_leaf_key(2);
@@ -1327,7 +1333,7 @@ mod tests {
     fn geometry_is_an_immutable_snapshot(cx: &mut TestAppContext) {
         cx.update(crate::init);
         let out = Geometries::default();
-        let (host, vcx) = cx.add_window_view({
+        let (host, vcx) = cx.add_window_view_leaked({
             let out = out.clone();
             move |_, _| Host {
                 blocks: vec![BlockNode::Paragraph(
@@ -1425,7 +1431,7 @@ mod tests {
             BlockNode::Paragraph(plain("unkeyed")),
             BlockNode::Paragraph(mixed.with_leaf_key(2)),
         ];
-        let (_, vcx) = cx.add_window_view({
+        let (_, vcx) = cx.add_window_view_leaked({
             let sink: Rc<dyn EditorSink> = recorder.clone();
             move |_, _| Host {
                 blocks,

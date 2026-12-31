@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use std::rc::Rc;
 
 use gpui::{
@@ -337,6 +340,9 @@ impl RenderOnce for Button {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::ElementExt as _;
     use std::{
@@ -394,7 +400,7 @@ mod tests {
         let button_clicks = Rc::new(Cell::new(0));
         let parent_clicks = Rc::new(Cell::new(0));
         let keyboard_events = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let button_clicks = button_clicks.clone();
             let parent_clicks = parent_clicks.clone();
             let keyboard_events = keyboard_events.clone();
@@ -519,7 +525,7 @@ mod tests {
                 activations: 0,
             });
             let (_, cx) =
-                cx.add_window_view(|window, cx| crate::Root::new(controls.clone(), window, cx));
+                cx.add_window_view_leaked(|window, cx| crate::Root::new(controls.clone(), window, cx));
             cx.update(|window, cx| {
                 window.activate_window();
                 window.draw(cx).clear(cx);
@@ -600,7 +606,7 @@ mod tests {
         }
 
         let captured = Arc::new(Mutex::new((None, None)));
-        let (_, context) = cx.add_window_view({
+        let (_, context) = cx.add_window_view_leaked({
             let captured = captured.clone();
             move |_, _| AlignmentProbe { captured }
         });
@@ -675,7 +681,7 @@ mod tests {
         }
 
         let text_color = Rc::new(Cell::new(None));
-        let (view, cx) = cx.add_window_view({
+        let (view, cx) = cx.add_window_view_leaked({
             let text_color = text_color.clone();
             move |_, _| PointerProbe {
                 disabled: true,
@@ -796,7 +802,7 @@ mod tests {
 
         let captured: Captured = Arc::new(Mutex::new(None));
         let result = captured.clone();
-        let (_, cx) = cx.add_window_view(move |_, _| A11yProbe { captured });
+        let (_, cx) = cx.add_window_view_leaked(move |_, _| A11yProbe { captured });
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
         });

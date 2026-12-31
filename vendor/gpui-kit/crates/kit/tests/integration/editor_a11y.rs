@@ -1,4 +1,7 @@
 //! What a screen reader learns about the editor's gutter.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use crate::common;
 use gpui_kit::component::input::{Editor, EditorState, FoldRange};
@@ -37,7 +40,7 @@ fn accessible_button_labels(window: &Window) -> Vec<String> {
 /// A fold arrow is an icon with no text, so a screen reader would read every
 /// foldable block in the gutter as a bare "button". Each arrow is named after
 /// what pressing it does.
-#[gpui_kit::test]
+#[gpui::test]
 fn gutter_fold_arrows_are_named_for_screen_readers(cx: &mut TestAppContext) {
     // GPUI Fast's test window builds accessibility data only when asked to.
     // Re-run in a child so the flag is set before any frame, without changing
@@ -67,7 +70,7 @@ fn gutter_fold_arrows_are_named_for_screen_readers(cx: &mut TestAppContext) {
         })
     });
     let state = cx.update(|cx| view.read(cx).state.clone());
-    cx.run_until_parked();
+    cx.run_until_parked_and_draw();
     cx.update_window(handle.into(), |_, window, cx| {
         state.update(cx, |state, cx| {
             state.apply_highlighter_fold_candidates(vec![FoldRange::new(0, 2)], cx);

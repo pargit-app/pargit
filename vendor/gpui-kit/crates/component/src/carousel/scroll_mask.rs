@@ -3,6 +3,9 @@
 //! The mask is deliberately a sibling of the scrolled content.  A mask nested
 //! inside the content would receive the content's scroll offset and would stop
 //! covering the viewport after the first scroll.
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 
 use std::cell::RefCell;
 use std::panic::Location;
@@ -257,6 +260,9 @@ fn caller_id() -> ElementId {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use std::{cell::Cell, rc::Rc};
 
     use gpui::{
@@ -313,7 +319,7 @@ mod tests {
         cx.update(crate::init);
         let state = cx.update(|cx| cx.new(|_| CarouselState::new(2)));
         let clicks = Rc::new(Cell::new(0));
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let clicks = clicks.clone();
             move |_, _| ButtonDragHarness { state, clicks }
@@ -384,7 +390,7 @@ mod tests {
         state: &Entity<CarouselState>,
     ) -> (ScrollHandle, &'a mut VisualTestContext) {
         let outer_handle = ScrollHandle::new();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let state = state.clone();
             let outer_handle = outer_handle.clone();
             move |_, _| NestedVerticalCarouselHarness {
@@ -451,7 +457,7 @@ mod tests {
 
         // A new notch at the edge scrolls the surrounding document instead.
         cx.executor().advance_clock(SCROLL_EVENT_SEPARATION);
-        cx.run_until_parked();
+        cx.run_until_parked_and_draw();
         wheel_line(cx, -1.);
         assert_eq!(
             state.read_with(cx, |state, _| state.selected_index()),
