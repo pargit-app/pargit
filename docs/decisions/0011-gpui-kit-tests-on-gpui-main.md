@@ -28,22 +28,37 @@ Kit's tests did not compile on `main`, with about 2,480 errors, so Pargit's edit
    and drops the `runtime_shaders` feature that Kit's tests ask of GPUI's Apple crate, which `main` does not have.
 4. `scripts/test-gpui-kit.sh` runs the tests in `target/kit`,
    with the `[patch.crates-io]` section of Pargit's `Cargo.toml` and with Pargit's `Cargo.lock` as the starting lockfile.
-   It skips by name the 57 tests that still fail on `main`, grouped by what they assert.
 5. The `GPUI Kit` workflow runs that script on Windows: on a PR that changes vendored Kit, its scripts or GPUI's rev, nightly on main, and on demand.
    It is not a required check, and a nightly failure opens or updates a `nightly-failure` issue, as the macOS workflow does (ADR 0008).
+6. A test that needs a difference between the harnesses that neither the shims nor the rewrites can bridge is edited in the vendored tree,
+   with a `// Pargit:` comment that names the difference.
+   The sync's three-way merge keeps the edit, as it keeps Pargit's other edits to Kit.
 
 ## Consequences
 
-- 4,479 of Kit's tests run on Windows, against none before.
+- All of Kit's tests that build on Windows run there, against none before.
 - They found a bug in Pargit's Kit:
   `main`'s `aria_position_in_set` takes a position that counts from 1, where 0.3.0's counted from 0,
   so AccessKit reported every item of a list, tab bar, radio group, menu, carousel or stepper one place early, and the first item with no position.
   Seven call sites now pass positions from 1, which fixed 11 tests.
 - A clean build of Kit's crates and the run took 4 min 20 s on a 20-thread desktop; a GitHub runner has 4 cores.
   An incremental run takes about a minute.
-- Each skipped test is a question still open: a difference between 0.3.0 and `main` in the harness, or in Kit's behavior on `main`, as the set positions were.
+- 56 tests first failed on `main`, and were skipped until each was fixed.
+  Every failure came from how GPUI `main` tests and draws, none from a bug in Kit:
+  - `main` draws a window as it opens, which `skip_drawing` prevented in 0.3.0, so 11 table tests drew without a theme.
+    The port script now loads the theme after `skip_drawing`.
+  - Most of the others read what a frame drew right after an update, and 0.3.0 drew at the end of every update.
+    They now draw first, with `draw_scheduled_frame`, `run_frame` or a draw of their own.
+  - Tests that count the frames a window asks for cannot use the shim's `run_until_parked`, which delivers those frames.
+  - `main` refreshes the whole window when the input changes from keyboard to mouse and when the pointer leaves the window,
+    so the first mouse event and a window exit render cached views again, in the app as in tests.
+  - `main` hovers what lies under the pointer before the test moves it, at (0, 0).
+  - `main` keys an SVG painted from a file apart from the same SVG painted from bytes, so the gutter icon tests give their app an asset source.
+  - `main`'s test window counts window moves, where 0.3.0's panicked, and `main`'s list gives a spliced row the list's uniform height, as GPUI Fast does.
+  - Kit's motion reads time from the test clock, which does not move between frames, so a fade that starts at a draw lasts until the test moves the clock.
 - A sync that brings tests using other 0.3.0 harness calls fails to build them until the shims or the rewrites cover those calls.
-- Frames that `run_until_parked` delivers approximate 0.3.0's drawing, and tests that count frames or what one frame draws still see the difference.
+- Frames that `run_until_parked` delivers approximate 0.3.0's drawing,
+  so a new upstream test that counts frames or reads what one frame draws may fail on `main` until it gets an edit as in decision 6.
 - A run adds Kit's own dependencies to the copied lockfile, so it cannot use `--locked`,
   and a CI run, which starts without the copy, resolves them to their latest releases.
 - `#[gpui_kit::test]` itself still expands to the 0.3.0 harness, so Pargit's own tests use `#[gpui::test]`,
@@ -60,4 +75,4 @@ Kit's tests did not compile on `main`, with about 2,480 errors, so Pargit's edit
 
 ## Open Questions
 
-- Diagnose the 57 skipped tests, group by group, and fix Kit or the shims, or record why a test cannot pass on `main`.
+None.

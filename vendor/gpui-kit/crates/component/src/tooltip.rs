@@ -1178,6 +1178,9 @@ mod tests {
 
         cx.simulate_mouse_move(point(px(250.), px(25.)), None, Default::default());
         wait(&mut cx);
+        // Pargit: GPUI 0.3.0 drew the tooltip as soon as its show delay ran out, so `wait` also ran out its fade.
+        // GPUI `main` draws it only at the end of `wait`, which starts the fade.
+        wait(&mut cx);
         let short = painted_width(&mut cx, 0);
 
         cx.simulate_mouse_move(point(px(350.), px(25.)), None, Default::default());
@@ -1218,6 +1221,9 @@ mod tests {
         draw(&mut cx);
 
         cx.simulate_mouse_move(point(px(250.), px(25.)), None, Default::default());
+        wait(&mut cx);
+        // Pargit: GPUI 0.3.0 drew the tooltip as soon as its show delay ran out, so `wait` also ran out its fade.
+        // GPUI `main` draws it only at the end of `wait`, which starts the fade.
         wait(&mut cx);
         let short = painted_width(&mut cx, 0);
 

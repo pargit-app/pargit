@@ -79,6 +79,9 @@ fn tab_reaches_the_controls_again_after_the_focused_one_goes_away(cx: &mut TestA
         controls.show_middle = false;
         cx.notify();
     });
+    // Pargit: GPUI 0.3.0 drew the window at the end of the update above.
+    cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+        .unwrap();
     // The draw above drops the button's state; the next flush releases the
     // focus handle in it.
     cx.update(|_| {});

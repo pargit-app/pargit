@@ -736,6 +736,8 @@ mod tests {
             .center();
         click_with_drift(&mut cx, at);
         assert_eq!(clicks.get(), 1);
+        // Pargit: GPUI 0.3.0 would have panicked on a window move.
+        assert_eq!(cx.platform_window().window_move_count(), 0);
     }
 
     #[gpui::test]
@@ -747,14 +749,14 @@ mod tests {
         cx.update(|_, cx| assert!(crate::GlobalState::is_text_selection_suppressed(cx)));
     }
 
-    /// The test platform's `start_window_move` is `unimplemented!()`, so a
-    /// press on the bar itself still reaching it shows up as this panic.
+    // Pargit: GPUI 0.3.0's test platform panicked in `start_window_move`, and Kit's test expected that panic.
+    // GPUI `main`'s test platform counts the moves instead.
     #[gpui::test]
-    #[should_panic(expected = "not implemented")]
     fn a_press_on_the_bar_itself_still_moves_the_window(cx: &mut TestAppContext) {
         let (mut cx, _) = open(cx);
         let button = cx.debug_bounds(BUTTON).expect("the button is drawn");
         click_with_drift(&mut cx, point(button.left() - px(100.), button.center().y));
+        assert_eq!(cx.platform_window().window_move_count(), 1);
     }
 
     const CONTENT: &str = "title-bar-content";

@@ -6443,6 +6443,29 @@ mod tests {
         .absolute()
     }
 
+    /// Pargit: GPUI `main` keys an SVG painted from bytes apart from the same path loaded as an asset,
+    /// so `gutter_icon_in_the_atlas` no longer gives the gutter its icon.
+    /// A test that paints gutter icons runs in an app whose assets hold the icon.
+    struct GutterIconAsset;
+
+    impl gpui::AssetSource for GutterIconAsset {
+        fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+            Ok((path == GUTTER_ICON_PATH).then_some(std::borrow::Cow::Borrowed(
+                br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16"/></svg>"#,
+            )))
+        }
+
+        fn list(&self, _: &str) -> gpui::Result<Vec<SharedString>> {
+            Ok(Vec::new())
+        }
+    }
+
+    fn gutter_icon_app(cx: &TestAppContext) -> TestAppContext {
+        cx.new_app_builder()
+            .with_assets(std::sync::Arc::new(GutterIconAsset))
+            .build()
+    }
+
     fn painted_gutter_icons(window: &Window) -> Vec<Bounds<Pixels>> {
         let scale = window.scale_factor();
         window
@@ -6531,6 +6554,7 @@ mod tests {
 
     #[gpui::test]
     fn gutter_icons_need_a_provider_that_has_them_and_the_line_numbers(cx: &mut TestAppContext) {
+        let cx = &mut gutter_icon_app(cx);
         let (editor, window) = decoration_editor(cx, "a\nb\nc", false);
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| {
@@ -6651,6 +6675,7 @@ mod tests {
 
     #[gpui::test]
     fn gutter_icons_have_a_column_left_of_the_line_numbers(cx: &mut TestAppContext) {
+        let cx = &mut gutter_icon_app(cx);
         for rem_size in [16., 24., 32.] {
             for (lines, widest) in [(150, 99), (1_200, 999)] {
                 let text = format!("{}\n{}", "wide ".repeat(80), "x\n".repeat(lines));
@@ -6741,6 +6766,7 @@ mod tests {
 
     #[gpui::test]
     fn gutter_icons_keep_to_the_outer_edge_of_a_right_gutter(cx: &mut TestAppContext) {
+        let cx = &mut gutter_icon_app(cx);
         let (editor, window) = decoration_editor(cx, &"x\n".repeat(20), false);
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| {
@@ -7241,6 +7267,7 @@ mod tests {
 
     #[gpui::test]
     fn a_right_gutter_is_mirrored(cx: &mut TestAppContext) {
+        let cx = &mut gutter_icon_app(cx);
         let (editor, window) = decoration_editor(cx, "a\n  b\nc\n".repeat(40).as_str(), false);
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| {
@@ -7348,6 +7375,7 @@ mod tests {
 
     #[gpui::test]
     fn the_gutter_order_counts_from_the_text(cx: &mut TestAppContext) {
+        let cx = &mut gutter_icon_app(cx);
         let (editor, window) = decoration_editor(cx, "a\n  b\nc", false);
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| {
@@ -8554,6 +8582,8 @@ mod tests {
     /// The colors of the two hints in the last frame. It draws no frame of its own, so a change
     /// that does not ask for one is not seen.
     fn painted_hint_colors(cx: &mut VisualTestContext) -> [Hsla; 2] {
+        // Pargit: GPUI 0.3.0 drew the frame an update asked for at the end of the update.
+        cx.draw_scheduled_frame();
         let mut underlines = cx.update(|window, _| window.painted_underlines());
         underlines.sort_by(|a, b| a.bounds.origin.x.0.total_cmp(&b.bounds.origin.x.0));
         let [first, second] = underlines.as_slice() else {

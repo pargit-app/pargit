@@ -1802,24 +1802,23 @@ mod tests {
                 }),
             )
         });
-        cx.draw(
-            point(px(0.), px(0.)),
-            AvailableSpace::min_size(),
-            move |_, _| action_probe.into_any_element(),
-        );
-        cx.draw(
-            point(px(0.), px(0.)),
-            AvailableSpace::min_size(),
-            move |_, _| plain_probe.into_any_element(),
-        );
-        cx.draw(
-            point(px(0.), px(0.)),
-            AvailableSpace::min_size(),
-            move |_, _| global_probe.into_any_element(),
-        );
+        // Pargit: GPUI `main` hovers an element drawn under the resting pointer, and a hovered row selects itself,
+        // so the probes are drawn away from it.
+        let away = point(px(-1000.), px(-1000.));
+        cx.draw(away, AvailableSpace::min_size(), move |_, _| {
+            action_probe.into_any_element()
+        });
+        cx.draw(away, AvailableSpace::min_size(), move |_, _| {
+            plain_probe.into_any_element()
+        });
+        cx.draw(away, AvailableSpace::min_size(), move |_, _| {
+            global_probe.into_any_element()
+        });
         let action_width = action_width.get().unwrap();
         let plain_width = plain_width.get().unwrap();
         let global_width = global_width.get().unwrap();
+        // Pargit: GPUI 0.3.0 drew the window again after each probe, which put the command back in its rendered frame.
+        cx.update(|window, cx| window.draw(cx).clear(cx));
         assert!(
             action_width > plain_width,
             "the scoped Action binding should add a visible Kbd ({action_width:?} vs {plain_width:?})",

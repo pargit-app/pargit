@@ -5613,6 +5613,7 @@ mod tests {
     #[gpui::test]
     fn column_resize_bounds_preserve_initial_widths(cx: &mut TestAppContext) {
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| TableState::new(WidthsDelegate, window, cx));
 
         window
@@ -5721,6 +5722,7 @@ mod tests {
     #[gpui::test]
     fn moving_a_column_rebuilds_the_group_header_layout(cx: &mut TestAppContext) {
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| TableState::new(GroupedWidthsDelegate, window, cx));
         window
             .update(cx, |table, window, cx| {
@@ -5750,6 +5752,7 @@ mod tests {
         use std::{cell::RefCell, rc::Rc};
 
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| TableState::new(EmptyRowsDelegate, window, cx));
         let selected_rows = Rc::new(RefCell::new(Vec::new()));
 
@@ -5834,11 +5837,15 @@ mod tests {
         ];
 
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| {
             TableState::new(FilteredDelegate(10), window, cx).loop_selection(false)
         });
         window
             .update(cx, |table, window, cx| {
+                // Pargit: GPUI `main` draws the window as it opens, which `skip_drawing` prevented in 0.3.0.
+                // The page keys below move one row only in a table that was never laid out.
+                table.bounds = Bounds::default();
                 for (name, key) in keys {
                     table.delegate_mut().0 = 10;
                     table.set_selected_cell(8, 1, cx);
@@ -6223,6 +6230,7 @@ mod tests {
         use gpui::{Modifiers, MouseClickEvent, MouseUpEvent};
 
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| {
             TableState::new(SelectableColumnsDelegate, window, cx).cell_selectable(true)
         });
@@ -6303,6 +6311,7 @@ mod tests {
     #[gpui::test]
     fn keyboard_navigation_skips_non_selectable_columns(cx: &mut TestAppContext) {
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| {
             TableState::new(MixedSelectableColumnsDelegate, window, cx)
                 .cell_selectable(true)
@@ -6478,6 +6487,7 @@ mod tests {
     #[gpui::test]
     fn keyboard_column_navigation_honors_col_selectable(cx: &mut TestAppContext) {
         cx.skip_drawing();
+        cx.update(crate::theme::init);
         let window = cx.add_window(|window, cx| {
             TableState::new(KeyboardColumnsDelegate, window, cx).col_selectable(false)
         });
@@ -6629,10 +6639,24 @@ mod tests {
             }
         }
 
+        /// Pargit: GPUI 0.3.0 drew a dirty test window at the end of every update, and GPUI `main` does not,
+        /// so the helpers below draw where 0.3.0 would have.
+        fn draw(cx: &mut gpui::VisualTestContext) {
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+
         /// Run the frames the table asks for, and return how many there were.
         fn settle(cx: &mut gpui::VisualTestContext) -> usize {
             (0..10)
-                .take_while(|_| cx.update(|window, cx| window.simulate_next_frame(cx)) > 0)
+                .take_while(|_| {
+                    cx.update(|window, cx| {
+                        let callbacks = window.run_next_frame_callbacks(cx);
+                        if callbacks > 0 {
+                            window.draw(cx).clear(cx);
+                        }
+                        callbacks
+                    }) > 0
+                })
                 .count()
         }
 
@@ -6643,6 +6667,7 @@ mod tests {
                 view.width = px(width);
                 cx.notify();
             });
+            draw(cx);
         }
 
         fn resize(
@@ -6656,6 +6681,7 @@ mod tests {
                     table.resize_cols(col_ix, width, window, cx);
                 })
             });
+            draw(cx);
         }
 
         fn widths(
@@ -6866,6 +6892,7 @@ mod tests {
                     cx.notify();
                 })
             });
+            draw(cx);
             // The frame `notify` asked for is enough.
             assert_eq!(widths(&table, cx)[6], 300.);
         }

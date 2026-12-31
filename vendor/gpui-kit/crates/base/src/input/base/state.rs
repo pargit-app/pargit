@@ -8781,6 +8781,8 @@ mod tests {
             .unwrap();
         cx.run_until_parked_and_draw();
         window.update(cx, |_, _, cx| cx.notify()).unwrap();
+        // Pargit: GPUI 0.3.0 drew the frame an update asked for at the end of the update.
+        cx.run_frame();
         let after = input.read_with(cx, |state, _| state.cursor_layout());
         assert_ne!(after, before, "the caret must actually move");
         assert_eq!(
@@ -8967,8 +8969,11 @@ mod tests {
         cx.run_until_parked_and_draw();
         let before = renders.get();
         assert!(before > 0);
+        // Pargit: GPUI 0.3.0 drew the frame an update asked for at the end of the update,
+        // so each update below is followed by a frame.
         for _ in 0..60 {
             window.update(cx, |_, _, cx| cx.notify()).unwrap();
+            cx.run_frame();
         }
         assert_eq!(
             renders.get(),
@@ -8982,15 +8987,18 @@ mod tests {
                 input.update(cx, |state, cx| state.set_value("changed", window, cx));
             })
             .unwrap();
+        cx.run_frame();
         assert!(
             renders.get() > before,
             "text changes must invalidate the parent"
         );
         // The first paint reports the changed text extent to layout consumers.
         window.update(cx, |_, _, cx| cx.notify()).unwrap();
+        cx.run_frame();
         let before = renders.get();
         for _ in 0..60 {
             window.update(cx, |_, _, cx| cx.notify()).unwrap();
+            cx.run_frame();
         }
         assert_eq!(renders.get(), before, "the edited input must settle again");
 
@@ -14227,6 +14235,9 @@ mod tests {
                 cx.notify();
             });
         });
+        // Pargit: GPUI 0.3.0 drew the frame an update asked for at the end of the update,
+        // so the commands that follow saw the new text laid out.
+        cx.draw_scheduled_frame();
     }
 
     /// Assert the text and cursor positions match a spec.

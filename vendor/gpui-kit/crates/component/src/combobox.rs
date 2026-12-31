@@ -1315,8 +1315,9 @@ mod tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
 
         state.update(cx, |state, cx| state.set_open(true, cx));
+        // Pargit: GPUI 0.3.0 drew the window after each of these updates, as `run_frame` does.
         for _ in 0..3 {
-            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_frame();
         }
 
         let (field, placed) = state.read_with(cx, |state, _| {

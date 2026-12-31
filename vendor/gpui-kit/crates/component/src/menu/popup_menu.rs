@@ -2470,8 +2470,9 @@ mod tests {
             menu.selected_index = Some(1);
             cx.notify();
         });
+        // Pargit: GPUI 0.3.0 drew the window after each of these updates, as `run_frame` does.
         for _ in 0..3 {
-            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_frame();
         }
         let submenu = menu
             .read_with(cx, |menu, _| menu.active_submenu())

@@ -418,6 +418,8 @@ mod tests {
             MouseButton::Left,
             Default::default(),
         );
+        // Pargit: GPUI 0.3.0 drew the window at the end of the press.
+        cx.draw_scheduled_frame();
 
         assert_eq!(
             frames.get(),
