@@ -101,7 +101,7 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     and tests compare its headers with those git writes for the same files (the user, 2026-12-30).
     The patch of rust-lang/rust's f53c07b3ffd is now the same as git's
   - [x] `pargit-git`: the other built-in diff drivers of git 2.98.0, and patterns that config sets with `diff.<driver>.xfuncname` or `funcname`.
-    Pargit's own patterns run on the `regex` crate (ADR 0010).
+    Pargit's own patterns, written in a clean room from `function_name/drivers.md`, run on the `regex` crate (ADR 0010).
     Git 2.98.0's patterns are the same as 2.56.1's, which the tests and random lines were checked against;
     the random lines also gave git 2.43's names on Linux for the drivers it has in their current form
   - [x] `pargit-git`: a diff's patch rebuilds the commit when applied with `git apply`, and its hunks may differ from git's for speed (ADR 0009).

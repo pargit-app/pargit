@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-31
-- Decided by: the user, 2026-12-30 (Pargit writes its own rules) and 2026-12-31 (the `regex` crate, from three options)
+- Decided by: the user, 2026-12-30 (Pargit writes its own rules) and 2026-12-31 (the `regex` crate, from three options, and a clean-room rewrite after the review of #59)
 
 ## Context
 
@@ -18,9 +18,11 @@ The `regex` crate already ships in Pargit through GPUI Kit and tree-sitter.
 
 ## Decision
 
-1. Pargit has its own patterns for git's built-in drivers, written for the `regex` crate,
+1. Pargit has its own patterns for git's built-in drivers, written for the `regex` crate in a clean room,
    and tests compare the names they give with those git writes.
-   They follow git's latest release.
+   An agent that had read git's patterns described each driver's behavior in words in `crates/pargit-git/src/function_name/drivers.md`,
+   and an agent that never saw git's source wrote the patterns from that file alone, checking them against git's output.
+   They follow git's latest release; a change to a driver goes into `drivers.md` first, in the same way.
 2. Config patterns are rewritten from POSIX syntax into the `regex` crate's and run on the same engine.
 3. Patterns match bytes, as Git for Windows does:
    classes such as `[[:alpha:]]` hold only ASCII.
@@ -43,6 +45,8 @@ The `regex` crate already ships in Pargit through GPUI Kit and tree-sitter.
 - **Matchers written by hand for every built-in driver, and the `regex` crate for config.** No regex runs for the built-in drivers, but the gain is too small to measure, at several times the code.
 - **Matchers written by hand, and no config patterns.** No dependency added, the same amount of code, and `xfuncname` left unsupported.
 - **The git CLI for each file's names.** A process per file, against ADR 0002's in-process reads.
+- **Patterns written with git's in view.** The first version of #59 did this, and its patterns came out close to git's GPL-2.0 text.
+  The user chose the clean room over keeping them.
 
 ## Open Questions
 
