@@ -199,7 +199,7 @@ impl<'repo> DiffDrivers<'repo> {
                 _ => Some(BString::from("default")),
             };
             if let Some(driver) = driver
-                && let Some(patterns) = self.patterns_of(driver)?
+                && let Some(patterns) = self.patterns_of(driver)
             {
                 return Ok(FunctionRule::Patterns(patterns));
             }
@@ -237,22 +237,22 @@ impl<'repo> DiffDrivers<'repo> {
     }
 
     /// The patterns that config sets for `driver`, or else those git builds in for it.
-    fn patterns_of(&mut self, driver: BString) -> Result<Option<Arc<FunctionPatterns>>> {
+    /// Config patterns that Pargit cannot read count as unset:
+    /// git refuses to diff with some of them and reads others that Pargit cannot rewrite, such as back-references,
+    /// but a hunk's name is not worth failing the diff for.
+    fn patterns_of(&mut self, driver: BString) -> Option<Arc<FunctionPatterns>> {
         if let Some(found) = self.patterns.get(&driver) {
-            return Ok(found.clone());
+            return found.clone();
         }
-        let patterns = match self.configured.get(&driver) {
-            Some(Some((value, extended))) => {
-                let key = if *extended { "xfuncname" } else { "funcname" };
-                Some(Arc::new(
-                    FunctionPatterns::from_config(value, *extended)
-                        .with_context(|| format!("reading diff.{driver}.{key}"))?,
-                ))
-            }
-            _ => FunctionPatterns::builtin(driver.as_bstr()),
+        let configured = match self.configured.get(&driver) {
+            Some(Some((value, extended))) => FunctionPatterns::from_config(value, *extended).ok(),
+            _ => None,
         };
+        let patterns = configured
+            .map(Arc::new)
+            .or_else(|| FunctionPatterns::builtin(driver.as_bstr()));
         self.patterns.insert(driver, patterns.clone());
-        Ok(patterns)
+        patterns
     }
 }
 

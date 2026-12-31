@@ -11,7 +11,7 @@ use anyhow::{Result, anyhow, bail};
 /// an extended regular expression when `extended` is true, as `xfuncname` sets it,
 /// or else a basic one, as `funcname` sets it, with the GNU additions `\+`, `\?` and `\|`.
 pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
-    let mut out = String::new();
+    let mut out = Output::default();
     let mut at = 0;
     // Where a basic expression's `*` is a plain character and its `^` an anchor: at the start and after `\(` or `\|`.
     let mut at_start = true;
@@ -26,8 +26,13 @@ pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
                 };
                 at += 1;
                 match escaped {
-                    b'(' | b'|' if !extended => {
-                        out.push(if escaped == b'(' { '(' } else { '|' });
+                    b'(' if !extended => {
+                        out.open();
+                        at_start = true;
+                    }
+                    b')' if !extended => out.close(),
+                    b'|' if !extended => {
+                        out.other("|");
                         at_start = true;
                     }
                     b'{' if !extended => {
@@ -42,49 +47,106 @@ pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
                             .ok_or_else(|| {
                                 anyhow!(r"an interval \{{ is not closed by m\}}, m,\}} or m,n\}}")
                             })?;
-                        out.push('{');
-                        out.push_str(&String::from_utf8_lossy(&rest[..close]));
-                        out.push('}');
+                        out.quantifier(&format!("{{{}}}", String::from_utf8_lossy(&rest[..close])));
                         at += close + 2;
                     }
-                    b')' | b'+' | b'?' if !extended => out.push(escaped as char),
-                    b'w' | b'W' | b's' | b'S' | b'b' | b'B' => {
-                        out.push('\\');
-                        out.push(escaped as char);
-                    }
-                    b'<' => out.push_str(r"\b{start}"),
-                    b'>' => out.push_str(r"\b{end}"),
-                    b'`' => out.push_str(r"\A"),
-                    b'\'' => out.push_str(r"\z"),
+                    b'+' | b'?' if !extended => out.quantifier(&(escaped as char).to_string()),
+                    b'w' | b'W' | b's' | b'S' => out.atom(&format!("\\{}", escaped as char)),
+                    b'b' | b'B' => out.other(&format!("\\{}", escaped as char)),
+                    b'<' => out.other(r"\b{start}"),
+                    b'>' => out.other(r"\b{end}"),
+                    b'`' => out.other(r"\A"),
+                    b'\'' => out.other(r"\z"),
                     b'1'..=b'9' => bail!(
                         "back-references such as \\{} are not supported",
                         escaped as char
                     ),
-                    _ => push_literal(&mut out, escaped),
+                    _ => out.atom(&literal(escaped)),
                 }
             }
-            b'[' => at = push_bracket(&mut out, pattern, at)?,
-            b'.' => out.push('.'),
-            b'*' if extended || !was_at_start => out.push('*'),
+            b'[' => {
+                let mut bracket = String::new();
+                at = push_bracket(&mut bracket, pattern, at)?;
+                out.atom(&bracket);
+            }
+            b'.' => out.atom("."),
+            b'*' if extended || !was_at_start => out.quantifier("*"),
             b'^' if extended || was_at_start => {
-                out.push('^');
+                out.other("^");
                 at_start = !extended;
             }
-            b'$' if extended || ends_basic_branch(&pattern[at..]) => out.push('$'),
-            b'(' | b')' | b'|' | b'+' | b'?' if extended => {
-                out.push(byte as char);
-                at_start = byte == b'(' || byte == b'|';
+            b'$' if extended || ends_basic_branch(&pattern[at..]) => out.other("$"),
+            b'(' if extended => {
+                out.open();
+                at_start = true;
             }
+            b')' if extended => out.close(),
+            b'|' if extended => {
+                out.other("|");
+                at_start = true;
+            }
+            b'+' | b'?' if extended => out.quantifier(&(byte as char).to_string()),
             b'{' if extended && interval_length(&pattern[at..]).is_some() => {
                 let length = interval_length(&pattern[at..]).unwrap_or_default();
-                out.push('{');
-                out.push_str(&String::from_utf8_lossy(&pattern[at..at + length]));
+                out.quantifier(&format!(
+                    "{{{}",
+                    String::from_utf8_lossy(&pattern[at..at + length])
+                ));
                 at += length;
             }
-            _ => push_literal(&mut out, byte),
+            _ => out.atom(&literal(byte)),
         }
     }
-    Ok(out)
+    Ok(out.text)
+}
+
+/// The rewritten pattern as it grows, with what a quantifier after it applies to.
+#[derive(Default)]
+struct Output {
+    text: String,
+    /// Where the last atom or group starts in `text`, if a quantifier may follow it.
+    last_atom: Option<usize>,
+    /// Whether that atom already has a quantifier.
+    quantified: bool,
+    /// Where each open group starts in `text`.
+    groups: Vec<usize>,
+}
+
+impl Output {
+    fn atom(&mut self, text: &str) {
+        self.last_atom = Some(self.text.len());
+        self.quantified = false;
+        self.text.push_str(text);
+    }
+
+    /// Adds a quantifier such as `*` or `{2,}`.
+    /// POSIX reads a second quantifier, as in `a+?`, as applying to the first one's result,
+    /// which the `regex` crate needs in a group, since it reads `+?` as a lazy `+`.
+    fn quantifier(&mut self, text: &str) {
+        if let (Some(start), true) = (self.last_atom, self.quantified) {
+            self.text.insert_str(start, "(?:");
+            self.text.push(')');
+        }
+        self.quantified = true;
+        self.text.push_str(text);
+    }
+
+    fn open(&mut self) {
+        self.groups.push(self.text.len());
+        self.other("(");
+    }
+
+    fn close(&mut self) {
+        self.text.push(')');
+        self.last_atom = self.groups.pop();
+        self.quantified = false;
+    }
+
+    /// Adds an anchor, `|` or anything else that no quantifier may follow.
+    fn other(&mut self, text: &str) {
+        self.last_atom = None;
+        self.text.push_str(text);
+    }
 }
 
 /// Whether a basic expression's `$` before `rest` is an anchor: at the end, or before `\)` or `\|`.
@@ -105,12 +167,12 @@ fn interval_length(rest: &[u8]) -> Option<usize> {
     (!low.is_empty() && digits(low) && digits(high)).then_some(close + 1)
 }
 
-/// Adds `byte` as a character that matches only itself.
-fn push_literal(out: &mut String, byte: u8) {
+/// `byte` as a character that matches only itself.
+fn literal(byte: u8) -> String {
     if byte.is_ascii_alphanumeric() || byte == b' ' {
-        out.push(byte as char);
+        (byte as char).to_string()
     } else {
-        out.push_str(&format!(r"\x{byte:02X}"));
+        format!(r"\x{byte:02X}")
     }
 }
 
@@ -149,7 +211,7 @@ fn push_bracket(out: &mut String, pattern: &[u8], mut at: usize) -> Result<usize
                 }
                 out.push_str(&format!("[:{}:]", String::from_utf8_lossy(name)));
             } else if let [character] = name {
-                push_literal(out, *character);
+                out.push_str(&literal(*character));
             } else {
                 bail!(
                     "collating elements such as [.{}.] are not supported",
@@ -159,10 +221,10 @@ fn push_bracket(out: &mut String, pattern: &[u8], mut at: usize) -> Result<usize
             continue;
         }
         at += 1;
-        push_literal(out, byte);
+        out.push_str(&literal(byte));
         if pattern.get(at) == Some(&b'-') && pattern.get(at + 1).is_some_and(|&next| next != b']') {
             out.push('-');
-            push_literal(out, pattern[at + 1]);
+            out.push_str(&literal(pattern[at + 1]));
             at += 2;
         }
     }
@@ -203,6 +265,18 @@ mod tests {
             Some("end")
         );
         assert_eq!(matches(r"\<end\>", true, "ends"), None);
+    }
+
+    #[test]
+    fn keeps_a_second_quantifier_greedy_as_posix_does() {
+        assert_eq!(
+            matches(r"^fn [a-z]+?", true, "fn abc").as_deref(),
+            Some("fn abc")
+        );
+        assert_eq!(matches(r"(ab)+?c", true, "ababc").as_deref(), Some("ababc"));
+        assert_eq!(matches(r"[0-9]{2}?x", true, "123x").as_deref(), Some("23x"));
+        assert_eq!(matches(r"a**", true, "aaa").as_deref(), Some("aaa"));
+        assert_eq!(matches(r"a\+\?", false, "aaa").as_deref(), Some("aaa"));
     }
 
     #[test]

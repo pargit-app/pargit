@@ -1009,21 +1009,40 @@ fn borrowed<'a>(files: &'a [(&'a str, Option<String>)]) -> Vec<(&'a str, Option<
 }
 
 #[test]
-fn stops_on_a_pattern_config_sets_that_cannot_be_read() {
-    for (pattern, error) in [
-        ("(unclosed", "diff.bad.xfuncname"),
-        ("^a\n!^b", "must not start with !"),
+fn falls_back_from_a_pattern_config_sets_that_pargit_cannot_read() {
+    // Git refuses the first, reads the second with a back-reference, and refuses the third.
+    // Pargit then names with the built-in patterns when git has some for the driver, as for cpp,
+    // or else with the default rule.
+    let lines = "int main(void)\nlabel:\n";
+    for (driver, pattern) in [
+        ("cpp", "(unclosed"),
+        ("backreference", r"^(a)\1"),
+        ("negated", "^a\n!^b"),
     ] {
         let repo = Fixture::new();
-        std::fs::write(repo.path().join(".gitattributes"), "*.txt diff=bad\n").unwrap();
-        repo.git(&["config", "diff.bad.xfuncname", pattern]);
-        commit_files(&repo, &[("a.txt", Some(b"one\n"))], "first");
-        let commit = commit_files(&repo, &[("a.txt", Some(b"two\n"))], "second");
-        let result = Repository::open(repo.path())
-            .unwrap()
-            .commit_diff(CommitId::from_hex(&commit).unwrap(), &with_context(0));
-        let message = format!("{:#}", result.expect_err("the pattern is refused"));
-        assert!(message.contains(error), "{message}");
+        std::fs::write(
+            repo.path().join(".gitattributes"),
+            format!("*.txt diff={driver}\n"),
+        )
+        .unwrap();
+        repo.git(&["config", &format!("diff.{driver}.xfuncname"), pattern]);
+        let (before, after) = lines_then_changes(&lines.lines().collect::<Vec<_>>());
+        commit_files(&repo, &[("a.txt", Some(before.as_bytes()))], "first");
+        let commit = commit_files(&repo, &[("a.txt", Some(after.as_bytes()))], "second");
+        let second_name = if driver == "cpp" {
+            "int main(void)"
+        } else {
+            "label:"
+        };
+        assert_eq!(
+            file_and_hunk_lines(&patch(&diff(&repo, &commit, &with_context(0)))),
+            [
+                "+++ b/a.txt",
+                "@@ -2 +2 @@ int main(void)",
+                &format!("@@ -4 +4 @@ {second_name}"),
+            ],
+            "{driver}"
+        );
     }
 }
 

@@ -1,4 +1,4 @@
-//! The patterns of git's built-in diff drivers, as of git 2.98.0.
+//! The patterns of git's built-in diff drivers, as of git 2.98.0, whose `userdiff.c` has the same ones as 2.56.1's.
 //!
 //! Git's own patterns are GPL-2.0 (`userdiff.c`), so these are Pargit's, written for the `regex` crate.
 //! Each pattern names the lines git's names and shows the same part of them;
