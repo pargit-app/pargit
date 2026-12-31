@@ -43,14 +43,15 @@ Kit's tests did not compile on `main`, with about 2,480 errors, so Pargit's edit
   Seven call sites now pass positions from 1, which fixed 11 tests.
 - A clean build of Kit's crates and the run took 4 min 20 s on a 20-thread desktop; a GitHub runner has 4 cores.
   An incremental run takes about a minute.
-- 57 tests first failed on `main`, and were skipped until each was fixed. Every failure came from the harness, none from Kit:
+- 56 tests first failed on `main`, and were skipped until each was fixed.
+  Every failure came from how GPUI `main` tests and draws, none from a bug in Kit:
   - `main` draws a window as it opens, which `skip_drawing` prevented in 0.3.0, so 11 table tests drew without a theme.
     The port script now loads the theme after `skip_drawing`.
   - Most of the others read what a frame drew right after an update, and 0.3.0 drew at the end of every update.
     They now draw first, with `draw_scheduled_frame`, `run_frame` or a draw of their own.
   - Tests that count the frames a window asks for cannot use the shim's `run_until_parked`, which delivers those frames.
   - `main` refreshes the whole window when the input changes from keyboard to mouse and when the pointer leaves the window,
-    so the first mouse event and a window exit render cached views again.
+    so the first mouse event and a window exit render cached views again, in the app as in tests.
   - `main` hovers what lies under the pointer before the test moves it, at (0, 0).
   - `main` keys an SVG painted from a file apart from the same SVG painted from bytes, so the gutter icon tests give their app an asset source.
   - `main`'s test window counts window moves, where 0.3.0's panicked, and `main`'s list gives a spliced row the list's uniform height, as GPUI Fast does.
