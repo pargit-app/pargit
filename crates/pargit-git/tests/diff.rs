@@ -1010,7 +1010,8 @@ fn borrowed<'a>(files: &'a [(&'a str, Option<String>)]) -> Vec<(&'a str, Option<
 
 #[test]
 fn falls_back_from_a_pattern_config_sets_that_pargit_cannot_read() {
-    // Git refuses the first, reads the second with a back-reference, and refuses the third.
+    // Git refuses the first, reads the second with a back-reference, refuses the third,
+    // and gives every hunk an empty name with the fourth, which Pargit takes as unset.
     // Pargit then names with the built-in patterns when git has some for the driver, as for cpp,
     // or else with the default rule.
     let lines = "int main(void)\nlabel:\n";
@@ -1018,6 +1019,7 @@ fn falls_back_from_a_pattern_config_sets_that_pargit_cannot_read() {
         ("cpp", "(unclosed"),
         ("backreference", r"^(a)\1"),
         ("negated", "^a\n!^b"),
+        ("empty", ""),
     ] {
         let repo = Fixture::new();
         std::fs::write(

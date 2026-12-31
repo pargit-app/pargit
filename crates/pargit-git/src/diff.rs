@@ -162,8 +162,11 @@ impl<'repo> DiffDrivers<'repo> {
             let mut pattern = None;
             for key in body.value_names() {
                 let extended = key.eq_ignore_ascii_case("xfuncname");
+                // An empty value counts as unset: git refuses a key without one,
+                // which gix reads as empty, and an empty pattern would give every hunk an empty name.
                 if (extended || key.eq_ignore_ascii_case("funcname"))
                     && let Some(value) = values[usize::from(extended)].next()
+                    && !value.is_empty()
                 {
                     pattern = Some((value, extended));
                 }

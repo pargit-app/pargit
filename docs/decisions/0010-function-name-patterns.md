@@ -27,6 +27,7 @@ The `regex` crate already ships in Pargit through GPUI Kit and tree-sitter.
 3. Patterns match bytes, as Git for Windows does:
    classes such as `[[:alpha:]]` hold only ASCII.
 4. A config pattern that Pargit cannot read counts as unset, so a hunk's name never stops a diff from showing.
+   An empty pattern counts as unset too, where git would give every hunk an empty name.
 
 ## Consequences
 

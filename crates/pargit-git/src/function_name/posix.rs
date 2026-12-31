@@ -37,20 +37,15 @@ pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
                     }
                     b'{' if !extended => {
                         let rest = &pattern[at..];
-                        let close = rest
+                        let (close, bounds) = rest
                             .windows(2)
                             .position(|pair| pair == br"\}")
-                            .filter(|&close| {
-                                let interval = [&rest[..close], b"}"].concat();
-                                interval_length(&interval).is_some()
-                            })
-                            .ok_or_else(|| {
-                                anyhow!(r"an interval \{{ is not closed by m\}}, m,\}} or m,n\}}")
-                            })?;
-                        out.quantifier(&format!("{{{}}}", String::from_utf8_lossy(&rest[..close])));
+                            .and_then(|close| Some((close, interval(&rest[..close])?)))
+                            .ok_or_else(|| anyhow!(r"\{{ opens no interval such as \{{1,2\}}"))?;
+                        out.quantifier(&bounds)?;
                         at += close + 2;
                     }
-                    b'+' | b'?' if !extended => out.quantifier(&(escaped as char).to_string()),
+                    b'+' | b'?' if !extended => out.quantifier(&(escaped as char).to_string())?,
                     b'w' | b'W' | b's' | b'S' => out.atom(&format!("\\{}", escaped as char)),
                     b'b' | b'B' => out.other(&format!("\\{}", escaped as char)),
                     b'<' => out.other(r"\b{start}"),
@@ -70,7 +65,7 @@ pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
                 out.atom(&bracket);
             }
             b'.' => out.atom("."),
-            b'*' if extended || !was_at_start => out.quantifier("*"),
+            b'*' if extended || !was_at_start => out.quantifier("*")?,
             b'^' if extended || was_at_start => {
                 out.other("^");
                 at_start = !extended;
@@ -80,19 +75,23 @@ pub(super) fn translate(pattern: &[u8], extended: bool) -> Result<String> {
                 out.open();
                 at_start = true;
             }
+            // As the GNU C library reads it, a `)` that closes no group is a plain character.
+            b')' if extended && out.groups.is_empty() => out.atom(&literal(byte)),
             b')' if extended => out.close(),
             b'|' if extended => {
                 out.other("|");
                 at_start = true;
             }
-            b'+' | b'?' if extended => out.quantifier(&(byte as char).to_string()),
-            b'{' if extended && interval_length(&pattern[at..]).is_some() => {
-                let length = interval_length(&pattern[at..]).unwrap_or_default();
-                out.quantifier(&format!(
-                    "{{{}",
-                    String::from_utf8_lossy(&pattern[at..at + length])
-                ));
-                at += length;
+            b'+' | b'?' if extended => out.quantifier(&(byte as char).to_string())?,
+            b'{' if extended => {
+                let rest = &pattern[at..];
+                let (close, bounds) = rest
+                    .iter()
+                    .position(|&byte| byte == b'}')
+                    .and_then(|close| Some((close, interval(&rest[..close])?)))
+                    .ok_or_else(|| anyhow!("{{ opens no interval such as {{1,2}}"))?;
+                out.quantifier(&bounds)?;
+                at += close + 1;
             }
             _ => out.atom(&literal(byte)),
         }
@@ -122,13 +121,19 @@ impl Output {
     /// Adds a quantifier such as `*` or `{2,}`.
     /// POSIX reads a second quantifier, as in `a+?`, as applying to the first one's result,
     /// which the `regex` crate needs in a group, since it reads `+?` as a lazy `+`.
-    fn quantifier(&mut self, text: &str) {
-        if let (Some(start), true) = (self.last_atom, self.quantified) {
+    /// A quantifier with nothing before it is refused, as git refuses it,
+    /// so that `(?i)` cannot pass as one of the `regex` crate's flags.
+    fn quantifier(&mut self, text: &str) -> Result<()> {
+        let Some(start) = self.last_atom else {
+            bail!("{text} follows nothing it could repeat");
+        };
+        if self.quantified {
             self.text.insert_str(start, "(?:");
             self.text.push(')');
         }
         self.quantified = true;
         self.text.push_str(text);
+        Ok(())
     }
 
     fn open(&mut self) {
@@ -154,17 +159,23 @@ fn ends_basic_branch(rest: &[u8]) -> bool {
     rest.is_empty() || rest.starts_with(br"\)") || rest.starts_with(br"\|")
 }
 
-/// The length of an interval's `m}`, `m,}` or `m,n}` at the start of `rest`, after its `{`.
-/// A `{` without one is a plain character, as the GNU C library reads it.
-fn interval_length(rest: &[u8]) -> Option<usize> {
-    let close = rest.iter().position(|&byte| byte == b'}')?;
-    let inside = &rest[..close];
-    let (low, high) = match inside.iter().position(|&byte| byte == b',') {
-        Some(comma) => (&inside[..comma], &inside[comma + 1..]),
-        None => (inside, &b"0"[..]),
+/// The interval whose bounds are `inside` its braces, `m`, `m,`, `m,n` or `,n`, in the `regex` crate's syntax.
+/// The GNU C library reads a missing lower bound as 0.
+fn interval(inside: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(inside).ok()?;
+    let (low, high) = match text.split_once(',') {
+        Some((low, high)) => (low, Some(high)),
+        None => (text, None),
     };
-    let digits = |part: &[u8]| part.iter().all(u8::is_ascii_digit);
-    (!low.is_empty() && digits(low) && digits(high)).then_some(close + 1)
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if !digits(low) || !high.is_none_or(digits) || (low.is_empty() && high.is_none()) {
+        return None;
+    }
+    let low = if low.is_empty() { "0" } else { low };
+    Some(match high {
+        Some(high) => format!("{{{low},{high}}}"),
+        None => format!("{{{low}}}"),
+    })
 }
 
 /// `byte` as a character that matches only itself.
@@ -210,6 +221,9 @@ fn push_bracket(out: &mut String, pattern: &[u8], mut at: usize) -> Result<usize
                     );
                 }
                 out.push_str(&format!("[:{}:]", String::from_utf8_lossy(name)));
+                if pattern.get(at) == Some(&b'-') && pattern.get(at + 1) != Some(&b']') {
+                    bail!("a range cannot start at a character class");
+                }
             } else if let [character] = name {
                 out.push_str(&literal(*character));
             } else {
@@ -258,7 +272,8 @@ mod tests {
             Some("sub  walk")
         );
         assert_eq!(matches(r"a{2,}", true, "caaab").as_deref(), Some("aaa"));
-        assert_eq!(matches(r"x{y", true, "x{y").as_deref(), Some("x{y"));
+        assert_eq!(matches(r"b{,2}\)", true, "abb)").as_deref(), Some("bb)"));
+        assert_eq!(matches(r"(a|b)) ", true, "ab) ").as_deref(), Some("b) "));
         assert_eq!(matches(r"\.\*", true, "a.*b").as_deref(), Some(".*"));
         assert_eq!(
             matches(r"\<end\>", true, "the end.").as_deref(),
@@ -290,6 +305,7 @@ mod tests {
             matches(r"a\{1,\}b", false, "caaab").as_deref(),
             Some("aaab")
         );
+        assert_eq!(matches(r"b\{,2\})", false, "abb)").as_deref(), Some("bb)"));
         assert_eq!(matches(r"*x", false, "a*x").as_deref(), Some("*x"));
         assert_eq!(matches(r"a^b$c", false, "a^b$c").as_deref(), Some("a^b$c"));
         assert_eq!(matches(r"\(^a\)", false, "ab").as_deref(), Some("a"));
@@ -310,10 +326,22 @@ mod tests {
 
     #[test]
     fn refuses_what_it_cannot_rewrite() {
-        for pattern in [r"(a)\1", "[a", "[[:word:]]", r"a\", "[[.ch.]]"] {
+        for pattern in [
+            r"(a)\1",
+            "[a",
+            "[[:word:]]",
+            r"a\",
+            "[[.ch.]]",
+            "x{y",
+            "a{",
+            "(?i)abc",
+            "^*a",
+            "m|*x",
+            "[[:alpha:]-z]",
+        ] {
             assert!(translate(pattern.as_bytes(), true).is_err(), "{pattern:?}");
         }
-        for pattern in [r"a\{1", r"a\{x\}"] {
+        for pattern in [r"a\{1", r"a\{x\}", r"\{1\}a"] {
             assert!(translate(pattern.as_bytes(), false).is_err(), "{pattern:?}");
         }
     }
