@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use crate::gpui_main_compat::*;
 use gpui::{
     ElementId, Entity, InteractiveElement as _, SharedString, StatefulInteractiveElement as _,
     prelude::FluentBuilder as _,
@@ -79,7 +82,7 @@ impl QuestionnaireChoiceControl {
                         this.aria_description(description)
                     })
                     .when_some(position, |this, (position, total)| {
-                        this.aria_position_in_set(position - 1)
+                        this.aria_position_in_set(position)
                             .aria_size_of_set(total)
                     })
                     .when_some(focus_handle, |this, focus_handle| {
@@ -127,13 +130,16 @@ impl QuestionnaireChoiceControl {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use crate::gpui_main_compat::*;
     use super::*;
     use crate::questionnaire::{QuestionnaireChoiceDefinition, QuestionnaireItemDefinition};
     use gpui::{AppContext as _, Element as _, IntoElement as _, RenderOnce as _, Role, accesskit};
 
     #[gpui::test]
     fn checkboxes_count_from_the_first_enabled_choice(cx: &mut gpui::TestAppContext) {
-        cx.add_empty_window().update(|window, cx| {
+        cx.add_empty_window_leaked().update(|window, cx| {
             let item = QuestionnaireItemDefinition::new("colors", "Colors")
                 .with_multiple(true)
                 .with_choices([

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use crate::{ActiveTheme, Disableable, StyledExt, h_flex};
 use gpui::{
     AnyElement, App, Background, ClickEvent, ElementId, InteractiveElement, IntoElement,
@@ -136,7 +139,7 @@ impl RenderOnce for MenuItemElement {
             .when_some(self.role, |this, role| this.role(role))
             .when_some(self.aria_label, |this, label| this.aria_label(label))
             .when_some(self.position, |this, (position, size)| {
-                this.aria_position_in_set(position.saturating_sub(1))
+                this.aria_position_in_set(position)
                     .aria_size_of_set(size)
             })
             .aria_selected(self.selected)
@@ -194,6 +197,9 @@ impl RenderOnce for MenuItemElement {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Element as _;
 
@@ -234,7 +240,7 @@ mod tests {
     fn a_disabled_item_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| Probe { nodes }
         });

@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-support"))]
+#[allow(unused_imports)]
+use gpui_base::gpui_main_compat::*;
 use gpui::{
     AnyElement, App, Axis, ClickEvent, Half, InteractiveElement as _, IntoElement, ParentElement,
     Pixels, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
@@ -133,7 +136,7 @@ impl RenderOnce for StepperItem {
             .id(("stepper-item", self.step))
             .test_support()
             .role(Role::ListItem)
-            .aria_position_in_set(self.step)
+            .aria_position_in_set(self.step + 1)
             .when(self.total_items > 0, |this| {
                 this.aria_size_of_set(self.total_items)
             })
@@ -289,6 +292,9 @@ impl RenderOnce for StepperSeparator {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(unused_imports)]
+    use gpui_base::gpui_main_compat::*;
     use super::*;
     use gpui::Element as _;
 
@@ -326,7 +332,7 @@ mod tests {
     fn a_disabled_stepper_item_marks_its_node_disabled(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| Probe { nodes }
         });
@@ -343,7 +349,7 @@ mod tests {
     fn a_stepper_item_reports_its_position_and_set_size(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(cx));
         let nodes = std::rc::Rc::default();
-        let (_, cx) = cx.add_window_view({
+        let (_, cx) = cx.add_window_view_leaked({
             let nodes = std::rc::Rc::clone(&nodes);
             move |_, _| Probe { nodes }
         });
