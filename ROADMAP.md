@@ -100,9 +100,14 @@ The walk and the lane layout are production code; the view is a bare spike (ADR 
     Git's built-in patterns are GPL-2.0 (`userdiff.c`), so Pargit writes its own rules,
     and tests compare its headers with those git writes for the same files (the user, 2026-12-30).
     The patch of rust-lang/rust's f53c07b3ffd is now the same as git's
-  - [ ] `pargit-git`: the other built-in diff drivers, and patterns that config sets with `diff.<driver>.xfuncname`.
-    For a renamed file, git takes the new path's driver only when it has no pattern for the old path's,
-    so Pargit must then stop at a driver git knows even before Pargit has a rule for it
+  - [x] `pargit-git`: the other built-in diff drivers of git 2.98.0, and patterns that config sets with `diff.<driver>.xfuncname` or `funcname`.
+    Pargit's own patterns run on the `regex` crate, which Pargit already ships through GPUI Kit and tree-sitter (the user, 2026-12-31).
+    Tests compare the names with live git's for each driver that the installed git has in its current form,
+    and random lines gave the same names as git 2.56.1 on Windows and git 2.43 on Linux.
+    Pargit matches bytes as Git for Windows does:
+    in a UTF-8 locale, git on Linux also counts letters beyond ASCII in classes such as `[[:alnum:]]`.
+    A config pattern whose alternatives match different lengths at one place may show a different part of a line,
+    since git's POSIX engine takes the longest match and the `regex` crate the first
   - [x] `pargit-git`: a diff's patch rebuilds the commit when applied with `git apply`, and its hunks may differ from git's for speed (ADR 0009).
     They differ only on huge, repetitive files, such as the generated file of rust-lang/rust's 3b93df83b2b
   - [x] `pargit-git`: quote unusual paths in patch headers as git does, and leave the bytes from 0x80 up as they are when `core.quotePath` is false.

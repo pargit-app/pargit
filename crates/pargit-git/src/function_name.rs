@@ -1,42 +1,43 @@
 //! The line that git names after a hunk's `@@`: the nearest line above the hunk that starts a function or another item.
 //!
-//! Git picks the line with a pattern for the diff driver that the file's `diff` attribute names,
-//! such as rust-lang/rust's `*.rs diff=rust`, and with a default rule otherwise.
-//! Git's patterns are GPL-2.0 (`userdiff.c`), so Pargit has its own rules, written as code;
-//! the tests check that they pick the lines git picks.
+//! Git picks the line with the patterns of the diff driver that the file's `diff` attribute names,
+//! such as rust-lang/rust's `*.rs diff=rust`.
+//! A driver's patterns are git's built-in ones, unless config sets them with `diff.<driver>.xfuncname`;
+//! a file without them gets a default rule.
 
+mod builtin;
+mod posix;
+
+use std::sync::{Arc, OnceLock};
+
+use anyhow::{Context as _, Result, bail};
 use gix::bstr::{BStr, ByteSlice as _};
+use regex::bytes::{Regex, RegexBuilder};
+
+use builtin::BUILTINS;
 
 /// The most bytes of the line that git shows after `@@`.
 const MAX_LEN: usize = 80;
 
 /// How a file's lines are told to start an item.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) enum FunctionRule {
-    /// Git's rule without a diff driver: a line that starts with a letter, `_` or `$`.
+    /// Git's rule without patterns: a line that starts with a letter, `_` or `$`.
     Default,
-    /// Git's rule for the `rust` driver: an item such as `fn`, `impl` or `struct`, which may be indented.
-    Rust,
+    Patterns(Arc<FunctionPatterns>),
 }
 
 impl FunctionRule {
-    /// The rule for the diff driver `driver`, or `None` when Pargit has no rule for it.
-    pub(crate) fn for_driver(driver: &BStr) -> Option<Self> {
-        (driver == "rust").then_some(Self::Rust)
-    }
-
     /// What git shows after `@@` when `line` starts an item:
-    /// the item's line, without the indentation the rule skips, cut to 80 bytes and without trailing whitespace.
-    pub(crate) fn name(self, line: &[u8]) -> Option<String> {
+    /// the part of the line the rule shows, cut to 80 bytes and without trailing whitespace.
+    /// It may be empty, which git does not show but still takes as the hunk's name.
+    pub(crate) fn name(&self, line: &[u8]) -> Option<String> {
         let shown = match self {
             Self::Default => line
                 .first()
                 .is_some_and(|byte| byte.is_ascii_alphabetic() || matches!(byte, b'_' | b'$'))
                 .then_some(line),
-            Self::Rust => {
-                let line = without_line_end(line);
-                rust_item_start(line).map(|start| &line[start..])
-            }
+            Self::Patterns(patterns) => patterns.shown(without_line_end(line)),
         }?;
         let shown = &shown[..shown.len().min(MAX_LEN)];
         let end = shown
@@ -45,6 +46,129 @@ impl FunctionRule {
             .map_or(0, |last| last + 1);
         Some(shown[..end].to_str_lossy().into_owned())
     }
+}
+
+/// A pattern of a built-in driver.
+pub(crate) enum Pattern {
+    /// Lines it matches start no item, whatever the patterns after it say.
+    Skip(&'static str),
+    /// Lines it matches start an item, shown from their first character that is not a space or a tab.
+    Name(&'static str),
+    /// Lines it matches start an item, shown as [`Shown::Part`] says.
+    Part(&'static str),
+}
+
+/// What a pattern does with the lines it matches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    /// They start no item.
+    Skip,
+    /// They start an item, shown from their first character that is not a space or a tab.
+    /// This needs no search for where a group matches,
+    /// which cost the 4,805 hunks of rust-lang/rust's f53c07b3ffd about 4 ms of the diff's 75 ms.
+    FromIndentation,
+    /// They start an item, shown as the first group of the pattern matches,
+    /// or as all the pattern matches when that group takes no part, as git shows the lines of every pattern.
+    Part,
+}
+
+/// A driver's patterns, tried in order until one matches a line.
+#[derive(Debug)]
+pub(crate) struct FunctionPatterns {
+    patterns: Vec<(Regex, Shown)>,
+}
+
+impl FunctionPatterns {
+    /// Whether git builds in a driver named `driver`.
+    pub(crate) fn is_builtin(driver: &BStr) -> bool {
+        builtin_index(driver).is_some()
+    }
+
+    /// The patterns of the built-in driver `driver`, or `None` when git builds in no driver by that name.
+    pub(crate) fn builtin(driver: &BStr) -> Option<Arc<Self>> {
+        static COMPILED: [OnceLock<Arc<FunctionPatterns>>; BUILTINS.len()] =
+            [const { OnceLock::new() }; BUILTINS.len()];
+        let index = builtin_index(driver)?;
+        let builtin = &BUILTINS[index];
+        let patterns = COMPILED[index].get_or_init(|| {
+            let patterns = builtin
+                .patterns
+                .iter()
+                .map(|pattern| {
+                    let (text, shown) = match pattern {
+                        Pattern::Skip(text) => (text, Shown::Skip),
+                        Pattern::Name(text) => (text, Shown::FromIndentation),
+                        Pattern::Part(text) => (text, Shown::Part),
+                    };
+                    let regex = compile(text, builtin.ignore_case)
+                        .unwrap_or_else(|error| panic!("built-in pattern {text:?}: {error}"));
+                    (regex, shown)
+                })
+                .collect();
+            Arc::new(Self { patterns })
+        });
+        Some(Arc::clone(patterns))
+    }
+
+    /// The patterns that config sets in `value`, one per line, each skipping the lines it matches when it starts with `!`.
+    /// They are extended regular expressions when `extended` is true, as `xfuncname` sets them,
+    /// or basic ones, as `funcname` sets them.
+    pub(crate) fn from_config(value: &[u8], extended: bool) -> Result<Self> {
+        let lines: Vec<&[u8]> = value.split(|&byte| byte == b'\n').collect();
+        let mut patterns = Vec::with_capacity(lines.len());
+        for (index, line) in lines.iter().enumerate() {
+            let (text, shown) = match line.strip_prefix(b"!") {
+                Some(text) => (text, Shown::Skip),
+                None => (*line, Shown::Part),
+            };
+            if shown == Shown::Skip && index + 1 == lines.len() {
+                bail!("the last pattern must not start with !, as it would name no line");
+            }
+            let regex = posix::translate(text, extended)
+                .and_then(|translated| Ok(compile(&translated, false)?))
+                .with_context(|| format!("in the pattern {:?}", text.as_bstr()))?;
+            patterns.push((regex, shown));
+        }
+        Ok(Self { patterns })
+    }
+
+    /// The part of `line` that git shows when the first pattern that matches it names it.
+    fn shown<'line>(&self, line: &'line [u8]) -> Option<&'line [u8]> {
+        let (regex, shown) = self
+            .patterns
+            .iter()
+            .find(|(regex, _)| regex.is_match(line))?;
+        match shown {
+            Shown::Skip => None,
+            Shown::FromIndentation => {
+                let indentation = line
+                    .iter()
+                    .take_while(|&&byte| matches!(byte, b' ' | b'\t'));
+                Some(&line[indentation.count()..])
+            }
+            Shown::Part if regex.captures_len() == 1 => Some(regex.find(line)?.as_bytes()),
+            Shown::Part => {
+                let captures = regex.captures(line)?;
+                Some(captures.get(1).or_else(|| captures.get(0))?.as_bytes())
+            }
+        }
+    }
+}
+
+fn builtin_index(driver: &BStr) -> Option<usize> {
+    BUILTINS
+        .binary_search_by(|builtin| builtin.name.as_bytes().cmp(driver.as_bytes()))
+        .ok()
+}
+
+/// `pattern` compiled to match bytes as Git for Windows does, and as git elsewhere does in the C locale:
+/// classes such as `[[:alpha:]]` hold only ASCII, and `.` matches any byte.
+/// In a UTF-8 locale, git on Linux also puts letters beyond ASCII in those classes.
+fn compile(pattern: &str, ignore_case: bool) -> std::result::Result<Regex, regex::Error> {
+    RegexBuilder::new(pattern)
+        .unicode(false)
+        .case_insensitive(ignore_case)
+        .build()
 }
 
 /// Whether git's own `isspace` counts `byte` as whitespace, which leaves out the form feed and the vertical tab.
@@ -58,138 +182,5 @@ fn without_line_end(line: &[u8]) -> &[u8] {
     line.strip_suffix(b"\r").unwrap_or(line)
 }
 
-/// Where the item starts in `line` if it starts one, after its indentation.
-///
-/// An item is an optional `pub` or `pub(...)`, then at most one of `async`, `const`, `unsafe` or `extern "abi"`,
-/// then `struct`, `enum`, `union`, `mod`, `trait`, `fn`, `impl` or `macro_rules!`,
-/// followed by a space, a tab or `<`, with no `;` in the rest of the line, which would end a declaration without a body.
-/// Words are separated by spaces and tabs.
-fn rust_item_start(line: &[u8]) -> Option<usize> {
-    let start = line.iter().position(|&byte| !is_blank(byte))?;
-    let text = &line[start..];
-    let after_visibility = [Some(text), skip_visibility(text)];
-    after_visibility
-        .into_iter()
-        .flatten()
-        .flat_map(|text| [Some(text), skip_qualifier(text)])
-        .flatten()
-        .any(starts_item_keyword)
-        .then_some(start)
-}
-
-fn is_blank(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t')
-}
-
-/// `text` after `pub` or `pub(...)` and the blanks after it, if it starts with them.
-fn skip_visibility(text: &[u8]) -> Option<&[u8]> {
-    let mut rest = text.strip_prefix(b"pub")?;
-    if let Some(inside) = rest.strip_prefix(b"(") {
-        let close = inside.iter().position(|&byte| byte == b')')?;
-        if close == 0 {
-            return None;
-        }
-        rest = &inside[close + 1..];
-    }
-    skip_blanks(rest)
-}
-
-/// `text` after one of `async`, `const`, `unsafe` or `extern "abi"`, and the blanks after it.
-fn skip_qualifier(text: &[u8]) -> Option<&[u8]> {
-    for word in [&b"async"[..], b"const", b"unsafe"] {
-        if let Some(rest) = text.strip_prefix(word) {
-            return skip_blanks(rest);
-        }
-    }
-    let rest = skip_blanks(text.strip_prefix(b"extern")?)?;
-    let abi = rest.strip_prefix(b"\"")?;
-    let close = abi.iter().position(|&byte| byte == b'"')?;
-    if close == 0 {
-        return None;
-    }
-    skip_blanks(&abi[close + 1..])
-}
-
-/// `text` after at least one blank and all the blanks that follow it.
-fn skip_blanks(text: &[u8]) -> Option<&[u8]> {
-    let blanks = text.iter().take_while(|&&byte| is_blank(byte)).count();
-    (blanks > 0).then_some(&text[blanks..])
-}
-
-/// Whether `text` starts with an item's keyword, followed by a space, a tab or `<`, and has no `;` after it.
-fn starts_item_keyword(text: &[u8]) -> bool {
-    const KEYWORDS: [&[u8]; 8] = [
-        b"struct",
-        b"enum",
-        b"union",
-        b"mod",
-        b"trait",
-        b"fn",
-        b"impl",
-        b"macro_rules!",
-    ];
-    KEYWORDS.iter().any(|keyword| {
-        text.strip_prefix(*keyword).is_some_and(|rest| {
-            rest.first()
-                .is_some_and(|&byte| is_blank(byte) || byte == b'<')
-                && !rest.contains(&b';')
-        })
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::FunctionRule;
-
-    fn rust(line: &str) -> Option<String> {
-        FunctionRule::Rust.name(line.as_bytes())
-    }
-
-    #[test]
-    fn names_rust_items_without_their_indentation() {
-        assert_eq!(
-            rust("    pub(crate) fn walk(&self) {\n").as_deref(),
-            Some("pub(crate) fn walk(&self) {")
-        );
-        assert_eq!(
-            rust("impl<T> Drop for Guard<T> {\r\n").as_deref(),
-            Some("impl<T> Drop for Guard<T> {")
-        );
-        assert_eq!(
-            rust("\tunsafe impl Send for Handle {}").as_deref(),
-            Some("unsafe impl Send for Handle {}")
-        );
-        assert_eq!(
-            rust("pub extern \"C\" fn entry() {").as_deref(),
-            Some("pub extern \"C\" fn entry() {")
-        );
-        assert_eq!(
-            rust("macro_rules! check {").as_deref(),
-            Some("macro_rules! check {")
-        );
-    }
-
-    #[test]
-    fn skips_lines_that_start_no_item() {
-        for line in [
-            "mod tests;",
-            "struct Unit;",
-            "fn declared(&self) -> u32;",
-            "let fnord = 1;",
-            "implement() {",
-            "pub const unsafe fn two_qualifiers() {",
-            "pub() fn empty_visibility() {",
-            "extern fn no_abi() {",
-            "fn",
-            "    ",
-        ] {
-            assert_eq!(rust(line), None, "{line:?}");
-        }
-    }
-
-    #[test]
-    fn cuts_the_name_to_eighty_bytes() {
-        let line = format!("fn {}() {{", "long_name_".repeat(10));
-        assert_eq!(rust(&line).unwrap(), line[..80]);
-    }
-}
+mod tests;
