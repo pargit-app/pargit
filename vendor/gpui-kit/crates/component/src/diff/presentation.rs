@@ -55,8 +55,8 @@ enum SyntaxPaint {
     Style(HighlightStyle),
 }
 
-/// Prepared presentation for one file, filled in one unit at a time,
-/// so that the units on screen are painted before the rest of a large file is parsed.
+/// Prepared presentation for one file, filled in one syntax part or hunk's inline changes at a time,
+/// so that what is on screen is painted before the rest of a large file is parsed.
 #[derive(Clone)]
 pub(crate) struct FilePresentation {
     hunks: Arc<[HunkLayout]>,
@@ -85,18 +85,18 @@ struct HunkLayout {
 /// the hunk starts inside an expression, and the error recovery that follows dropped captures until the hunk's end.
 const MAX_PART_BYTES: usize = 64 * 1024;
 
-/// Names one unit of a file's presentation.
+/// Names a syntax part or a hunk's inline changes: the emphasis that is prepared and installed at once.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum UnitId {
+pub(crate) enum EmphasisId {
     /// The syntax part at this index on a side.
     Syntax(DiffSide, usize),
     /// The inline changes of the hunk at this index.
     Inline(usize),
 }
 
-/// What preparing one unit needs to know about the file's layout.
+/// The lines, and pairs for inline changes, that preparing one [`EmphasisId`] reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum PresentationUnit {
+pub(crate) enum EmphasisLines {
     Syntax {
         side: DiffSide,
         lines: Range<usize>,
@@ -107,8 +107,8 @@ pub(crate) enum PresentationUnit {
     },
 }
 
-/// One prepared unit.
-pub(crate) enum PreparedUnit {
+/// The prepared emphasis of one [`EmphasisId`].
+pub(crate) enum PreparedEmphasis {
     Syntax(SyntaxPart),
     Inline([LineSpans<()>; 2]),
 }
@@ -190,8 +190,9 @@ fn split_lines(
 
 /// Whether a part may start at `line`, which follows `previous`:
 /// `line` is unindented text after a blank line or after an unindented closing bracket.
-/// That is a top-level item in most languages,
-/// outside any comment or string the part before it opened.
+/// That is usually a top-level item, outside any comment or string the part before it opened.
+/// When it is not, as in a block comment or a multi-line string that holds such a line,
+/// the colors are wrong from that line to the end of the part (the user accepted this, 2026-12-31).
 /// The closing bracket covers files without blank lines between items,
 /// such as rust-lang/rust's generated `neon/generated.rs` before commit `3b93df83b2b`.
 fn starts_part(previous: &str, line: &str) -> bool {
@@ -202,7 +203,7 @@ fn starts_part(previous: &str, line: &str) -> bool {
 }
 
 impl FilePresentation {
-    /// A presentation with no unit prepared yet.
+    /// A presentation with nothing prepared yet.
     pub(crate) fn new(file: &DiffFile) -> Self {
         let sides = [DiffSide::Original, DiffSide::Modified];
         let hunk_lines: Vec<([Range<usize>; 2], Range<usize>)> = if file.hunks().is_empty() {
@@ -244,7 +245,7 @@ impl FilePresentation {
         }
     }
 
-    /// Prepares every unit at once. Blocking; run it on a background thread.
+    /// Prepares all emphasis at once. Blocking; run it on a background thread.
     #[cfg(test)]
     pub(crate) fn prepare(
         file: &DiffFile,
@@ -254,23 +255,24 @@ impl FilePresentation {
     ) -> Self {
         let mut presentation = Self::new(file);
         let ids = presentation
-            .pending_units(PresentationStart::default())
+            .pending_emphasis(PresentationStart::default())
             .collect::<Vec<_>>();
         for id in ids {
-            let unit = presentation.unit(id);
-            let prepared = PreparedUnit::prepare(file, &unit, options, highlighters, custom);
-            presentation.set_unit(id, prepared);
+            let lines = presentation.emphasis_lines(id);
+            let prepared = PreparedEmphasis::prepare(file, &lines, options, highlighters, custom);
+            presentation.set_emphasis(id, prepared);
         }
         presentation
     }
 
-    /// The units not prepared yet, from `start`: the parts that hold its lines and those after them,
-    /// interleaving the two sides, then the hunks after it, then the hunks and parts before it.
-    /// The hunk's inline changes come after its first two parts.
-    pub(crate) fn pending_units(
+    /// The emphasis not prepared yet, from `start`:
+    /// the syntax parts that hold its lines and those after them, interleaving the two sides,
+    /// then the hunks after it, then the hunk's earlier parts, closest first, and the hunks before it.
+    /// A hunk's inline changes come after its first two parts.
+    pub(crate) fn pending_emphasis(
         &self,
         start: PresentationStart,
-    ) -> impl Iterator<Item = UnitId> + '_ {
+    ) -> impl Iterator<Item = EmphasisId> + '_ {
         let hunk = start.hunk.min(self.hunks.len().saturating_sub(1));
         let first_parts = [DiffSide::Original, DiffSide::Modified].map(|side| {
             let parts = self
@@ -282,68 +284,85 @@ impl FilePresentation {
                 .clamp(parts.start, parts.end)
         });
         let from_start = self
-            .hunk_units(hunk, first_parts)
-            .chain((hunk + 1..self.hunks.len()).flat_map(|hunk| self.hunk_units(hunk, [0; 2])));
-        let before_start = (0..hunk)
-            .flat_map(|hunk| self.hunk_units(hunk, [0; 2]))
-            .chain(self.hunks.get(hunk).into_iter().flat_map(move |layout| {
-                let parts = layout.parts.clone();
-                interleave(
-                    parts[0].start..first_parts[0],
-                    parts[1].start..first_parts[1],
-                )
-            }));
+            .hunk_emphasis(hunk, first_parts)
+            .chain((hunk + 1..self.hunks.len()).flat_map(|hunk| self.hunk_emphasis(hunk, [0; 2])));
+        let earlier_parts = self.hunks.get(hunk).into_iter().flat_map(move |layout| {
+            let parts = layout.parts.clone();
+            let earlier = interleave(
+                parts[0].start..first_parts[0],
+                parts[1].start..first_parts[1],
+            );
+            earlier.collect::<Vec<_>>().into_iter().rev()
+        });
+        let before_start =
+            earlier_parts.chain((0..hunk).flat_map(|hunk| self.hunk_emphasis(hunk, [0; 2])));
         from_start
             .chain(before_start)
             .filter(|id| self.is_pending(*id))
     }
 
-    /// The units of the hunk at `hunk`: its parts on each side from `first_parts` on, interleaved,
+    /// The emphasis of the hunk at `hunk`: its parts on each side from `first_parts` on, interleaved,
     /// with its inline changes after the first two.
-    fn hunk_units(&self, hunk: usize, first_parts: [usize; 2]) -> impl Iterator<Item = UnitId> {
-        let parts = self.hunks[hunk].parts.clone();
-        let syntax = interleave(
-            first_parts[0].max(parts[0].start)..parts[0].end,
-            first_parts[1].max(parts[1].start)..parts[1].end,
-        );
-        let mut syntax = syntax;
-        let first_two = syntax.by_ref().take(2).collect::<Vec<_>>();
-        first_two
+    fn hunk_emphasis(
+        &self,
+        hunk: usize,
+        first_parts: [usize; 2],
+    ) -> impl Iterator<Item = EmphasisId> {
+        let [original, modified] = [0, 1].map(|side| {
+            let parts = self.hunks[hunk].parts[side].clone();
+            first_parts[side].clamp(parts.start, parts.end)..parts.end
+        });
+        let count = original.len() + modified.len();
+        let syntax = interleave(original, modified);
+        let inline_after = count.min(2);
+        (count == 0)
+            .then_some(EmphasisId::Inline(hunk))
             .into_iter()
-            .chain([UnitId::Inline(hunk)])
-            .chain(syntax)
+            .chain(syntax.enumerate().flat_map(move |(ix, id)| {
+                [
+                    Some(id),
+                    (ix + 1 == inline_after).then_some(EmphasisId::Inline(hunk)),
+                ]
+                .into_iter()
+                .flatten()
+            }))
     }
 
-    fn is_pending(&self, id: UnitId) -> bool {
+    fn is_pending(&self, id: EmphasisId) -> bool {
         match id {
-            UnitId::Syntax(side, part) => self.syntax[side as usize][part].is_none(),
-            UnitId::Inline(hunk) => self.inline[hunk].is_none(),
+            EmphasisId::Syntax(side, part) => self.syntax[side as usize][part].is_none(),
+            EmphasisId::Inline(hunk) => self.inline[hunk].is_none(),
         }
     }
 
-    /// What preparing the unit `id` needs.
-    pub(crate) fn unit(&self, id: UnitId) -> PresentationUnit {
+    /// The lines that preparing `id` reads.
+    pub(crate) fn emphasis_lines(&self, id: EmphasisId) -> EmphasisLines {
         match id {
-            UnitId::Syntax(side, part) => PresentationUnit::Syntax {
+            EmphasisId::Syntax(side, part) => EmphasisLines::Syntax {
                 side,
                 lines: self.part_lines[side as usize][part].clone(),
             },
-            UnitId::Inline(hunk) => PresentationUnit::Inline {
+            EmphasisId::Inline(hunk) => EmphasisLines::Inline {
                 lines: self.hunks[hunk].lines.clone(),
                 pairs: self.hunks[hunk].pairs.clone(),
             },
         }
     }
 
-    pub(crate) fn set_unit(&mut self, id: UnitId, prepared: PreparedUnit) {
+    /// Installs prepared emphasis, ignoring an id this presentation does not have.
+    pub(crate) fn set_emphasis(&mut self, id: EmphasisId, prepared: PreparedEmphasis) {
         match (id, prepared) {
-            (UnitId::Syntax(side, part), PreparedUnit::Syntax(syntax)) => {
-                self.syntax[side as usize][part] = Some(Arc::new(syntax));
+            (EmphasisId::Syntax(side, part), PreparedEmphasis::Syntax(syntax)) => {
+                if let Some(slot) = self.syntax[side as usize].get_mut(part) {
+                    *slot = Some(Arc::new(syntax));
+                }
             }
-            (UnitId::Inline(hunk), PreparedUnit::Inline(inline)) => {
-                self.inline[hunk] = Some(Arc::new(inline));
+            (EmphasisId::Inline(hunk), PreparedEmphasis::Inline(inline)) => {
+                if let Some(slot) = self.inline.get_mut(hunk) {
+                    *slot = Some(Arc::new(inline));
+                }
             }
-            _ => debug_assert!(false, "a unit prepared as another kind"),
+            _ => debug_assert!(false, "emphasis prepared as another kind"),
         }
     }
 
@@ -415,30 +434,30 @@ impl FilePresentation {
 }
 
 /// The syntax parts of the original side in `original` and of the modified side in `modified`, alternating.
-fn interleave(original: Range<usize>, modified: Range<usize>) -> impl Iterator<Item = UnitId> {
+fn interleave(original: Range<usize>, modified: Range<usize>) -> impl Iterator<Item = EmphasisId> {
     let count = original.len().max(modified.len());
     (0..count).flat_map(move |ix| {
         let original = (original.start + ix < original.end)
-            .then(|| UnitId::Syntax(DiffSide::Original, original.start + ix));
+            .then(|| EmphasisId::Syntax(DiffSide::Original, original.start + ix));
         let modified = (modified.start + ix < modified.end)
-            .then(|| UnitId::Syntax(DiffSide::Modified, modified.start + ix));
+            .then(|| EmphasisId::Syntax(DiffSide::Modified, modified.start + ix));
         original.into_iter().chain(modified)
     })
 }
 
-impl PreparedUnit {
-    /// Prepares `unit` of `file`.
+impl PreparedEmphasis {
+    /// Prepares the emphasis of `lines` of `file`.
     /// Blocking; run it on a background thread.
     /// `custom` replaces the built-in highlighters when the application set one.
     pub(crate) fn prepare(
         file: &DiffFile,
-        unit: &PresentationUnit,
+        lines: &EmphasisLines,
         options: PresentationOptions,
         highlighters: &mut SyntaxHighlighters,
         custom: Option<&DiffSyntaxHighlighter>,
     ) -> Self {
-        match unit {
-            PresentationUnit::Syntax { side, lines } => Self::Syntax(SyntaxPart::prepare(
+        match lines {
+            EmphasisLines::Syntax { side, lines } => Self::Syntax(SyntaxPart::prepare(
                 file,
                 *side,
                 lines.clone(),
@@ -446,7 +465,7 @@ impl PreparedUnit {
                 highlighters,
                 custom,
             )),
-            PresentationUnit::Inline { lines, pairs } => Self::Inline(match options.inline_unit {
+            EmphasisLines::Inline { lines, pairs } => Self::Inline(match options.inline_unit {
                 Some(unit) => inline_changes(
                     file,
                     &file.pairs()[pairs.clone()],

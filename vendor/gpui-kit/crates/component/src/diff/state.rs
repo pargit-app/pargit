@@ -20,8 +20,8 @@ use super::{
     DiffLinePosition, DiffLineRange, DiffMode, DiffSide,
     conflict::ConflictPart,
     presentation::{
-        DiffSyntaxHighlighter, FilePresentation, PreparedUnit, PresentationOptions,
-        PresentationStart, PresentationUnit, SyntaxHighlighters, UnitId,
+        DiffSyntaxHighlighter, EmphasisId, EmphasisLines, FilePresentation, PreparedEmphasis,
+        PresentationOptions, PresentationStart, SyntaxHighlighters,
     },
     selection::SelectionGeometry,
 };
@@ -218,10 +218,10 @@ impl SelectedLines {
 ///
 /// Create once in the owning view. Mutations notify observers; the application
 /// owns the patch and chooses when to install new files.
-/// Syntax and inline emphasis are prepared on a background thread,
-/// one hunk at a time from the top of the viewport,
-/// and each hunk's emphasis appears once it is ready.
-/// A side of a hunk over 64 KB is prepared in parts.
+/// Syntax and inline emphasis are prepared on a background thread from the top of the viewport,
+/// and appear as they are ready:
+/// each side's syntax by hunk, or by parts of about 64 KB in a larger hunk,
+/// and each hunk's inline changes.
 pub struct DiffState {
     files: Vec<DiffFile>,
     /// Each path's index in `files`; the first file wins a duplicated path.
@@ -1677,13 +1677,14 @@ impl DiffState {
 
     /// Prepares the syntax and inline emphasis that are missing on the background executor,
     /// reusing highlighters per language.
-    /// Each pass prepares units for about [`PREPARATION_PASS`] and installs them,
+    /// Each pass prepares emphasis for about [`PREPARATION_PASS`], or until what is on screen is prepared,
+    /// and installs it,
     /// then orders the rest again from the top of the viewport,
-    /// so that a unit scrolled to is prepared next.
+    /// so that what is scrolled to is prepared next.
     /// Starts on first render, so builders applied after `new` take effect.
     pub(crate) fn ensure_presentation(&mut self, cx: &mut Context<Self>) {
         let generation = self.presentation_generation;
-        if self.preparing == Some(generation) || self.presentation_order().is_empty() {
+        if self.preparing == Some(generation) || self.presentation_order().0.is_empty() {
             return;
         }
         let options = self.presentation_options;
@@ -1697,7 +1698,8 @@ impl DiffState {
                     (state.presentation_generation == generation)
                         .then(|| state.presentation_order())
                 });
-                let (Ok(Some(order)), Some((files, mut highlighters))) = (order, moved.take())
+                let (Ok(Some((order, last_visible))), Some((files, mut highlighters))) =
+                    (order, moved.take())
                 else {
                     return;
                 };
@@ -1708,16 +1710,16 @@ impl DiffState {
                 let prepare = async move {
                     let started = Instant::now();
                     let mut prepared = Vec::new();
-                    for (file, id, unit) in order {
-                        let presentation = PreparedUnit::prepare(
+                    for (ix, (file, id, lines)) in order.into_iter().enumerate() {
+                        let presentation = PreparedEmphasis::prepare(
                             &files[file],
-                            &unit,
+                            &lines,
                             options,
                             &mut highlighters,
                             custom.as_ref(),
                         );
                         prepared.push((file, id, presentation));
-                        if started.elapsed() >= PREPARATION_PASS {
+                        if last_visible == Some(ix) || started.elapsed() >= PREPARATION_PASS {
                             break;
                         }
                     }
@@ -1735,7 +1737,7 @@ impl DiffState {
                     }
                     for (file, id, presentation) in prepared {
                         if let Some(slot) = state.presentations.get_mut(file) {
-                            Arc::make_mut(slot).set_unit(id, presentation);
+                            Arc::make_mut(slot).set_emphasis(id, presentation);
                         }
                     }
                     cx.notify();
@@ -1748,76 +1750,140 @@ impl DiffState {
         });
     }
 
-    /// The next units to prepare, at most [`PREPARATION_ORDER_LIMIT`], with their file indices:
+    /// The next emphasis to prepare, at most [`PREPARATION_ORDER_LIMIT`], with its file indices:
     /// from the top of the viewport to the end of the patch, then from the start of the patch.
-    fn presentation_order(&self) -> Vec<(usize, UnitId, PresentationUnit)> {
-        let (top_file, top) = self.presentation_start().unwrap_or_default();
+    /// Also the index of the last one that holds a line on screen, if any.
+    fn presentation_order(&self) -> (Vec<(usize, EmphasisId, EmphasisLines)>, Option<usize>) {
+        let (top_file, top, visible) = self.presentation_start().unwrap_or_default();
         let files = self.presentations.len();
         let pending = |file: usize, start: PresentationStart| {
             self.presentations[file]
-                .pending_units(start)
+                .pending_emphasis(start)
                 .map(move |id| (file, id))
         };
-        let top_file_units = (top_file < files)
+        let top_file_emphasis = (top_file < files)
             .then(|| pending(top_file, top))
             .into_iter()
             .flatten();
         let other_files = (top_file + 1..files)
             .chain(0..top_file.min(files))
             .flat_map(|file| pending(file, PresentationStart::default()));
-        top_file_units
+        let order = top_file_emphasis
             .chain(other_files)
             .take(PREPARATION_ORDER_LIMIT)
-            .map(|(file, id)| (file, id, self.presentations[file].unit(id)))
-            .collect()
+            .map(|(file, id)| (file, id, self.presentations[file].emphasis_lines(id)))
+            .collect::<Vec<_>>();
+        let on_screen = |lines: &Range<usize>, side: usize| {
+            visible[side]
+                .as_ref()
+                .is_some_and(|visible: &Range<usize>| {
+                    lines.start < visible.end && visible.start < lines.end
+                })
+        };
+        let last_visible = order.iter().rposition(|(file, _, lines)| {
+            *file == top_file
+                && match lines {
+                    EmphasisLines::Syntax { side, lines } => on_screen(lines, *side as usize),
+                    EmphasisLines::Inline { lines, .. } => {
+                        on_screen(&lines[0], 0) || on_screen(&lines[1], 1)
+                    }
+                }
+        });
+        (order, last_visible)
     }
 
     /// The file index and the start of preparation in it,
     /// from the first row of a hunk at or below the top of the viewport.
-    fn presentation_start(&self) -> Option<(usize, PresentationStart)> {
+    /// A side that row has no line on starts at the side's next line within [`START_LOOKAHEAD_ROWS`],
+    /// as in a unified view whose top rows hold only added lines.
+    /// Also the lines of each side of that file on screen.
+    fn presentation_start(&self) -> Option<(usize, PresentationStart, [Option<Range<usize>>; 2])> {
         let top = self.list.logical_scroll_top().item_ix;
-        self.rows.iter().skip(top).find_map(|row| match row {
-            DisplayRow::Hunk { file, hunk } => Some((
-                *file,
-                PresentationStart {
-                    hunk: *hunk,
-                    lines: [None; 2],
-                },
-            )),
-            DisplayRow::Code {
-                file,
+        let (row_ix, file, hunk) =
+            self.rows
+                .iter()
+                .enumerate()
+                .skip(top)
+                .find_map(|(ix, row)| match row {
+                    DisplayRow::Hunk { file, hunk } => Some((ix, *file, Some(*hunk))),
+                    DisplayRow::Code { file, .. } => Some((ix, *file, None)),
+                    _ => None,
+                })?;
+        let mut lines = [None; 2];
+        for row in self.rows.iter().skip(row_ix).take(START_LOOKAHEAD_ROWS) {
+            match row {
+                DisplayRow::Code {
+                    file: row_file,
+                    original,
+                    modified,
+                    ..
+                } if *row_file == file => {
+                    for (line, row_line) in lines.iter_mut().zip([original, modified]) {
+                        if line.is_none() {
+                            *line = *row_line;
+                        }
+                    }
+                    if lines.iter().all(Option::is_some) {
+                        break;
+                    }
+                }
+                DisplayRow::Hunk { file: row_file, .. } | DisplayRow::File(row_file)
+                    if *row_file != file =>
+                {
+                    break;
+                }
+                _ => {}
+            }
+        }
+        let mut visible: [Option<Range<usize>>; 2] = [None, None];
+        let viewport_bottom = self.list.viewport_bounds().bottom();
+        for (ix, row) in self.rows.iter().enumerate().skip(top) {
+            if !self
+                .list
+                .bounds_for_item(ix)
+                .is_some_and(|bounds| bounds.top() < viewport_bottom)
+            {
+                break;
+            }
+            if let DisplayRow::Code {
+                file: row_file,
                 original,
                 modified,
                 ..
-            } => {
-                let presentation = self.presentations.get(*file)?;
-                let hunk = match (original, modified) {
-                    (Some(line), _) => presentation.hunk_at_line(DiffSide::Original, *line),
-                    (None, Some(line)) => presentation.hunk_at_line(DiffSide::Modified, *line),
-                    (None, None) => 0,
-                };
-                Some((
-                    *file,
-                    PresentationStart {
-                        hunk,
-                        lines: [*original, *modified],
-                    },
-                ))
+            } = row
+                && *row_file == file
+            {
+                for (side, line) in visible.iter_mut().zip([original, modified]) {
+                    if let Some(line) = *line {
+                        let range = side.get_or_insert(line..line + 1);
+                        range.end = range.end.max(line + 1);
+                    }
+                }
             }
-            _ => None,
-        })
+        }
+        let presentation = self.presentations.get(file)?;
+        let hunk = hunk.unwrap_or_else(|| match lines {
+            [Some(line), _] => presentation.hunk_at_line(DiffSide::Original, line),
+            [None, Some(line)] => presentation.hunk_at_line(DiffSide::Modified, line),
+            [None, None] => 0,
+        });
+        Some((file, PresentationStart { hunk, lines }, visible))
     }
 }
 
-/// How long one pass of [`DiffState::ensure_presentation`] prepares units before it installs them.
-/// A pass prepares at least one unit.
+/// How long one pass of [`DiffState::ensure_presentation`] prepares emphasis before it installs it.
+/// A pass prepares at least one syntax part or hunk's inline changes.
 const PREPARATION_PASS: Duration = Duration::from_millis(8);
 
-/// How many units one pass is offered, so that ordering them stays cheap in a patch of many hunks.
+/// How far below the top row [`DiffState::presentation_start`] looks for a line of a side the top row lacks:
+/// a screen or two of rows.
+const START_LOOKAHEAD_ROWS: usize = 200;
+
+/// How many syntax parts and hunks' inline changes one pass is offered, so that ordering them stays cheap in a patch of many hunks.
 /// A pass that prepares them all before [`PREPARATION_PASS`] ends just starts the next one sooner.
 const PREPARATION_ORDER_LIMIT: usize = 256;
 
-/// A presentation with no unit prepared for each file.
+/// A presentation with nothing prepared for each file.
 fn empty_presentations(files: &[DiffFile]) -> Vec<Arc<FilePresentation>> {
     files
         .iter()
